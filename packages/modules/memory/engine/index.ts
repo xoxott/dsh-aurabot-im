@@ -762,6 +762,9 @@ export function createMemoryStore({
     if (Array.isArray(p.tags) || p.tagsBy || p.noMemory || hasAffinity) {
       s.profiles[id] = {
         tags: p.tags || [],
+        // 名字/微信号是适配器补进来的展示信息，不该被画像失效带走
+        ...(p.name ? { name: p.name } : {}),
+        ...(p.alias ? { alias: p.alias } : {}),
         ...(p.tagsBy ? { tagsBy: p.tagsBy } : {}),
         ...(p.noMemory ? { noMemory: true } : {}),
         ...(typeof p.affinity === 'number' ? { affinity: p.affinity } : {}),
@@ -936,6 +939,7 @@ export function createMemoryStore({
     setStyle,
     profileOf,
     setProfile,
+    setPersonName,
     affinityOf,
     nudgeAffinity,
     setAffinity,
@@ -1554,6 +1558,7 @@ export function createMemoryStore({
         .sort((a, b) => Number(b.at) - Number(a.at))
     },
     setProfile,
+    setPersonName,
     buildProfile,
     recalls: () => recallLog.slice(),
     styles: () =>

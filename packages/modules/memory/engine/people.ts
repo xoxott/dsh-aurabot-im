@@ -91,6 +91,34 @@ export function createPeople(deps: Record<string, any>) {
     save(s)
     onPersonChanged?.(id)
   }
+  /**
+   * 把适配器查到的名字/微信号写进记忆库。
+   *
+   * 之前只做了显示层补名字，库里的 name 还是 userId，导致导出、别的页面、
+   * 以及 AI 自己读到的都是数字。这里落库，只在真的变了时写。
+   */
+  function setPersonName(qq, name, alias = '') {
+    const id = String(qq || '').trim()
+    if (!isChatId(id)) return false
+    const s = load()
+    s.profiles = s.profiles || {}
+    const existing = s.profiles[id] || {}
+    const nextName = String(name || '').trim().slice(0, 64)
+    const nextAlias = String(alias || '').trim().slice(0, 64)
+    const sameName = !nextName || existing.name === nextName
+    const sameAlias = !nextAlias || existing.alias === nextAlias
+    if (sameName && sameAlias) return false
+    s.profiles[id] = {
+      ...existing,
+      ...(nextName ? { name: nextName } : {}),
+      ...(nextAlias ? { alias: nextAlias } : {}),
+    }
+    s.rev = (s.rev || 0) + 1
+    save(s)
+    onPersonChanged?.(id)
+    return true
+  }
+
   function affinityOf(qq, state = load()) {
     const id = String(qq || '')
     if (!id) return normalizeAffinity(null)
@@ -196,6 +224,7 @@ export function createPeople(deps: Record<string, any>) {
     setStyle,
     profileOf,
     setProfile,
+    setPersonName,
     affinityOf,
     nudgeAffinity,
     setAffinity,

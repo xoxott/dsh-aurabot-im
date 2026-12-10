@@ -239,14 +239,15 @@ export async function apply(ctx, config) {
   async function fillPersonNames(
     list: Array<Record<string, any>>,
     ref: BotRef | undefined,
-  ): Promise<void> {
+  ): Promise<Array<{ qq: string; name?: string; alias?: string }>> {
+    const done: Array<{ qq: string; name?: string; alias?: string }> = []
     const bots = ctx.bots
-    if (!bots || !Array.isArray(list) || !list.length) return
+    if (!bots || !Array.isArray(list) || !list.length) return done
     // 注意：记忆库会把 name 兜底填成 userId，所以 name === qq 也要当成"没名字"
     const missing = (p: Record<string, any>) =>
       !String(p?.alias || '').trim() && (!String(p?.name || '').trim() || String(p.name) === String(p.qq))
     const targets = list.filter((p) => p && p.qq && missing(p)).slice(0, 30)
-    if (!targets.length) return
+    if (!targets.length) return done
     const platform = typeof ref === 'object' && ref ? ref.platform : undefined
     const botId = typeof ref === 'object' && ref ? ref.botId : undefined
     const candidates = platform && botId
@@ -266,11 +267,14 @@ export async function apply(ctx, config) {
           if (label) person.name = label
           else if (nick) person.name = nick
           if (alias) person.alias = alias
+          if (person.name || person.alias)
+            done.push({ qq: String(person.qq), name: person.name, alias: person.alias })
         } catch {
           // 查不到就保持原样（显示 userId）
         }
       }
     }
+    return done
   }
 
   const listBots = () => {
@@ -734,8 +738,11 @@ export async function apply(ctx, config) {
   })
   ctx.server.get('/persona/overview', async (req) => {
     const ref = botFromReq(req)
-    const list = storeFor(ref).personaOverview()
-    await fillPersonNames(list, ref)
+    const store = storeFor(ref)
+    const list = store.personaOverview()
+    const filled = await fillPersonNames(list, ref)
+    // 查到的名字落库，别每次都重新问适配器
+    for (const item of filled) store.setPersonName?.(item.qq, item.name, item.alias)
     return { ok: true, list }
   })
   ctx.server.post('/persona/person/affinity', async (req) => {
