@@ -135,7 +135,26 @@ export function normalize(raw: RawConfig | null | undefined): AurabotConfig {
               row.id)),
       )
     : []
+  // adapter-onebot 的平台标识历史上叫 'qq'（它实现的其实是 OneBot 11 通用协议）。
+  // 改名后要把仍然指向这个适配器的旧记录迁过来，否则主人/人格绑定会失联。
+  const renameOnebotPlatform = (row: any) => {
+    if (row && row.platform === 'qq' && row.botId === 'adapter-onebot') row.platform = 'onebot'
+    return row
+  }
+  c.persona.bindings.forEach(renameOnebotPlatform)
+  if (Array.isArray(c.botOverrides)) c.botOverrides.forEach(renameOnebotPlatform)
+  else if (isObj(c.botOverrides)) {
+    for (const key of Object.keys(c.botOverrides)) {
+      if (key.startsWith('qq/adapter-onebot')) {
+        const next = key.replace(/^qq\//, 'onebot/')
+        c.botOverrides[next] = c.botOverrides[key]
+        delete c.botOverrides[key]
+      }
+    }
+  }
+
   c.owners = ownersOf(raw || {})
+  c.owners.forEach(renameOnebotPlatform)
   c.approvalNotify = bool(c.approvalNotify, true)
   c.notice = normalizeNotice(raw?.notice)
   c.approvalViaChat = bool(c.approvalViaChat, true)

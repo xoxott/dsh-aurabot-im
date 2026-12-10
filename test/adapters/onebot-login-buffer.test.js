@@ -54,7 +54,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       allow: { private: [OWNER], groups: [] },
 
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },

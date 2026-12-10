@@ -84,7 +84,7 @@ export function apply(ctx: PluginContext, config: Config) {
   if (!config.wsUrl) return
   ctx.setInterval(() => warmup.probe().catch(() => {}), 2000)
   const spec: AdapterSpec = {
-    platform: 'qq',
+    platform: 'onebot',
     events: [
       'message-created',
       'message-deleted',
@@ -175,18 +175,18 @@ export function apply(ctx: PluginContext, config: Config) {
       if (config.expandForwards !== false)
         ctx.on('before-parse', async (draft) => {
           if (
-            draft.platform !== 'qq' ||
+            draft.platform !== 'onebot' ||
             draft.botId !== botId ||
             !ctx.root.config.enabled ||
             ctx.root.config.debug ||
-            !ctx.chat.canReadMedia(ctx.bots.get(botId, 'qq'), draft)
+            !ctx.chat.canReadMedia(ctx.bots.get(botId, 'onebot'), draft)
           )
             return
           draft.elements = await expand(draft.elements, draft.messageId)
         })
-      ctx.provide(stickerService('qq', botId), stickerSource(conn))
-      ctx.provide(faceService('qq', botId), createFaces({ bot: () => conn.bot, log: ctx.logger }))
-      ctx.provide('voice-source/' + JSON.stringify(['qq', botId]), { open: voiceSource(conn.bot) })
+      ctx.provide(stickerService('onebot', botId), stickerSource(conn))
+      ctx.provide(faceService('onebot', botId), createFaces({ bot: () => conn.bot, log: ctx.logger }))
+      ctx.provide('voice-source/' + JSON.stringify(['onebot', botId]), { open: voiceSource(conn.bot) })
       const cancel = () => {
         conn.client.stop()
         ready.reject(new Error('OneBot 连接已停止'))

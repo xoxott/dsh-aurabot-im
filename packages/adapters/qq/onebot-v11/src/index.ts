@@ -13,7 +13,7 @@ export interface OneBotV11SpecOptions extends OneBotBotInit {
 export function createOneBotV11Spec(options: OneBotV11SpecOptions): AdapterSpec {
   const bot = new OneBotBot(options)
   return {
-    platform: 'qq',
+    platform: 'onebot',
     name: options.name || 'QQ（OneBot v11）',
     async connect() {
       if (!options.isConnected()) throw new Error('OneBot 网关还没连上')

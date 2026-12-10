@@ -22,7 +22,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', userId: '10000001' }],
+      owners: [{ platform: 'onebot', userId: '10000001' }],
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: {
         'adapter-onebot': {
@@ -55,7 +55,7 @@ test('宿主连接快照只有通用字段，OneBot 细节在适配器自己的�
     ['adapter-onebot'],
   )
   const { connections } = (await fake.call('/panel/connections')).json()
-  const row = connections.find((c) => c.platform === 'qq')
+  const row = connections.find((c) => c.platform === 'onebot')
   assert.equal(row.status, 'online')
   assert.equal(row.instance, 'adapter-onebot')
   assert.equal(row.id, 'adapter-onebot')

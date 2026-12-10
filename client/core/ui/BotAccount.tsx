@@ -36,6 +36,7 @@ const protocolLabels: Record<string, string> = {
 }
 
 const platformLabels: Record<string, string> = {
+  onebot: 'OneBot',
   qq: 'QQ',
   telegram: 'Telegram',
   discord: 'Discord',

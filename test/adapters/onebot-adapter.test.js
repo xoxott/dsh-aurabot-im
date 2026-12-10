@@ -4,8 +4,8 @@ import { createOneBotV11Spec } from '../../packages/adapters/qq/onebot-v11/src/i
 
 test('网关没连上：connect 抛错', async () => {
   const spec = createOneBotV11Spec({ call: async () => ({}), isConnected: () => false })
-  await assert.rejects(() => spec.connect({}, { platform: 'qq', log: () => {} }), /还没连上/)
-  assert.equal(spec.platform, 'qq')
+  await assert.rejects(() => spec.connect({}, { platform: 'onebot', log: () => {} }), /还没连上/)
+  assert.equal(spec.platform, 'onebot')
   assert.equal(spec.name, 'QQ（OneBot v11）')
 })
 
@@ -21,7 +21,7 @@ test('网关就绪：connect 返回已上线的 bot，disconnect 让它离线', 
     selfId: '1787850032',
   })
 
-  const bot = await spec.connect({}, { platform: 'qq', log: () => {} })
+  const bot = await spec.connect({}, { platform: 'onebot', log: () => {} })
   assert.equal(bot.status, 'online')
   assert.equal(bot.id, '1787850032')
 
@@ -59,7 +59,7 @@ test('按网关实现发送原生表情回应，透传请求保持原参数并�
         return action === 'get_version_info' ? { app_name: implementation } : { echoed: params }
       },
     })
-    const bot = await spec.connect({}, { platform: 'qq', log() {} })
+    const bot = await spec.connect({}, { platform: 'onebot', log() {} })
     await bot.createReaction('channel-56', '98', '66', 'group')
     const expected = implementation.startsWith('Lagrange')
       ? [
@@ -88,7 +88,7 @@ test('OneBot 不发送黄脸消息段及 CQ 黄脸串，普通文字和图片仍
       return {}
     },
   })
-  const bot = await spec.connect({}, { platform: 'qq', log() {} })
+  const bot = await spec.connect({}, { platform: 'onebot', log() {} })
   assert.equal(bot.supports('face'), false)
   assert.equal(bot.supports('reaction'), true)
   calls.length = 0

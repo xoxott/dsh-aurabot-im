@@ -59,9 +59,11 @@ export function createFaces({ bot, log, builtin = true }: CreateFacesOptions = {
     if (loading || (at && Date.now() - at < 24 * 3600_000)) return loading
     loading = Promise.resolve()
       .then(() => {
+        // 不再按 platform 判断：OneBot 11 是通用协议，
+        // 网关到底是不是 QQ 系由 panel 侧探测后通过 builtin 决定要不要兜底表。
         const account = bot?.()
-        return account?.platform === 'qq'
-          ? account.internal('fetch_sys_faces', {}, { timeoutMs: 15000 })
+        return account
+          ? account.internal('fetch_sys_faces', {}, { timeoutMs: 15000 }).catch(() => null)
           : null
       })
       .then((r) => {
