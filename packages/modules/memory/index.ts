@@ -267,7 +267,11 @@ export async function apply(ctx, config) {
           if (label) person.name = label
           else if (nick) person.name = nick
           if (alias) person.alias = alias
-          if (person.name || person.alias)
+          const wxid = String(
+            (user?.raw as { wxid?: unknown } | undefined)?.wxid || '',
+          ).trim()
+          if (wxid) person.wxid = wxid
+          if (person.name || person.alias || wxid)
             done.push({ qq: String(person.qq), name: person.name, alias: person.alias })
         } catch {
           // 查不到就保持原样（显示 userId）
@@ -741,9 +745,16 @@ export async function apply(ctx, config) {
     const store = storeFor(ref)
     const list = store.personaOverview()
     const filled = await fillPersonNames(list, ref)
+    // 公众号/系统号不是"人"：它们会推消息，于是留下记忆记录，
+    // 但不该出现在人物墙里。fillPersonNames 已经把 wxid 拿回来了，按它过滤。
+    const isOfficial = (person: Record<string, any>) => {
+      const wxid = String(person.wxid || '').trim()
+      return wxid.startsWith('gh_') || wxid === 'weixin' || wxid === 'notifymessage'
+    }
+    const people = list.filter((person) => !isOfficial(person))
     // 查到的名字落库，别每次都重新问适配器
     for (const item of filled) store.setPersonName?.(item.qq, item.name, item.alias)
-    return { ok: true, list }
+    return { ok: true, list: people }
   })
   ctx.server.post('/persona/person/affinity', async (req) => {
     const b = await http.body(req)
