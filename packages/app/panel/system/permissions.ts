@@ -1,3 +1,4 @@
+import { displayName } from '../../../../src/core/config/display-name.ts'
 import { registerIdentityRoutes } from './identity.ts'
 import {
   privatePermissionCatalog,
@@ -102,6 +103,7 @@ export function registerPermissionRoutes({
       message: `已加入私聊白名单 ${result.changed} 人，跳过 ${result.skipped} 个重复、已存在或主人号码`,
     }
   })
+
   // 按需解析指定 ID 的昵称：规则行只有几个人，逐个查一次就够，
   // 不必等 797 个好友的后台补齐跑完。
   route('/permissions/names', async (req) => {
@@ -150,7 +152,7 @@ export function registerPermissionRoutes({
         // 方便界面对"还没有名字"的条目做区分标注。
         friends: friends.map((u) => ({
           id: u.id,
-          name: u.name || u.nick || u.id,
+          name: displayName(u.name, u.nick, u.id),
           nick: u.nick || '',
           resolved: Boolean(u.name || u.nick),
         })),
