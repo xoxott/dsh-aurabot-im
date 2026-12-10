@@ -77,10 +77,14 @@ export async function startMockOneBot({
     roles: {},
     favorites: [],
     selfProfile: { nickname: '大肥鱼', long_nick: '爱吃白米饭' },
+    // 网关自报能力：戳一戳要在这里声明，适配器才会把它放进回复元素
+    supportedActions: ['send_poke'],
   }
 
   function handle(action, params) {
     switch (action) {
+      case 'get_supported_actions':
+        return state.supportedActions
       case 'get_login_info':
         return { user_id: Number(selfId), nickname: state.selfProfile.nickname }
       case 'set_qq_profile':

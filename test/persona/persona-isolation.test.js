@@ -138,7 +138,7 @@ test('根目录人格的会话和流水仍在老路径，标题使用平台前�
   await say(OWNER, '你好呀')
   const entry = sessionsOf(dataDir)[`private:${OWNER}#onebot/adapter-onebot`]
   assert.ok(entry?.sessionId)
-  assert.equal(entry.title, 'qq · 主人私聊')
+  assert.equal(entry.title, 'onebot · 主人私聊')
   rootSession = entry.sessionId
   assert.ok(rowsOf(dataDir).some((r) => r.text === '你好呀'))
   assert.equal(existsSync(xiaoxingDir('sessions.json')), false)

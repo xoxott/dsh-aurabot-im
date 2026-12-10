@@ -116,7 +116,7 @@ test('计划：按块列出要整理的，给出调用次数和 token 粗估；�
   assert.equal(plan.ok, true, JSON.stringify(plan))
   assert.deepEqual(
     [plan.from, plan.to, plan.fromName, plan.toName],
-    [KEY_A, KEY_B, 'onebot/adapter-onebot', 'qq/bot-xiaoxing'],
+    [KEY_A, KEY_B, 'onebot/adapter-onebot', 'onebot/bot-xiaoxing'],
   )
   assert.deepEqual(
     plan.batches.map((b) => [b.label, b.count]),
@@ -137,8 +137,8 @@ test('整理：提示词按块写；人称改了、旧口癖丢了，目标机�
   const plan = await call('/memory/inherit/plan', { fromBot: BOT_A, toBot: BOT_B })
   const results = await runAll(plan)
   assert.equal(asked.length, 2, '一块一次')
-  assert.match(asked[0].system, /qq\/adapter-onebot/)
-  assert.match(asked[0].system, /qq\/bot-xiaoxing/)
+  assert.match(asked[0].system, /onebot\/adapter-onebot/)
+  assert.match(asked[0].system, /onebot\/bot-xiaoxing/)
   const byText = Object.fromEntries(results.map((r) => [r.text, r]))
   assert.equal(byText['我是大肥鱼，答应主人六点播报比赛'].next, '我答应过主人六点播报比赛')
   assert.equal(byText['大肥鱼说话爱用 hhh'].op, 'drop')

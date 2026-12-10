@@ -315,12 +315,12 @@ test('旧人格 mood.json 首次迁移为各 bot 独立快照，同人格多 bot
   assert.equal(stateB0.value, 82)
   assert.equal(stateA0.reason, '旧快照里被主人夸了')
   assert.equal(stateB0.reason, '旧快照里被主人夸了')
-  assert.ok(existsSync(dataDir('module-homes', 'mood', 'data', 'bots', 'qq', 'bot-a', 'mood.json')))
-  assert.ok(existsSync(dataDir('module-homes', 'mood', 'data', 'bots', 'qq', 'bot-b', 'mood.json')))
+  assert.ok(existsSync(dataDir('module-homes', 'mood', 'data', 'bots', 'onebot', 'bot-a', 'mood.json')))
+  assert.ok(existsSync(dataDir('module-homes', 'mood', 'data', 'bots', 'onebot', 'bot-b', 'mood.json')))
 
-  mood.nudge(12, '只夸了机器人 A', 'private:u1#qq/bot-a', { platform: 'onebot', botId: 'bot-a' })
+  mood.nudge(12, '只夸了机器人 A', 'private:u1#onebot/bot-a', { platform: 'onebot', botId: 'bot-a' })
   mood.feel('excited', { bot: { platform: 'onebot', botId: 'bot-a' }, weight: 0.9 })
-  mood.nudge(-25, '机器人 B 被冷落了', 'private:u2#qq/bot-b', { platform: 'onebot', botId: 'bot-b' })
+  mood.nudge(-25, '机器人 B 被冷落了', 'private:u2#onebot/bot-b', { platform: 'onebot', botId: 'bot-b' })
 
   const botsRes = await mods.handle('/aurabot/api/mood/bots', { method: 'GET', query: {} }, {})
   assert.equal(botsRes.ok, true)
@@ -518,7 +518,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
 
   const ownerSelect = findAll(rows[0], (n) => n.type === 'select')[0]
   assert.ok(ownerSelect, '多主人时应显示行内选择器')
-  assert.equal(ownerSelect.props.value, 'qq/bot-a/owner-main', '多主人时默认选中主主人')
+  assert.equal(ownerSelect.props.value, 'onebot/bot-a/owner-main', '多主人时默认选中主主人')
 
   const fireBtnA = findAll(rows[0], (n) => n.type === 'button' && text(n) === '让他现在来找你')[0]
   assert.ok(fireBtnA && !fireBtnA.props.disabled)
