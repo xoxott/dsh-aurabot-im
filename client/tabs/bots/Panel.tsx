@@ -2,7 +2,7 @@ import { sandboxAdapterId } from '../../../src/core/bot/sandbox.ts'
 import styles from './panel.css'
 import React from '../../core/ui/react.ts'
 import { SatoriAccount } from '../overview/satori-account.ts'
-import { NapukettoScan, QQScan, useNapukettoEnv, useQQScan } from './QQScan.tsx'
+import { QQScan, useQQScan } from './QQScan.tsx'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
@@ -136,23 +136,14 @@ export function ConnectGuide({
   const [method, setMethod] = useState(
     'appId' in initialSettings || 'clientSecret' in initialSettings ? 'manual' : 'qr',
   )
-  const [onebotMethod, setOnebotMethod] = useState(
-    (initialSettings as Record<string, any>).connectionMode === 'napuketto'
-      ? 'napuketto'
-      : 'external',
-  )
+  // 内置扫码（Napuketto）已移除：我们的接法只有「外置 OneBot 服务」一条
+  const [onebotMethod, setOnebotMethod] = useState('external')
   const officialQQ = adapter?.id === 'adapter-qq-official' && platform === 'qq'
   const onebotQQ = adapter?.id === 'adapter-onebot' && platform === 'qq'
-  const napukettoMode = onebotQQ && onebotMethod === 'napuketto'
-  const napukettoEnv = useNapukettoEnv(napukettoMode && step >= 2)
   const bilibili = adapter?.id === 'adapter-bilibili'
-  const scanning = bilibili || (officialQQ && method === 'qr') || napukettoMode
-  const scanReady = !napukettoMode || Boolean(napukettoEnv.data?.env?.readyToScan)
-  const scanPath = bilibili
-    ? '/panel/bilibili/scan'
-    : napukettoMode
-      ? '/panel/qq-napuketto/scan'
-      : '/panel/qq-official/scan'
+  const scanning = bilibili || (officialQQ && method === 'qr')
+  const scanReady = true
+  const scanPath = bilibili ? '/panel/bilibili/scan' : '/panel/qq-official/scan'
   const scan = useQQScan(scanning && scanReady && step >= 2, requestId, scanPath)
   const valid = [
     platformIds.includes(platform),
@@ -315,23 +306,9 @@ export function ConnectGuide({
                   onebotMethod,
                   setOnebotMethod,
                 )}
-                {option(
-                  'napuketto',
-                  '内置扫码登录（Napuketto 实验性）',
-                  onebotMethod,
-                  setOnebotMethod,
-                )}
               </div>
             )}
-            {napukettoMode && (
-              <NapukettoScan
-                envState={napukettoEnv}
-                scanState={scan.state}
-                retryScan={scan.retry}
-                onFallbackExternal={() => setOnebotMethod('external')}
-              />
-            )}
-            {scanning && !napukettoMode && (
+            {scanning && (
               <QQScan
                 provider={bilibili ? '哔哩哔哩' : 'QQ'}
                 state={scan.state}

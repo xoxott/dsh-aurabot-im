@@ -50,7 +50,7 @@ export function registerLocalRoutes({ http, local, openFolder, getConfig }) {
       }
       return {
         ok: false,
-        message: '这一项没法单独试：翻唱换声去 QQ 里点首歌，语音识别发条语音条试试',
+        message: '这一项没法单独试：翻唱换声在聊天里点首歌，语音识别发条语音条试试',
       }
     } catch (error) {
       return { ok: false, message: '出错了：' + error.message }

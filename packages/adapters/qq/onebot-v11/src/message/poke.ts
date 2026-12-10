@@ -25,7 +25,7 @@ export function planPokes(
     }
     const id = String(segment.data.id || target.user_id || sender || '')
     if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) < 1)
-      throw new Error('戳一戳需要有效的 QQ 用户 ID')
+      throw new Error('戳一戳需要有效的目标 user_id')
     if (target.user_id && target.user_id !== id) throw new Error('私聊只能戳当前接收人')
     flush()
     steps.push({

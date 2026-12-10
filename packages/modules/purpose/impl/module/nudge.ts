@@ -114,7 +114,7 @@ export function createNudge(deps: Record<string, any>) {
     }
     const chatId = chatIdOf(cfg)
     if (typeof hub.runTurnInChat !== 'function') {
-      const raw = await hub.runSystemTurn('purpose-nudge', 'QQ · 主动搭话（追问）', prompt, {
+      const raw = await hub.runSystemTurn('purpose-nudge', '主动搭话（追问）', prompt, {
         timeoutMs: 120000,
         noTools: true,
       })

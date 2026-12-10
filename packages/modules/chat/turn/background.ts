@@ -95,7 +95,7 @@ export function createBackgroundTurns({
     assertActive()
     const cfg = getConfig()
     if (!cfg.debug) return { ok: false, message: '没开调试模式' }
-    if (!ownerId(cfg)) return { ok: false, message: '还没填主人 QQ' }
+    if (!ownerId(cfg)) return { ok: false, message: '还没填主人账号' }
     const chat = {
       kind: 'private',
       chatId: ownerRoom(cfg),
@@ -122,7 +122,7 @@ export function createBackgroundTurns({
     assertActive()
     const cfg = getConfig()
     if (!cfg.debug) return { ok: false, message: '没开调试模式' }
-    if (!ownerId(cfg)) return { ok: false, message: '还没填主人 QQ' }
+    if (!ownerId(cfg)) return { ok: false, message: '还没填主人账号' }
     const say = String(text || '')
       .trim()
       .slice(0, 2000)

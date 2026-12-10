@@ -74,7 +74,7 @@ export function createFaces({ bot, log, builtin = true }: CreateFacesOptions = {
             byId: new Map([...fallback.byId, ...built.byId]),
           }
       })
-      .catch((error) => log?.debug?.('取 QQ 系统表情目录失败，用内置的常用表情：', error.message))
+      .catch((error) => log?.debug?.('取网关表情目录失败：', error.message))
       .finally(() => {
         at = Date.now()
         loading = null

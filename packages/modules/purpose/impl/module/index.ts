@@ -261,7 +261,7 @@ export function createPurpose({
       ...lines,
     ].join('\n')
     try {
-      const raw = await hub.runSystemTurn('purpose-score', 'QQ · 素材打分', prompt, {
+      const raw = await hub.runSystemTurn('purpose-score', '素材打分', prompt, {
         timeoutMs: 90000,
         noTools: true,
         key: 'score',
@@ -605,7 +605,7 @@ export function createPurpose({
           throw Object.assign(new Error(r.error || '在私聊里生成失败'), { code: 'IN_CHAT_FAILED' })
         raw = String(r?.raw || '')
       } else {
-        raw = await hub.runSystemTurn('purpose', 'QQ · 主动搭话（目的回合）', prompt, {
+        raw = await hub.runSystemTurn('purpose', '主动搭话（目的回合）', prompt, {
           timeoutMs: 180000,
           noTools: true,
           key: friend,

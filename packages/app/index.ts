@@ -693,7 +693,7 @@ export function apply(ctx) {
         if (typeof off === 'function') off()
       } catch (error) {}
     }
-  }, 'aurabot: QQ 审批')
+  }, 'aurabot: 审批')
   ctx.effect(() => {
     let off = null
     try {

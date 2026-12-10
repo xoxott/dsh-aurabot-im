@@ -84,7 +84,10 @@ export function createSessionManager({
       personaDataDir(getConfig(), pnow()) === dataDir() ? '' : `${selfName(getConfig())} · `
     if (chat.kind === 'system') {
       const t = String(chat.title || '后台')
-      return `${platform} · ${who}${t.startsWith('QQ · ') ? t.slice(5) : t}`
+      // 系统会话的标题自带平台前缀（历史上写死 QQ），这里统一剥掉，
+      // 换成当前平台名，避免出现「onebot · QQ · 后台」这种叠加
+      const bare = t.replace(/^(?:QQ|onebot) · /, '')
+      return `${platform} · ${who}${bare}`
     }
     if (chat.kind === 'group')
       return `${platform} 群 · ${who}${groupNames.get(chat.groupId) || chat.groupId}`
@@ -250,7 +253,7 @@ export function createSessionManager({
       sessionFailures.set(chat.chatId, failure)
       if (!previous || tier > previous.tier)
         log.warn(
-          `${chat.chatId}：${message}；${delay / 60_000} 分钟后再试${chat.kind === 'system' ? '' : '；QQ 消息已保留，下次消息到来时重试'}`,
+          `${chat.chatId}：${message}；${delay / 60_000} 分钟后再试${chat.kind === 'system' ? '' : '；消息已保留，下次消息到来时重试'}`,
         )
       try {
         await cleanOrphan(error, ws, c)

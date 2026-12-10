@@ -14,7 +14,7 @@ export function createOneBotV11Spec(options: OneBotV11SpecOptions): AdapterSpec 
   const bot = new OneBotBot(options)
   return {
     platform: 'onebot',
-    name: options.name || 'QQ（OneBot v11）',
+    name: options.name || 'OneBot v11',
     async connect() {
       if (!options.isConnected()) throw new Error('OneBot 网关还没连上')
       bot.markOnline()

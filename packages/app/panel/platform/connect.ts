@@ -432,7 +432,7 @@ export function registerConnectionRoutes({
       !body.scanTicket &&
       !/^\d+$/.test(String(input.selfId || '').trim())
     )
-      return fail('请填写用于核对网关的机器人 QQ 号')
+      return fail('请填写用于核对网关的机器人账号')
     const keys = new Set(adapter.fields.map((f) => f.key))
     if (Object.keys(input).some((key) => !keys.has(key))) return fail('含有适配器未声明的配置项')
     if (keys.has('platform')) input.platform = platform

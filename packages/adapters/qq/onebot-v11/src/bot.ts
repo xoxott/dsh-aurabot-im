@@ -41,7 +41,7 @@ export interface OneBotBotInit {
 }
 
 const pokeAttributes = {
-  id: '可选。填写目标成员的 QQ 号。私聊只能戳当前对方。群聊省略时戳本条消息的发言人，没有发言人时需指定目标。',
+  id: '可选。填写目标成员的 user_id（该账号在网关上的数字 ID）。私聊只能戳当前对方。群聊省略时戳本条消息的发言人，没有发言人时需指定目标。',
 }
 
 /**
@@ -67,12 +67,12 @@ export class OneBotBot extends Bot {
     '合并转发请使用已有的转发 ID，例如 <message><message id="转发ID" forward/></message>。自行拼接的子消息只会按普通内容发送。'
   readonly replyElements = {
     'onebot:poke': {
-      description: '想轻轻提醒对方或回应对方的戳一戳时，在 QQ 会话中戳一下对方。',
+      description: '想轻轻提醒对方或回应对方的戳一戳时，戳一下对方。需要网关支持；不支持时（例如微信）调用会失败。',
       attributes: pokeAttributes,
       example: '<message><onebot:poke/></message>',
     },
     poke: {
-      description: 'QQ 戳一戳的兼容写法，作用同 onebot:poke。新回复优先用 onebot:poke。',
+      description: '戳一戳的兼容写法，作用同 onebot:poke。新回复优先用 onebot:poke。',
       attributes: pokeAttributes,
       example: '<message><poke/></message>',
     },
