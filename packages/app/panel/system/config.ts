@@ -289,10 +289,14 @@ export function registerConfigRoutes({
       })
     const expected = body?._groupSettingsBase
     if (body) delete body._groupSettingsBase
+    // 只有"用户确实改了名单"且"服务端也变过"才冲突。
+    // 之前只要服务端变过就拦，导致别处（例如接口/另一个标签页）动过名单后，
+    // 即便用户这次改的是完全无关的设置，保存也被拒，必须手动重读一遍。
     if (
       body?.inboundAccess &&
       expected &&
       Object.hasOwn(expected, 'inboundAccess') &&
+      !isDeepStrictEqual(body.inboundAccess, expected.inboundAccess) &&
       !isDeepStrictEqual(expected.inboundAccess, getConfig().inboundAccess)
     )
       return saveEnvelope({

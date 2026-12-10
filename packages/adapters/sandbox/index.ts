@@ -80,15 +80,20 @@ export function apply(
           [...new Set([name, ...(aliases || [])])].map((name) => ({ name, description })),
         )
     },
-    publish: (listener) =>
-      ctx.page({
-        path: '/sandbox',
-        name: '聊天沙盒',
-        icon,
-        order: 40,
-        localOnly: true,
-        createServer: () => listener,
-      }),
+    // 配了固定端口就自己监听（供反向代理用），不再注册成面板内页。
+    // 面板内页依赖 "sandbox.localhost"，只有 DSH 跑在本机时才能解析，
+    // 远程访问必然白屏——这也是这里给出固定端口方案的原因。
+    publish: settings.port
+      ? undefined
+      : (listener) =>
+          ctx.page({
+            path: '/sandbox',
+            name: '聊天沙盒',
+            icon,
+            order: 40,
+            localOnly: true,
+            createServer: () => listener,
+          }),
     host: '127.0.0.1',
     log: (message) => ctx.logger.info(message),
     warn: (message) => ctx.logger.warn(message),
