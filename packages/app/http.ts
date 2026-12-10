@@ -99,11 +99,33 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
     return !sock || isLoopbackAddr(sock)
   }
 
+  /**
+   * 向宿主要 Peer。admit() 的契约是接收 { headers, method, url, socket }，
+   * 返回 { peer } 或 { rejection }；它内部会做 Host/Origin 校验，
+   * 并在 DSH 启动时声明过 --trusted-host 的情况下接受非回环 Host。
+   * 早期这里直接传了整个 req，形状不对，所以从来没拿到过 peer。
+   */
+  const admitPeer = (req) => {
+    try {
+      const connection = ctx.get?.('connection')
+      if (!connection?.admit) return undefined
+      const admission = connection.admit({
+        headers: req?.headers ?? {},
+        method: req?.method,
+        url: req?.url,
+        socket: { destroyed: Boolean(req?.socket?.destroyed) },
+      })
+      return admission && 'peer' in admission ? admission.peer : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   const lanOwner = (req) => {
     const address = getConfig()?.consoleNetwork?.host
     const local = normAddr(req?.socket?.localAddress)
     if (!local || address !== '0.0.0.0' || stripHostPort(req.headers?.host) !== local) return false
-    return ctx.get?.('connection')?.admit(req)?.peer?.principal?.kind === 'owner'
+    return admitPeer(req)?.principal?.kind === 'owner'
   }
   const normalizeHost = (raw) =>
     String(raw || '')
@@ -129,13 +151,7 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
    * 只要宿主确认这次请求是 owner，就应当放行管理接口，不再拿 Host 二次刁难。
    * 未登录 / 非 owner 的请求仍然会被这里挡掉（admit 返回非 owner）。
    */
-  const dsOwner = (req) => {
-    try {
-      return ctx.get?.('connection')?.admit(req)?.peer?.principal?.kind === 'owner'
-    } catch {
-      return false
-    }
-  }
+  const dsOwner = (req) => admitPeer(req)?.principal?.kind === 'owner'
 
   const ADMIN_EXEMPT_PREFIXES = [prefix + '/ext/', prefix + '/asset/', prefix + '/open/']
   const panelBlocked = (req, res, force = false) => {
