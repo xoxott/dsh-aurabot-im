@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main, beta]
+  pull_request:
+    branches: [main, beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: check · build · test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: pnpm/action-setup@v4
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        run: pnpm run check
+
+      - name: 构建
+        run: pnpm run build
+
+      - name: 测试
+        run: pnpm test
+
+  core-purity:
+    name: 核心与平台无关性门禁
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # 核心层不允许出现具体平台名。平台相关内容必须放在 packages/adapters/<platform>/。
+      # 允许的例外：旧配置迁移用的 LEGACY_* 常量（已在源码注释中说明）。
+      - name: 核心层不得引用具体平台
+        run: |
+          set -euo pipefail
+          hits=$(grep -rniE "\b(qq|napcat|icqq|qpic)\b" src/core src/types \
+                 --include='*.ts' \
+                 | grep -vE "LEGACY_SATORI|legacyOneBot|legacyOneBotInstances|migrateOneBot|oneBotModule" \
+                 || true)
+          if [ -n "$hits" ]; then
+            echo "::error::核心层出现具体平台实现，请移到 packages/adapters/"
+            echo "$hits"
+            exit 1
+          fi
+          echo "✅ 核心层与平台无关"
+
+      - name: 适配器都是独立包
+        run: |
+          set -euo pipefail
+          for d in packages/adapters/*/; do
+            [ -f "$d/PROTOCOLS.md" ] && continue
+            [ -d "$d" ] || continue
+            case "$d" in packages/adapters/qq/) continue;; esac
+            if [ -f "$d/package.json" ] || ls "$d"/*/package.json >/dev/null 2>&1; then
+              echo "  ok $d"
+            else
+              echo "::error::$d 缺少 package.json"
+              exit 1
+            fi
+          done
+          echo "✅ 适配器包结构正常"

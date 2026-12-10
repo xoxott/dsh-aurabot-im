@@ -1,0 +1,334 @@
+import { renderComponents } from '../../../src/core/module/context/application.ts'
+import { currentSendSession } from '../../../src/core/bot/send-events.ts'
+import { sandboxAdapterId } from '../../../src/core/bot/sandbox.ts'
+import { accountOwners } from '../../../src/core/config/owners.ts'
+import { oneBotAccountId, oneBotModule } from '../../../src/core/config/state/onebot.ts'
+import type { IdentityDirectory } from '../../../src/core/store/identity.ts'
+import type { OwnerPairing } from '../../../src/core/bot/owner-pairing.ts'
+import {
+  acceptsInbound,
+  defaultInboundAccess,
+  listMembership,
+} from '../../../src/chat/inbound/filter/global-access.ts'
+import { isDeepStrictEqual } from 'node:util'
+import { h, isElement, normalize, toText } from '../../../src/core/message/element/element.ts'
+import type { createSendEvents } from '../../../src/core/bot/send-events.ts'
+import { platformNotice } from '../../../src/core/pipeline/notice.ts'
+import { dataDir, ensureDir } from '../../../src/core/store/index.ts'
+import { createQuoteHistory, type MessageDeletion } from '../../../src/core/pipeline/quotes.ts'
+import { AdapterRegistry } from '../../../src/core/bot/adapter/registry.ts'
+import { wrapAdapterBot } from '../../../src/core/bot/instance/bot.ts'
+import { BotRegistry } from '../../../src/core/bot/instance/registry.ts'
+import { Pipeline } from '../../../src/core/pipeline/index.ts'
+import { commandPrefixesOf } from '../../../src/core/config/global.ts'
+import { targetOfBot } from '../../../src/core/bot/index.ts'
+import { inboundSession } from '../../../src/core/pipeline/session.ts'
+import { boundPersona } from '../../../src/persona/bindings.ts'
+import { personaScope, sessionWakeWords } from '../../../src/persona/personas.ts'
+import type { InboundMessage } from '../../../src/types/adapter/adapter.ts'
+import type { ConnectedBot as BotLike } from '../../../src/types/adapter/protocol.ts'
+import type { LlmHandler } from '../../../src/types/plugin/pipeline.ts'
+import type { AurabotConfig } from '../../../src/core/config/shape/defaults.ts'
+import type { AreaLogger } from '../../../src/core/support/log/logger.ts'
+import { redact } from '../../../src/core/support/log/redact.ts'
+
+function addressedToBot(bot: BotLike, message: InboundMessage, wakeWords: string[]) {
+  if (message.type === 'private') return true
+  const elements = message.elements ?? []
+  if (
+    bot.selfId &&
+    elements.some(
+      (el) =>
+        (el.type === 'at' && el.attrs.type !== 'all' && String(el.attrs.id) === bot.selfId) ||
+        (el.type === 'quote' &&
+          el.children?.some(
+            (child) => child.type === 'author' && String(child.attrs.id) === bot.selfId,
+          )),
+    )
+  )
+    return true
+  if (elements.some((el) => el.type === 'at')) return false
+  const text = elements.length
+    ? elements
+        .filter((el) => el.type === 'text')
+        .map((el) => el.attrs.content)
+        .join('')
+    : message.content || ''
+  return wakeWords.some((word) => word && text.includes(word))
+}
+
+interface TransportOptions {
+  pairing?: OwnerPairing
+  database?: () => import('minato').Database | null
+  directory: IdentityDirectory
+  getConfig(): AurabotConfig
+  log: AreaLogger
+  speak(text: string): Promise<string>
+  emit(event: string, payload: unknown): void
+  hasListeners(event: string): boolean
+  emitAsync(event: string, data: unknown): Promise<void>
+  sendEvents: ReturnType<typeof createSendEvents>
+  beforeMessage(bot: BotLike, message: InboundMessage): unknown
+  beforeEvent(event: string, payload: unknown, bot: BotLike): boolean | void
+  respond: LlmHandler
+}
+
+export function createTransport({
+  getConfig,
+  log,
+  speak,
+  emit,
+  pairing,
+  directory,
+  database,
+  beforeMessage,
+  hasListeners,
+  emitAsync,
+  sendEvents,
+  beforeEvent,
+  respond,
+}: TransportOptions) {
+  let closed = false
+  const quotes = createQuoteHistory(
+    () => {
+      ensureDir(dataDir())
+      return dataDir('quotes.db')
+    },
+    database ?? (() => null),
+  )
+  const pipeline = new Pipeline({
+    onError: ({ stage, error }) => log.warn('管线 ' + stage + ' 出错', String(error)),
+  })
+  pipeline.onLlm(respond)
+
+  const allowed = (bot: Pick<BotLike, 'platform' | 'id'>): boolean =>
+    !closed &&
+    (getConfig().enabled || adapterRegistry.instanceOf(bot.platform, bot.id) === sandboxAdapterId)
+
+  function hasOwner(bot: BotLike) {
+    const instance = adapterRegistry.instanceOf(bot.platform, bot.id)
+    if (instance === sandboxAdapterId) return true
+    return accountOwners(getConfig(), bot.platform, bot.id).some((owner) => (owner.role ?? 5) === 5)
+  }
+
+  async function dispatchInbound(bot: BotLike, message: InboundMessage, fromAdapter = false) {
+    try {
+      if (!allowed(bot)) return
+      const gate = getConfig().inboundAccess
+      const code = message.content?.trim() || toText(message.elements ?? []).trim()
+      if (/^AB-[a-f0-9]{20}$/i.test(code)) {
+        if (
+          fromAdapter &&
+          message.type === 'private' &&
+          listMembership(gate, bot, message) !== 'blacklisted' &&
+          directory.authority({ platform: bot.platform, botId: bot.id }, message) > 0 &&
+          pairing?.redeem(bot.platform, bot.id, bot.selfId, message.userId, code)
+        ) {
+          await directory.observe({ platform: bot.platform, botId: bot.id }, message)
+          await bot.sendPrivateMessage(message.userId, '已绑定此机器人。')
+        }
+        return
+      }
+      if (!hasOwner(bot)) return
+      const scope = { platform: bot.platform, botId: bot.id }
+      const membership = listMembership(gate ?? defaultInboundAccess, bot, message)
+      if (membership !== 'whitelisted') {
+        if (membership === 'blacklisted') await directory.observe(scope, message)
+        else if (
+          addressedToBot(
+            bot,
+            message,
+            getConfig().chat?.triggers?.name === false
+              ? []
+              : sessionWakeWords(
+                  getConfig(),
+                  targetOfBot(
+                    bot,
+                    message.type,
+                    message.type === 'private' ? message.userId : message.channelId,
+                  ),
+                  message.userId,
+                ),
+          ) &&
+          directory.authority(scope, message) >= 4
+        ) {
+          const preview = redact(code)
+            .replace(/[\r\n\t]+/g, ' ')
+            .slice(0, 160)
+          log.warn(
+            `未回复管理员：会话不在白名单 · ${bot.platform}/${bot.id} · ${message.type === 'private' ? '私聊' : '群组/频道'} ${message.channelId} · 发送者 ${message.userId}`,
+            preview,
+          )
+        }
+        return
+      }
+      const authority = await directory.observe(scope, message)
+      const nickname = directory.nickname?.({ ...scope, id: message.userId, kind: 'user' })
+      if (nickname) message = { ...message, userName: nickname }
+      if (!authority || beforeMessage(bot, message)) return
+      emit('adapter/message', { ...message, platform: bot.platform, botId: bot.id })
+      let reparsed = false
+      if (hasListeners('before-parse')) {
+        const elements = message.elements ?? (message.content ? [h.text(message.content)] : [])
+        const draft = {
+          platform: bot.platform,
+          botId: bot.id,
+          type: message.type,
+          channelId: message.channelId,
+          guildId: message.guildId,
+          userId: message.userId,
+          messageId: message.messageId,
+          elements: structuredClone(elements),
+        }
+        await emitAsync('before-parse', draft)
+        if (
+          Array.isArray(draft.elements) &&
+          draft.elements.every(isElement) &&
+          !isDeepStrictEqual(elements, draft.elements)
+        ) {
+          const parsed = normalize(draft.elements)
+          message = { ...message, elements: parsed, content: toText(parsed) }
+          reparsed = true
+        }
+      }
+      let quote
+      if (allowed(bot)) {
+        try {
+          quote = await quotes.receive(bot, message)
+        } catch (error) {
+          log.warn('引用记录不可用', String(error))
+        }
+      }
+      if (!allowed(bot)) return
+      const actor = { type: message.type, channelId: message.channelId, userId: message.userId }
+      const session = inboundSession(bot, message, pipeline, quote, authority, (userId, level) =>
+        directory.authorize(scope, actor, userId, level),
+      )
+      if (!session.content.trim() && !session.elements.length) return
+      session.reparsed = reparsed
+      const result = await personaScope.run(
+        boundPersona(getConfig(), session.target, session.userId),
+        async () => {
+          if (hasListeners('message-created')) await emitAsync('message-created', session)
+          if (hasListeners('message')) await emitAsync('message', session)
+          if (!allowed(bot)) return
+          const cfg = getConfig()
+          pipeline.config = {
+            commandPrefixes: commandPrefixesOf(cfg),
+            middlewareAfterCommand: !!cfg.middlewareAfterCommand,
+          }
+          return pipeline.dispatch(session)
+        },
+      )
+      if (result?.error) log.error('处理消息出错', result.by, result.error)
+      return result
+    } catch (error) {
+      log.error('处理消息出错', String(error))
+      return { handled: false, by: null, error: String(error) }
+    }
+  }
+
+  const botRegistry = new BotRegistry()
+  const adapterRegistry = new AdapterRegistry({
+    bots: botRegistry,
+    log: (message) => log.info(message),
+    speak,
+    onLogin(type, bot, login) {
+      const event = { type, timestamp: Date.now(), login }
+      emit(type, {
+        bot,
+        botId: bot.id,
+        platform: bot.platform,
+        selfId: bot.selfId,
+        login,
+        event,
+        timestamp: event.timestamp,
+      })
+    },
+    onMessage: (bot, message) => dispatchInbound(bot, message, true),
+    onEvent(platform, event, payload, bot) {
+      try {
+        if (!allowed(bot) || !hasOwner(bot)) return
+        const notice = platformNotice(event, payload, bot)
+        if (
+          event === 'chat-notice' &&
+          payload &&
+          typeof payload === 'object' &&
+          'action' in payload &&
+          ('resourceEvent' in payload || payload.action === 'file')
+        ) {
+          const actor = payload as Record<string, unknown>
+          if (
+            !acceptsInbound(getConfig().inboundAccess, bot, {
+              type: actor.type === 'private' ? 'private' : 'group',
+              channelId: String(actor.channelId ?? ''),
+              userId: String(actor.userId ?? ''),
+            })
+          )
+            return
+        }
+        const detail =
+          event === 'message-deleted' && notice?.channelId && notice.messageId
+            ? {
+                type: notice.type,
+                channelId: notice.channelId,
+                messageId: notice.messageId,
+                raw: payload,
+              }
+            : payload
+        if (event === 'message-deleted')
+          void quotes
+            .recall(bot, detail as MessageDeletion)
+            .catch((error) => log.warn('记录撤回失败', String(error)))
+        if (beforeEvent(event, detail, bot) === false) return
+        if (event === 'chat-notice') {
+          const resource = (payload as { resourceEvent?: { name: string; data: unknown } })
+            ?.resourceEvent
+          if (resource && bot.supportsEvent?.(resource.name)) {
+            emit(resource.name, platformNotice(resource.name, resource.data, bot, true))
+          }
+        }
+        if (notice) emit(event, notice)
+        emit('adapter/' + event, { platform, botId: bot.id, payload: detail })
+      } catch (error) {
+        log.warn('适配器事件 ' + event + ' 处理出错', String(error))
+      }
+    },
+    wrapBot: (bot, spec, instanceId) => {
+      const wrapped = wrapAdapterBot(bot, {
+        transform: (nodes, current) =>
+          renderComponents(
+            pipeline,
+            nodes,
+            currentSendSession() ?? {
+              type: 'send',
+              bot: current,
+              platform: current.platform,
+              selfId: current.selfId,
+            },
+          ),
+        inboundEvents: spec.events,
+        instanceId:
+          instanceId &&
+          oneBotAccountId(instanceId, getConfig().modules[oneBotModule]?.legacyOneBotInstances),
+        events: sendEvents,
+        error: (message) => log.error(message),
+        allowed: () =>
+          allowed(wrapped) && botRegistry.get(wrapped.id, wrapped.platform) === wrapped,
+        log: (message) => log.info(message),
+        speak,
+      })
+      return wrapped
+    },
+  })
+  return {
+    botRegistry,
+    adapterRegistry,
+    pipeline,
+    dispatchInbound,
+    closeQuoteHistory() {
+      closed = true
+      quotes.close()
+    },
+  }
+}
