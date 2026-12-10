@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { noticeText } from '../../../src/chat/reply/notices/index.ts'
-import { chatNotice } from '../../../packages/adapters/qq/onebot-v11/src/notices.ts'
+import { chatNotice } from '../../../packages/adapters/onebot/src/notices.ts'
 
 const opts = {
   selfId: '1',

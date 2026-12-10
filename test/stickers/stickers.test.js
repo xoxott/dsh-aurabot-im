@@ -1,4 +1,4 @@
-import { fromOneBot, toOneBot } from '../../packages/adapters/qq/onebot-v11/src/element.ts'
+import { fromOneBot, toOneBot } from '../../packages/adapters/onebot/src/element.ts'
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'

@@ -1,5 +1,5 @@
-export { OneBotBot, createOneBotV11Spec } from './qq/onebot-v11/src/index.ts'
-export type { OneBotBotInit, OneBotCall, OneBotV11SpecOptions } from './qq/onebot-v11/src/index.ts'
+export { OneBotBot, createOneBotV11Spec } from './onebot/src/index.ts'
+export type { OneBotBotInit, OneBotCall, OneBotV11SpecOptions } from './onebot/src/index.ts'
 
 export {
   QQOfficialBot,

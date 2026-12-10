@@ -61,7 +61,7 @@ test('Telegram 图文保留顺序，单图通过 sendPhoto 发送', async () => 
 })
 
 test('OneBot 图文、文件、视频合并为原生消息，戳一戳在两个气泡之间执行', async () => {
-  const { OneBotBot } = await import('../../packages/adapters/qq/onebot-v11/src/bot.ts')
+  const { OneBotBot } = await import('../../packages/adapters/onebot/src/bot.ts')
   const calls = []
   const bot = new OneBotBot({
     isConnected: () => true,
@@ -89,7 +89,7 @@ test('OneBot 图文、文件、视频合并为原生消息，戳一戳在两个�
 })
 
 test('OneBot 两个声明示例经模型和工具解析后戳当前对方，群内省略 id 时戳发言人', async () => {
-  const { OneBotBot } = await import('../../packages/adapters/qq/onebot-v11/src/bot.ts')
+  const { OneBotBot } = await import('../../packages/adapters/onebot/src/bot.ts')
   const calls = []
   const bot = new OneBotBot({
     isConnected: () => true,
@@ -118,7 +118,7 @@ test('OneBot 两个声明示例经模型和工具解析后戳当前对方，群�
 })
 
 test('OneBot 的内部分享卡片对象可以编码，模型回复只使用该实例声明的专属元素', async () => {
-  const { OneBotBot } = await import('../../packages/adapters/qq/onebot-v11/src/bot.ts')
+  const { OneBotBot } = await import('../../packages/adapters/onebot/src/bot.ts')
   const calls = []
   const bot = new OneBotBot({
     isConnected: () => true,
@@ -171,8 +171,8 @@ test('官方 QQ 和 Telegram 忽略 OneBot 扩展，仍投递相邻文本', asyn
 })
 
 test('OneBot 网关明确拒绝附件时保留前后文字，超时不重发', async () => {
-  const { OneBotBot } = await import('../../packages/adapters/qq/onebot-v11/src/bot.ts')
-  const { OneBotError } = await import('../../packages/adapters/qq/onebot-v11/src/client.ts')
+  const { OneBotBot } = await import('../../packages/adapters/onebot/src/bot.ts')
+  const { OneBotError } = await import('../../packages/adapters/onebot/src/client.ts')
   let uncertain = false
   let attempts = 0
   const delivered = [],

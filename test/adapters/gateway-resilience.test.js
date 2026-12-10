@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { startMockOneBot } from '../helpers/mock-onebot.js'
 
 const { createOneBotClient, OneBotError, messageDedupeKey } = await import(
-  '../../packages/adapters/qq/onebot-v11/src/client.ts'
+  '../../packages/adapters/onebot/src/client.ts'
 )
 
 const silent = { info() {}, warn() {}, debug() {}, error() {} }

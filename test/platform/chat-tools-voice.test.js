@@ -8,7 +8,7 @@ import { createHub } from '../helpers/hub.js'
 import { hasInvalidVoiceMarkup } from '../../src/chat/reply/index.ts'
 import { normalize } from '../../src/core/config/index.ts'
 import { scopeCoreForModule } from '../../src/core/module/index.ts'
-import { OneBotError } from '../../packages/adapters/qq/onebot-v11/src/client.ts'
+import { OneBotError } from '../../packages/adapters/onebot/src/client.ts'
 import { cleanupDir } from '../helpers/cleanup.js'
 import { h } from '../../src/core/message/element/element.ts'
 

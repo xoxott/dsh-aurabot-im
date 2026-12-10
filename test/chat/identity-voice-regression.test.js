@@ -1,4 +1,4 @@
-import { mapMessage } from '../../packages/adapters/qq/onebot-v11/src/bot.ts'
+import { mapMessage } from '../../packages/adapters/onebot/src/bot.ts'
 const flatHistory = (rows, ...args) =>
   formatHistory(
     rows.filter(Boolean).map((row) => mapMessage(row, 'room')),

@@ -1,4 +1,4 @@
-import { h, type Element } from '../../../../../../src/core/message/element/element.ts'
+import { h, type Element } from '../../../../../src/core/message/element/element.ts'
 import type { OneBotBot } from '../bot.ts'
 import { fromOneBot } from '../element.ts'
 import { forwardBody, readForward } from './forward.ts'

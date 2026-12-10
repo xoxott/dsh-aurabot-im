@@ -1,5 +1,5 @@
-import { fetchImage } from '../../../../../src/core/net/index.ts'
-import type { Element } from '../../../../../src/types/core/element.ts'
+import { fetchImage } from '../../../../src/core/net/index.ts'
+import type { Element } from '../../../../src/types/core/element.ts'
 import type { OneBotBot } from './bot.ts'
 
 export function voiceSource(bot: OneBotBot) {

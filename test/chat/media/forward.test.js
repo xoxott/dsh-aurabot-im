@@ -7,7 +7,7 @@ import {
   MAX_FORWARD_IMAGES,
   MAX_FORWARD_LINES,
   readForward,
-} from '../../../packages/adapters/qq/onebot-v11/src/message/forward.ts'
+} from '../../../packages/adapters/onebot/src/message/forward.ts'
 
 const node = (name, message) => ({ sender: { nickname: name, user_id: 2 }, message })
 const text = (t) => ({ type: 'text', data: { text: t } })

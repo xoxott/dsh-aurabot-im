@@ -37,7 +37,7 @@ import * as gifToGrid from './modules/gif-to-grid/index.ts'
 import * as imageRecovery from './modules/image-recovery/index.ts'
 import * as sandbox from './adapters/sandbox/index.ts'
 import * as official from './adapters/qq/qq-official/src/plugin.ts'
-import * as oneBot from './adapters/qq/onebot-v11/src/plugin.ts'
+import * as oneBot from './adapters/onebot/src/plugin.ts'
 
 const entries: Array<[string, Record<string, any>]> = [
   ['logger', logger],
@@ -91,7 +91,7 @@ function builtinAdapter(folder: string, mod: Record<string, unknown>, id?: strin
 }
 
 export const BUILTINS: ModuleDef[] = [
-  builtinAdapter('qq/onebot-v11', oneBot, oneBot.name),
+  builtinAdapter('onebot', oneBot, oneBot.name),
   builtinAdapter('qq/qq-official', official, 'adapter-qq-official'),
   builtinAdapter('satori', satoriPlugin, 'adapter-satori'),
   builtinAdapter('yunhu', yunhu, yunhu.name),

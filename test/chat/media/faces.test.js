@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {
   buildFaceIndex,
   createFaces,
-} from '../../../packages/adapters/qq/onebot-v11/src/face/index.ts'
+} from '../../../packages/adapters/onebot/src/face/index.ts'
 import { splitSpeakable, speakableText } from '../../../src/chat/reply/format/speech.ts'
 import { parseReply } from '../../../src/chat/reply/index.ts'
-import { parseMessageEvent } from '../../../packages/adapters/qq/onebot-v11/src/message/parse.ts'
+import { parseMessageEvent } from '../../../packages/adapters/onebot/src/message/parse.ts'
 import { rulesText } from '../../../src/persona/personas.ts'
 import { normalize } from '../../../src/core/config/index.ts'
 

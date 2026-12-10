@@ -1,6 +1,6 @@
-import type { PluginContext } from '../../../../../src/types/plugin/ctx.ts'
-import { imageToolBlock } from '../../../../../src/core/message/media/img.ts'
-import { defineTool } from '../../../../../src/tools/index.ts'
+import type { PluginContext } from '../../../../src/types/plugin/ctx.ts'
+import { imageToolBlock } from '../../../../src/core/message/media/img.ts'
+import { defineTool } from '../../../../src/tools/index.ts'
 
 /**
  * 朋友圈工具。

@@ -1,21 +1,21 @@
-import { MessageEncoder } from '../../../../../../src/core/message/element/encoder.ts'
+import { MessageEncoder } from '../../../../../src/core/message/element/encoder.ts'
 import {
   isElement,
   type Element,
   type ElementSource,
-} from '../../../../../../src/core/message/element/element.ts'
+} from '../../../../../src/core/message/element/element.ts'
 import {
   needsVoiceResolve,
   resolveVoice,
   type VoiceResolver,
-} from '../../../../../../src/core/message/element/voice-element.ts'
+} from '../../../../../src/core/message/element/voice-element.ts'
 import { toOneBot, type OneBotSegment } from '../element.ts'
 import { OneBotError } from '../client.ts'
 import { isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fetchImage } from '../../../../../../src/core/net/index.ts'
-import { readImageSource } from '../../../../messaging.ts'
-import { isDefiniteFailure } from '../../../../../../src/core/bot/delivery.ts'
+import { fetchImage } from '../../../../../src/core/net/index.ts'
+import { readImageSource } from '../../../messaging.ts'
+import { isDefiniteFailure } from '../../../../../src/core/bot/delivery.ts'
 import { planPokes, sendPoke } from './poke.ts'
 
 type Target = { group_id?: string; user_id?: string }

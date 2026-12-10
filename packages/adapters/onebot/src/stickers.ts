@@ -1,5 +1,5 @@
-import type { StickerSource } from '../../../../../src/core/message/media/sticker.ts'
-import { elementBytes } from '../../../../../src/core/net/index.ts'
+import type { StickerSource } from '../../../../src/core/message/media/sticker.ts'
+import { elementBytes } from '../../../../src/core/net/index.ts'
 import type { createOneBotConnection } from './connection.ts'
 
 export function stickerSource(connection: ReturnType<typeof createOneBotConnection>) {

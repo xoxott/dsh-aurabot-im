@@ -1,4 +1,4 @@
-import { DeliveryError, type DeliveryOutcome } from '../../../../../src/core/bot/delivery.ts'
+import { DeliveryError, type DeliveryOutcome } from '../../../../src/core/bot/delivery.ts'
 
 interface ErrorOptions {
   transport?: boolean

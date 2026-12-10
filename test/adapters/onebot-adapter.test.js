@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createOneBotV11Spec } from '../../packages/adapters/qq/onebot-v11/src/index.ts'
+import { createOneBotV11Spec } from '../../packages/adapters/onebot/src/index.ts'
 
 test('网关没连上：connect 抛错', async () => {
   const spec = createOneBotV11Spec({ call: async () => ({}), isConnected: () => false })
   await assert.rejects(() => spec.connect({}, { platform: 'onebot', log: () => {} }), /还没连上/)
   assert.equal(spec.platform, 'onebot')
-  assert.equal(spec.name, 'QQ（OneBot v11）')
+  assert.equal(spec.name, 'OneBot v11')
 })
 
 test('网关就绪：connect 返回已上线的 bot，disconnect 让它离线', async () => {
@@ -37,7 +37,7 @@ test('网关就绪：connect 返回已上线的 bot，disconnect 让它离线', 
 })
 
 test('CQ 字符串与数组使用同一元素语义，转义过的 CQ 保持纯文字', async () => {
-  const { fromOneBot } = await import('../../packages/adapters/qq/onebot-v11/src/element.ts')
+  const { fromOneBot } = await import('../../packages/adapters/onebot/src/element.ts')
   assert.deepEqual(
     fromOneBot('前&amp;后&#91;CQ:face,id=1&#93;[CQ:at,qq=7][CQ:image,file=a&#44;b]'),
     fromOneBot([

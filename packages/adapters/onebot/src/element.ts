@@ -3,7 +3,7 @@ import {
   normalize,
   type Element,
   type ElementSource,
-} from '../../../../../src/core/message/element/element.ts'
+} from '../../../../src/core/message/element/element.ts'
 
 import { isStickerSegment } from './message/parse.ts'
 import { oneBotSegments, type OneBotSegment } from './cq.ts'

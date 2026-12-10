@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createHub } from '../../helpers/hub.js'
 import { normalize } from '../../../src/core/config/index.ts'
-import { OneBotError } from '../../../packages/adapters/qq/onebot-v11/src/client.ts'
+import { OneBotError } from '../../../packages/adapters/onebot/src/client.ts'
 
 function setup(t, failure, { ttsFailure = false, files = { enabled: true } } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'aurabot-send-fallback-'))

@@ -10,14 +10,14 @@ import type {
   ReplyElements,
   SendOptions,
   User,
-} from '../../../../../src/types/adapter/bot.ts'
-import { Bot, BotStateError } from '../../../../../src/core/bot/index.ts'
+} from '../../../../src/types/adapter/bot.ts'
+import { Bot, BotStateError } from '../../../../src/core/bot/index.ts'
 import { createForwardExpansion, forwardBudget } from './message/project.ts'
 import { messageSource } from './message/source.ts'
 import { OneBotMessageEncoder } from './message/encoder.ts'
 import { fromOneBot, supportsOneBotElement } from './element.ts'
-import { toText, type ElementSource } from '../../../../../src/core/message/element/element.ts'
-import { type VoiceResolver } from '../../../../../src/core/message/element/voice-element.ts'
+import { toText, type ElementSource } from '../../../../src/core/message/element/element.ts'
+import { type VoiceResolver } from '../../../../src/core/message/element/voice-element.ts'
 
 export interface OneBotCall {
   (

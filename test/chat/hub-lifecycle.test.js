@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { startMockOneBot } from '../helpers/mock-onebot.js'
 import { createFakeDsh } from '../helpers/fake-dsh.js'
 import { normalize, ownerAuthorizationRevision, saveConfig } from '../../src/core/config/index.ts'
-import { OneBotError } from '../../packages/adapters/qq/onebot-v11/src/client.ts'
+import { OneBotError } from '../../packages/adapters/onebot/src/client.ts'
 import { cleanupDir } from '../helpers/cleanup.js'
 
 const root = mkdtempSync(join(tmpdir(), 'aurabot-lifecycle-'))

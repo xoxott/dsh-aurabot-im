@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apply } from '../../packages/modules/chat-tools/index.ts'
 import { readHistory } from '../../packages/modules/chat-tools/history.ts'
-import { OneBotBot } from '../../packages/adapters/qq/onebot-v11/src/bot.ts'
+import { OneBotBot } from '../../packages/adapters/onebot/src/bot.ts'
 import { satoriAdapter } from '../../packages/adapters/satori/src/index.ts'
 import { createSandboxServer } from '../../packages/adapters/sandbox/server.ts'
 

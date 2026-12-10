@@ -1,6 +1,6 @@
 import { OneBotBot } from './bot.ts'
 import { createOneBotClient } from './client.ts'
-import type { VoiceResolver } from '../../../../../src/core/message/element/voice-element.ts'
+import type { VoiceResolver } from '../../../../src/core/message/element/voice-element.ts'
 
 interface ConnectionOptions {
   id?: string

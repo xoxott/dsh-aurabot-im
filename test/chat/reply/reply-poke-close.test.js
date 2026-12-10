@@ -20,7 +20,7 @@ test('整条只有 poke 闭合标签时按沉默处理，不发空气泡', () =>
 })
 
 test('OneBot 声明的两种拼写都作为元素交给编码器，其他适配器不收到动作', async () => {
-  const { OneBotBot } = await import('../../../packages/adapters/qq/onebot-v11/src/bot.ts')
+  const { OneBotBot } = await import('../../../packages/adapters/onebot/src/bot.ts')
   const { replyElements } = new OneBotBot({})
   for (const type of Object.keys(replyElements)) {
     const xml = '<message>前<' + type + '/>后</message>'

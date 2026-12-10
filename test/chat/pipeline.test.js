@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Pipeline } from '../../src/core/pipeline/index.ts'
 import { Session, inboundSession } from '../../src/core/pipeline/session.ts'
-import { inboundOf } from '../../packages/adapters/qq/onebot-v11/src/inbound.ts'
+import { inboundOf } from '../../packages/adapters/onebot/src/inbound.ts'
 
 const s = (content) => ({ content })
 

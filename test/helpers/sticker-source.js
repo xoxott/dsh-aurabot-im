@@ -1,4 +1,4 @@
-import { stickerSource } from '../../packages/adapters/qq/onebot-v11/src/stickers.ts'
+import { stickerSource } from '../../packages/adapters/onebot/src/stickers.ts'
 
 export function mockStickerSource(client) {
   return stickerSource({

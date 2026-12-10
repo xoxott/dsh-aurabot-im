@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {
   isStickerSegment,
   parseMessageEvent,
-} from '../../packages/adapters/qq/onebot-v11/src/message/parse.ts'
+} from '../../packages/adapters/onebot/src/message/parse.ts'
 import { gifFrames } from '../../src/core/message/media/inspect.ts'
 import { readChatFile } from '../../packages/modules/chat-tools/file.ts'
-import { OneBotBot } from '../../packages/adapters/qq/onebot-v11/src/bot.ts'
+import { OneBotBot } from '../../packages/adapters/onebot/src/bot.ts'
 
 const file = (over = {}) => ({
   name: 'a.txt',

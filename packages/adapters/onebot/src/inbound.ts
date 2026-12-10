@@ -1,4 +1,4 @@
-import type { InboundMessage } from '../../../../../src/types/adapter/adapter.ts'
+import type { InboundMessage } from '../../../../src/types/adapter/adapter.ts'
 import { fromOneBot } from './element.ts'
 
 interface MessageEvent {

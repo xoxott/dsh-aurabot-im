@@ -5,7 +5,7 @@ import { AdapterRegistry } from '../../src/core/bot/adapter/registry.ts'
 import { BotRegistry } from '../../src/core/bot/instance/registry.ts'
 import { wrapAdapterBot } from '../../src/core/bot/instance/bot.ts'
 import { TelegramBot } from '../../packages/adapters/telegram/src/bot.ts'
-import { oneBotNotice } from '../../packages/adapters/qq/onebot-v11/src/notices.ts'
+import { oneBotNotice } from '../../packages/adapters/onebot/src/notices.ts'
 import { Session } from '../../src/core/pipeline/session.ts'
 
 class TextBot extends Bot {

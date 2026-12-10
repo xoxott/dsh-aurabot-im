@@ -1,12 +1,12 @@
-import type { PluginContext } from '../../../../../src/types/plugin/ctx.ts'
-import { oneBotAccountId } from '../../../../../src/core/config/state/onebot.ts'
-import type { AdapterSpec } from '../../../../../src/types/adapter/adapter.ts'
+import type { PluginContext } from '../../../../src/types/plugin/ctx.ts'
+import { oneBotAccountId } from '../../../../src/core/config/state/onebot.ts'
+import type { AdapterSpec } from '../../../../src/types/adapter/adapter.ts'
 import { createOneBotConnection } from './connection.ts'
-import { faceService, stickerService } from '../../../../../src/core/message/media/sticker.ts'
+import { faceService, stickerService } from '../../../../src/core/message/media/sticker.ts'
 import { createFaces } from './face/index.ts'
 import { stickerSource } from './stickers.ts'
 import { voiceSource } from './voice.ts'
-import { qqVoiceData } from '../../voice.ts'
+import { qqVoiceData } from '../../qq/voice.ts'
 import { isAbsolute } from 'node:path'
 import { chatNotice, oneBotNotice } from './notices.ts'
 import { inboundOf, isMessageEvent } from './inbound.ts'
@@ -15,8 +15,8 @@ import { createWarmup } from './warmup.ts'
 import { registerOneBotPanel } from './panel.ts'
 import { registerMomentsTools } from './moments-tools.ts'
 
-import { Schema } from '../../../../../src/core/config/shape/schema.ts'
-import { registerLegacyTlsHosts } from '../../../../../src/core/net/index.ts'
+import { Schema } from '../../../../src/core/config/shape/schema.ts'
+import { registerLegacyTlsHosts } from '../../../../src/core/net/index.ts'
 
 export interface Config {
   expandForwards?: boolean

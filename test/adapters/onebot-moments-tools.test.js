@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { registerMomentsTools } from '../../packages/adapters/qq/onebot-v11/src/moments-tools.ts'
+import { registerMomentsTools } from '../../packages/adapters/onebot/src/moments-tools.ts'
 
 /** 造一个最小 PluginContext，只实现 ctx.tool */
 function fakeCtx() {

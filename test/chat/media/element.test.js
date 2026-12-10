@@ -1,4 +1,4 @@
-import { fromOneBot, toOneBot } from '../../../packages/adapters/qq/onebot-v11/src/element.ts'
+import { fromOneBot, toOneBot } from '../../../packages/adapters/onebot/src/element.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -181,7 +181,7 @@ test('降级：图片 / 语音 / 视频 / 转发各有一句话', () => {
 
 test('会话戳发言人，原生动作与气泡依次投递，私聊校验先于发送', async () => {
   const { Session } = await import('../../../src/core/pipeline/session.ts')
-  const { OneBotBot } = await import('../../../packages/adapters/qq/onebot-v11/src/bot.ts')
+  const { OneBotBot } = await import('../../../packages/adapters/onebot/src/bot.ts')
   const calls = []
   const bot = new OneBotBot({
     selfId: '11',

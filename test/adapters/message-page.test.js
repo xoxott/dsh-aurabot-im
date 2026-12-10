@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Bot, UnsupportedApiError } from '../../src/core/bot/index.ts'
-import { OneBotBot } from '../../packages/adapters/qq/onebot-v11/src/bot.ts'
+import { OneBotBot } from '../../packages/adapters/onebot/src/bot.ts'
 
 test('历史分页兼容已有数组适配器和只实现分页的新适配器', async () => {
   const rows = [{ id: '1' }]

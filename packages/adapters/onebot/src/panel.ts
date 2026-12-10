@@ -1,5 +1,5 @@
 import net from 'node:net'
-import type { PluginContext } from '../../../../../src/types/plugin/ctx.ts'
+import type { PluginContext } from '../../../../src/types/plugin/ctx.ts'
 import type { createOneBotConnection } from './connection.ts'
 import type { createWarmup } from './warmup.ts'
 import { FACE_TABLE } from './face/table.ts'

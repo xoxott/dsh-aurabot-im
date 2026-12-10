@@ -11,7 +11,7 @@ import {
 import {
   parseMessageEvent,
   isStickerSegment,
-} from '../../packages/adapters/qq/onebot-v11/src/message/parse.ts'
+} from '../../packages/adapters/onebot/src/message/parse.ts'
 import { stickerSizeOk, imageSize } from '../../src/core/message/media/inspect.ts'
 import { checkAllowed, levelFor, presetFor, isOwner } from '../../src/chat/policy/rules/access.ts'
 import { redact, registerSecret } from '../../src/core/support/log/redact.ts'
@@ -412,7 +412,7 @@ test('更新：版本比较、仓库名、更新命令、更新说明', async ()
 
 test('解析：合并转发记下 id，回复里的 <poke> 变成戳一戳', async () => {
   const { parseMessageEvent } = await import(
-    '../../packages/adapters/qq/onebot-v11/src/message/parse.ts'
+    '../../packages/adapters/onebot/src/message/parse.ts'
   )
   const { parseReply } = await import('../../src/chat/reply/index.ts')
   const m = parseMessageEvent(
@@ -428,7 +428,7 @@ test('解析：合并转发记下 id，回复里的 <poke> 变成戳一戳', asy
   assert.match(m.text, /合并转发/)
   const reply = '<message>干嘛<onebot:poke/></message>'
   assert.deepEqual(parseReply(reply, { modelReply: true }).items, [{ kind: 'text', value: '干嘛' }])
-  const { OneBotBot } = await import('../../packages/adapters/qq/onebot-v11/src/bot.ts')
+  const { OneBotBot } = await import('../../packages/adapters/onebot/src/bot.ts')
   const [item] = parseReply(reply, {
     modelReply: true,
     replyElements: new OneBotBot({}).replyElements,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BotRegistry, createBotsAccessor } from '../../src/core/bot/instance/registry.ts'
 import { Session } from '../../src/core/pipeline/session.ts'
 import { BotStateError, assertOnline } from '../../src/core/bot/index.ts'
-import { OneBotBot } from '../../packages/adapters/qq/onebot-v11/src/bot.ts'
+import { OneBotBot } from '../../packages/adapters/onebot/src/bot.ts'
 
 function fakeBot(overrides = {}) {
   const sent = []

@@ -1,5 +1,5 @@
-import type { AdapterSpec } from '../../../../../src/types/adapter/adapter.ts'
-import type { VoiceResolver } from '../../../../../src/core/message/element/voice-element.ts'
+import type { AdapterSpec } from '../../../../src/types/adapter/adapter.ts'
+import type { VoiceResolver } from '../../../../src/core/message/element/voice-element.ts'
 import { OneBotBot, type OneBotBotInit, type OneBotCall } from './bot.ts'
 
 export { OneBotBot }
