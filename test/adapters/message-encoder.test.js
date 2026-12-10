@@ -66,11 +66,14 @@ test('OneBot 图文、文件、视频合并为原生消息，戳一戳在两个�
   const bot = new OneBotBot({
     isConnected: () => true,
     call: async (action, params) => {
+      // 戳一戳是网关自报能力之后才声明的（discoverNativeActions）
+      if (action === 'get_supported_actions') return ['send_poke']
       calls.push({ action, params })
       return { message_id: calls.length }
     },
   })
   bot.markOnline()
+  await bot.discoverNativeActions()
   const body =
     '<message>前<img src="file:///a.png"/><file src="file:///a.txt" name="a.txt"/><video src="file:///a.mp4"/><onebot:poke id="45"/>后</message>'
   const [item] = parseReply(body, { modelReply: true, replyElements: bot.replyElements }).items
@@ -94,10 +97,12 @@ test('OneBot 两个声明示例经模型和工具解析后戳当前对方，群�
   const bot = new OneBotBot({
     isConnected: () => true,
     call: async (action, params) => {
+      if (action === 'get_supported_actions') return ['send_poke']
       calls.push({ action, params })
     },
   })
   bot.markOnline()
+  await bot.discoverNativeActions()
   assert.deepEqual(Object.keys(bot.replyElements).sort(), ['onebot:poke', 'poke'])
   for (const spec of Object.values(bot.replyElements)) {
     for (const modelReply of [true, false]) {

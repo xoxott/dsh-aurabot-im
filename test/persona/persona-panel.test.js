@@ -873,7 +873,7 @@ test('面板一键清理按 QQ 隔离，旧流水不再读入，下一条私聊�
       ['其他人的群消息'],
     )
     api.setConfig({ ...api.getConfig() })
-    const bot = api.bots.list().find((entry) => entry.platform === 'qq')
+    const bot = api.bots.list().find((entry) => entry.platform === 'onebot')
     gateway.state.history = [
       { message_id: 1, time: Math.floor((cutoff - 1000) / 1000), message: 'QQ 历史里的旧消息' },
       { message_id: 2, message: 'QQ 历史里没有时间的消息' },

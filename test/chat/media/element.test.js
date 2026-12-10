@@ -205,7 +205,7 @@ test('会话戳发言人，原生动作与气泡依次投递，私聊校验先�
     bot.sendPrivateMessage('45', [h.text('前'), h('onebot:poke', { id: 67 })]),
     /当前接收人/,
   )
-  await assert.rejects(bot.sendMessage('23', h('onebot:poke')), /用户 ID/)
+  await assert.rejects(bot.sendMessage('23', h('onebot:poke')), /user_id/)
   assert.equal(calls.length, 4)
   await bot.sendMessage('23', h.forward([h('onebot:poke', { id: 45 })]))
   assert.deepEqual(calls.at(-1).params.message, [{ type: 'text', data: { text: '[戳一戳]' } }])

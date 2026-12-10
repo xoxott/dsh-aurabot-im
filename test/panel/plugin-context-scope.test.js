@@ -63,9 +63,9 @@ test('ctx.bots 数组查询按当前平台与登录号查找，跟随账号替�
   assert.equal(scoped.find(matches), scoped[0])
   assert.deepEqual(
     scoped.map((b) => b.platform),
-    ['nextchat', 'qq'],
+    ['nextchat', 'onebot'],
   )
-  assert.equal(scoped.find((b) => b.platform === 'qq').platform, 'qq')
+  assert.equal(scoped.find((b) => b.platform === 'onebot').platform, 'onebot')
   const find = scoped.find.bind(scoped)
   registry.remove(first)
   assert.equal(find(matches), undefined)

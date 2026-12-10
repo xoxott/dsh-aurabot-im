@@ -487,14 +487,14 @@ test(
     for (let round = 0; round < 3; round++) {
       const api = apply(fake.ctx)
       await api.ready
-      await t.waitFor(() => assert.equal(api.bots.get(botId, 'qq')?.status, 'online'), {
+      await t.waitFor(() => assert.equal(api.bots.get(botId, 'onebot')?.status, 'online'), {
         timeout: 10000,
       })
       const listed = (id) =>
         api
           .getConfig()
           .inboundAccess.privateUsers.some(
-            (row) => row.platform === 'qq' && row.botId === botId && row.id === id,
+            (row) => row.platform === 'onebot' && row.botId === botId && row.id === id,
           )
       const contact = '30000003'
       const adding = round !== 1

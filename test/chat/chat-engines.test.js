@@ -82,7 +82,7 @@ test('每个机器人一个对话引擎，按房间键和会话路由', () => {
       chatOfSession: (id) => (id === `${bot().platform}-s` ? 'x' : ''),
       turnSendersAllOwner: (id) => {
         calls.push(['owner', id])
-        return scope.platform === 'qq'
+        return scope.platform === 'onebot'
       },
       onSessionEvent: () => calls.push(['event']),
       busy: () => false,
@@ -115,7 +115,7 @@ test('每个机器人一个对话引擎，按房间键和会话路由', () => {
     ['in', '7'],
   ])
   assert.equal(hub.turnSendersAllOwner('telegram-s'), false)
-  assert.equal(hub.turnSendersAllOwner('qq-s'), true)
+  assert.equal(hub.turnSendersAllOwner('onebot-s'), true)
   hub.onSessionEvent({ id: 'z' }, {})
   assert.equal(
     made.every((h) => h.calls.some((c) => c[0] === 'event')),

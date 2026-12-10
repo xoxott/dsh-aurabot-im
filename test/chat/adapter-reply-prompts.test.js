@@ -60,12 +60,15 @@ test('四个在线实例各自向模型声明扩展，已挂载的会话随连�
     selfId: '42',
     isConnected: () => true,
     call: async (action, params) => {
+      // 戳一戳是网关自报能力之后才声明的
+      if (action === 'get_supported_actions') return ['send_poke']
       requests.push({ action, params })
       return {}
     },
   })
   const official = new QQOfficialBot({ selfId: '43', api: { request: async () => ({}) } })
   onebot.markOnline()
+  await onebot.discoverNativeActions()
   official.markOnline()
   const satori = await connectSatori(t, 'external-satori', () => satoriAdapter())
   const sandbox = await connectSatori(t, 'sandbox-bot', (server) =>

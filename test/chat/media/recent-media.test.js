@@ -34,7 +34,7 @@ function setup() {
   })
   const hub = (logger = log) =>
     createHub({ dsh: {}, getConfig: () => cfg, log: logger, onebot: {}, stickers: {} })
-  const accountDir = join(dir, 'bots', 'qq-adapter-onebot', 'media', BOT)
+  const accountDir = join(dir, 'bots', 'onebot-adapter-onebot', 'media', BOT)
   mkdirSync(accountDir, { recursive: true })
   return { hub, cfg, dir, file: join(accountDir, 'recent-media.json') }
 }
@@ -326,7 +326,7 @@ test('宿主卸载会关闭媒体缓存，旧中枢不能继续读写暂存文�
   try {
     await api.ready
     await api.modules.use('adapter-onebot').ready
-    s.file = dataDir('bots', 'qq-adapter-onebot', 'media', BOT, 'recent-media.json')
+    s.file = dataDir('bots', 'onebot-adapter-onebot', 'media', BOT, 'recent-media.json')
     await fake.call('/bots/reconnect', { instance: 'adapter-onebot' })
     const push = (seg) =>
       gateway.push({

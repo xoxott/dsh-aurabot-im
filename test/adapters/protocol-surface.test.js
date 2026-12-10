@@ -118,7 +118,11 @@ test('login creation, disconnect, profile update, removal and rebind are scoped 
   const seen = []
   const registry = new AdapterRegistry({
     bots: new BotRegistry(),
-    log: assert.fail,
+    // 最后一个实例 dispose 之后还会收到 login-updated，registry 会记一条「适配器已关闭」；
+    // 这条是预期内的丢弃日志，不能当成测试失败。
+    log: (message) => {
+      if (!String(message).includes('适配器已关闭')) assert.fail(message)
+    },
     onLogin: (type, bot, login) => seen.push([bot.id, type, login.status]),
   })
   const start = async (id) => {

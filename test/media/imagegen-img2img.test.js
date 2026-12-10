@@ -681,7 +681,7 @@ test('msg 随原缓存恢复；旧格式缓存仍支持 last，不凭空补编�
   const file = join(
     process.env.AURABOT_DATA_DIR,
     'bots',
-    'qq-adapter-onebot',
+    'onebot-adapter-onebot',
     'media',
     BOT,
     'recent-media.json',

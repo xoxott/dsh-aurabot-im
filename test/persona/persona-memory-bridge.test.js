@@ -222,7 +222,7 @@ test(
     ])
     assert.ok(Object.isFrozen(receipts[0]))
 
-    const queueFile = dataPath('bots', 'qq-adapter-onebot', 'outbox.json')
+    const queueFile = dataPath('bots', 'onebot-adapter-onebot', 'outbox.json')
     for (const messageId of [-908, -909]) {
       mock.state.sendMessageId = messageId
       failNext = true

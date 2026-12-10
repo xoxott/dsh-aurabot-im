@@ -337,7 +337,7 @@ before(async () => {
   await until(() =>
     api.bots
       .list()
-      .some((bot) => bot.platform === 'qq' && bot.selfId === BOT && bot.status === 'online'),
+      .some((bot) => bot.platform === 'onebot' && bot.selfId === BOT && bot.status === 'online'),
   )
 })
 
@@ -1194,7 +1194,7 @@ test('引用消息：拉不到内容时明确告诉她没读到（不装看见�
 test('面板接口：概览、人格切换', async () => {
   const s = (await fake.call('/state')).json()
   assert.equal(s.ok, true)
-  assert.ok(s.connections.some((row) => row.platform === 'qq' && row.stage === 'connected'))
+  assert.ok(s.connections.some((row) => row.platform === 'onebot' && row.stage === 'connected'))
   const p = (await fake.call('/personas')).json()
   assert.ok(p.list.some((x) => x.id === 'dafeiyu'))
   const saved = (

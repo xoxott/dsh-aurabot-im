@@ -747,7 +747,7 @@ test('运行时按当前 BOT 自动解析插件配置：bv-parse 读取 settings
       pipeline,
       adapters: {
         instanceOf(platform, botId) {
-          if (platform === 'qq' && botId === '10001') return 'adapter-onebot'
+          if (platform === 'onebot' && botId === '10001') return 'adapter-onebot'
           if (platform === 'telegram' && botId === 'tg-bot-1') return 'adapter-telegram'
           return undefined
         },
