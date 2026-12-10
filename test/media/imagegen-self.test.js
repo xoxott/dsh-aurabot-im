@@ -100,8 +100,8 @@ function setup(
     }),
   })
   const tool = build({
-    target: { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: '10001' },
-    chat: { kind: 'private', chatId: 'private:10001#qq/adapter-onebot', userId: '10001' },
+    target: { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: '10001' },
+    chat: { kind: 'private', chatId: 'private:10001#onebot/adapter-onebot', userId: '10001' },
     sessionId: 'self-test',
   })
   return { tool, gen, sent, events, notices, lookSessions, reads: () => reads }

@@ -51,7 +51,7 @@ test('网关目录：只认数字编号（emoji 分组不算），同名优先�
 test('对照表：先用内置常用的；拉到网关目录后合并；网关取不到也照常能用', async () => {
   const f = createFaces({
     bot: () => ({
-      platform: 'qq',
+      platform: 'onebot',
       internal: async () => ({
         packs: [{ pack_name: 'x', emojis: [{ q_sid: '424', q_des: '/续标识' }] }],
       }),
@@ -64,7 +64,7 @@ test('对照表：先用内置常用的；拉到网关目录后合并；网关�
   assert.equal(f.idOf('微笑'), 14, '内置的还在')
   const broken = createFaces({
     bot: () => ({
-      platform: 'qq',
+      platform: 'onebot',
       internal: async () => {
         throw new Error('不支持')
       },

@@ -35,7 +35,7 @@ function setup(answer, idle = false) {
     chatLogDays: () => [day],
     chatLogOf: () => [
       {
-        chatId: 'private:2#qq/adapter-onebot',
+        chatId: 'private:2#onebot/adapter-onebot',
         who: '阿花',
         uid: '2',
         text: '你好',
@@ -47,7 +47,7 @@ function setup(answer, idle = false) {
   const warns = []
   const cfg = normalize({
     model: { provider: 'p', model: 'm' },
-    owners: [{ platform: 'qq', userId: '1' }],
+    owners: [{ platform: 'onebot', userId: '1' }],
   })
   if (idle)
     Object.assign(cfg.memory, {

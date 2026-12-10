@@ -25,7 +25,7 @@ function freshDir() {
 
 const baseCfg = () => ({
   enabled: true,
-  owners: [{ platform: 'qq', userId: OWNER }],
+  owners: [{ platform: 'onebot', userId: OWNER }],
   speakUp: {
     enabled: true,
     awakeFrom: 0,
@@ -79,7 +79,7 @@ test('purpose: reserve→commit 占用逻辑发言额度；reserve→release 不
   assert.equal(policy.state(), 'ready')
   assert.equal(policy.ready(), true)
 
-  const r1 = policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, itemId: 'i-1', at: NOON })
+  const r1 = policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, itemId: 'i-1', at: NOON })
   assert.equal(r1.ok, true, JSON.stringify(r1))
   assert.equal(typeof r1.reserveId, 'string')
 
@@ -96,7 +96,7 @@ test('purpose: reserve→commit 占用逻辑发言额度；reserve→release 不
 
   advance(6 * MIN)
   const r2 = policy.reserve({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     itemId: 'i-2',
     at: NOON + 6 * MIN,
   })
@@ -129,7 +129,7 @@ test('purpose: 生成尝试额度（沉默/失败也计入）与逻辑发言额�
   })
   a.policy.noteAttempt({ at: NOON })
   a.policy.noteAttempt({ at: NOON + 1000 })
-  const blocked = a.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON + 2000 })
+  const blocked = a.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON + 2000 })
   assert.equal(blocked.ok, false)
   assert.equal(blocked.reason, 'budget')
   assert.equal(blocked.detail, 'attempt-budget')
@@ -152,7 +152,7 @@ test('purpose: 生成尝试额度（沉默/失败也计入）与逻辑发言额�
       },
     },
   })
-  const r = b.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON })
+  const r = b.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON })
   assert.equal(r.ok, true, JSON.stringify(r))
   b.policy.commit(r.reserveId, { outcome: 'sent' })
   assert.equal(
@@ -161,7 +161,7 @@ test('purpose: 生成尝试额度（沉默/失败也计入）与逻辑发言额�
     'commit 不记生成尝试额度（那是 noteAttempt 的事）',
   )
   assert.equal(b.policy.snapshot().speechCount, 1)
-  const again = b.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON + 60 * MIN })
+  const again = b.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON + 60 * MIN })
   assert.equal(again.ok, false)
   assert.equal(again.reason, 'budget')
   assert.equal(again.detail, 'speech-budget')
@@ -183,7 +183,7 @@ test('purpose: 生成尝试额度（沉默/失败也计入）与逻辑发言额�
     },
   })
   c.policy.noteAttempt({ at: NOON })
-  const rf = c.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON + 1000 })
+  const rf = c.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON + 1000 })
   assert.equal(rf.ok, true, JSON.stringify(rf))
   const cf = c.policy.commit(rf.reserveId, { outcome: 'failed' })
   assert.equal(cf.ok, true)
@@ -216,11 +216,11 @@ test('共享预算: 同 owner 同 dataDir 的两个实例抢最后一个额度�
 
   assert.equal(p.policy.budget, s.policy.budget)
 
-  const pr = p.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, itemId: 'p-1', at: NOON })
+  const pr = p.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, itemId: 'p-1', at: NOON })
   assert.equal(pr.ok, true, JSON.stringify(pr))
   assert.equal(p.policy.state(), 'running')
 
-  const sr = s.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, itemId: 's-1', at: NOON })
+  const sr = s.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, itemId: 's-1', at: NOON })
   assert.equal(sr.ok, false, '同一时刻只允许一个逻辑发言获授权')
   assert.equal(sr.reason, 'budget', '抢最后一个额度失败应报 budget')
 
@@ -230,7 +230,7 @@ test('共享预算: 同 owner 同 dataDir 的两个实例抢最后一个额度�
   const pc = p.policy.commit(pr.reserveId, { outcome: 'sent' })
   assert.equal(pc.ok, true)
   assert.equal(pc.shared.used, 1)
-  const later = p.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON + 60 * MIN })
+  const later = p.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON + 60 * MIN })
   assert.equal(later.ok, false)
   assert.equal(later.reason, 'budget', '额度用尽后同源也拿不到')
   assert.equal(later.detail, 'shared:1/1')
@@ -251,7 +251,7 @@ test('共享预算: 没给 dataDir 时退化为内存，不碰磁盘、且同 ow
 
 test('一次逻辑发言的多条气泡不重复扣额度（同 reserveId 只结算一次）', () => {
   const { policy, advance } = purposePolicy({ cfg: baseCfg() })
-  const r = policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, itemId: 'multi', at: NOON })
+  const r = policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, itemId: 'multi', at: NOON })
   assert.equal(r.ok, true, JSON.stringify(r))
 
   const first = policy.commit(r.reserveId, { deliveryId: 'd-1', outcome: 'sent' })
@@ -329,7 +329,7 @@ test('重启恢复: 新实例读回持久状态后逻辑发言额度不被重复
   }
   const first = purposePolicy({ cfg, dir })
   const r = first.policy.reserve({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     itemId: 'once',
     at: NOON,
   })
@@ -343,7 +343,7 @@ test('重启恢复: 新实例读回持久状态后逻辑发言额度不被重复
   assert.equal(snap.speechCount, 1, '逻辑发言额度从磁盘恢复')
   assert.equal(snap.budget.used, 1, '共享域已用额度也恢复')
   const again = second.policy.reserve({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     at: NOON + 60 * MIN,
   })
   assert.equal(again.ok, false, '重启后不能重复授予已经用掉的额度')
@@ -392,14 +392,14 @@ test('代发审查预占（reserveReview）：不占额度、不看排程、在�
     },
   }
   const a = purposePolicy({ cfg: cfgA })
-  const r1 = a.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, itemId: 'own', at: NOON })
+  const r1 = a.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, itemId: 'own', at: NOON })
   assert.equal(r1.ok, true, JSON.stringify(r1))
   a.policy.commit(r1.reserveId, { outcome: 'sent' })
   const s1 = a.policy.snapshot()
   assert.equal(s1.speechCount, 1)
   assert.ok(s1.nextFireAt > NOON, '前置：引擎排程被重排到未来')
   const blocked = a.policy.reserve({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     itemId: 'own-2',
     at: NOON + 60 * 1000,
   })
@@ -407,7 +407,7 @@ test('代发审查预占（reserveReview）：不占额度、不看排程、在�
   assert.equal(blocked.reason, 'budget')
 
   const rev = a.policy.reserveReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     itemId: 'mod-1',
     at: NOON + 61 * 1000,
   })
@@ -419,7 +419,7 @@ test('代发审查预占（reserveReview）：不占额度、不看排程、在�
   assert.equal(snapA.nextFireAt, s1.nextFireAt, '审查不动引擎排程')
 
   const second = a.policy.reserveReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     itemId: 'mod-2',
     at: NOON + 62 * 1000,
   })
@@ -435,7 +435,7 @@ test('代发审查预占（reserveReview）：不占额度、不看排程、在�
 
 test('代发审查预占：引擎没开 → quiet；非主人私聊 → 拒（朋友走各自的额度）', () => {
   const off = purposePolicy({ cfg: { ...baseCfg(), ext: { purpose: { enabled: false } } } })
-  const r = off.policy.reserveReview({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON })
+  const r = off.policy.reserveReview({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON })
   assert.equal(r.ok, false)
   assert.equal(r.reason, 'quiet')
   resetSharedBudgets()
@@ -461,11 +461,11 @@ test('代发审查预占：安静时段照常过目（深夜收到也由引擎�
   }
   const p = purposePolicy({ cfg, clock: NIGHT })
 
-  const own = p.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NIGHT })
+  const own = p.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NIGHT })
   assert.equal(own.ok, false)
   assert.equal(own.detail, 'asleep')
 
-  const r = p.policy.reserveReview({ to: `private:${OWNER}#qq/adapter-onebot`, at: NIGHT })
+  const r = p.policy.reserveReview({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NIGHT })
   assert.equal(r.ok, true, JSON.stringify(r))
 })
 
@@ -490,7 +490,7 @@ test('四态与 reasonText: configured / running / ready / error', () => {
 
   const ok = purposePolicy({ cfg: baseCfg() })
   assert.equal(ok.policy.state(), 'ready')
-  const r = ok.policy.reserve({ to: `private:${OWNER}#qq/adapter-onebot`, at: NOON })
+  const r = ok.policy.reserve({ to: `private:${OWNER}#onebot/adapter-onebot`, at: NOON })
   assert.equal(ok.policy.state(), 'running')
   ok.policy.release(r.reserveId, { reason: 'peek' })
   assert.equal(ok.policy.state(), 'ready')

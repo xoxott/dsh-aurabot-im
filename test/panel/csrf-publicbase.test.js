@@ -21,7 +21,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       allow: { private: [OWNER], groups: [] },
       onebot: {},
       voice: { engine: 'windows', autoChance: 0 },

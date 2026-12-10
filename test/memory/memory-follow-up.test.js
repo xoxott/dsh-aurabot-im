@@ -26,7 +26,7 @@ const FRIEND = '10000002'
 const STRANGER = '10000003'
 const DAY = 86400_000
 const log = { info() {}, warn() {}, debug() {}, error() {} }
-const chat = (qq) => ({ kind: 'private', chatId: `private:${qq}#qq/adapter-onebot`, userId: qq })
+const chat = (qq) => ({ kind: 'private', chatId: `private:${qq}#onebot/adapter-onebot`, userId: qq })
 const dayKey = (at) => {
   const d = new Date(at)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -50,7 +50,7 @@ function setup(t, options = {}) {
   t.mock.method(Date, 'now', () => now)
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
     ownerName: '主人',
     model: { provider: 'p', model: 'm' },
     voice: { enabled: false },
@@ -70,7 +70,7 @@ function setup(t, options = {}) {
   })
   const rows = options.rows || [
     {
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       uid: OWNER,
       who: '主人',
       text: '公司最近在裁员，我还在等通知，有点担心',
@@ -139,7 +139,7 @@ function setup(t, options = {}) {
       status: 'fact',
       tier: 3,
       source: 'auto',
-      chatId: `private:${qq}#qq/adapter-onebot`,
+      chatId: `private:${qq}#onebot/adapter-onebot`,
       saidAt: now - 5 * DAY,
       followUp: { at: now - 1000, question: '裁员的事后来怎么样了？' },
       ...patch,
@@ -209,9 +209,9 @@ for (const [label, patch] of [
 }
 
 for (const [label, qq, id, allowed] of [
-  ['白名单私聊', FRIEND, `private:${FRIEND}#qq/adapter-onebot`, true],
-  ['非白名单私聊', STRANGER, `private:${STRANGER}#qq/adapter-onebot`, false],
-  ['白名单在群里说', FRIEND, 'group:20000001#qq/adapter-onebot', false],
+  ['白名单私聊', FRIEND, `private:${FRIEND}#onebot/adapter-onebot`, true],
+  ['非白名单私聊', STRANGER, `private:${STRANGER}#onebot/adapter-onebot`, false],
+  ['白名单在群里说', FRIEND, 'group:20000001#onebot/adapter-onebot', false],
 ]) {
   test(`提炼范围：${label}`, async (t) => {
     const s = setup(t, {
@@ -363,7 +363,7 @@ test('目的引擎只在开启时使用同一事实；发出才延期，不复�
   assert.deepEqual(purposeState.goals, [])
   s.cfg.memory.followUp = false
   assert.equal((await s.purpose.preview()).stats.followUp, 0)
-  s.muted.add(`private:${OWNER}#qq/adapter-onebot`)
+  s.muted.add(`private:${OWNER}#onebot/adapter-onebot`)
   assert.equal((await s.purpose.fire()).outcome, 'muted')
 })
 

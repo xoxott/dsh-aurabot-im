@@ -36,8 +36,8 @@ before(async () => {
       enabled: true,
       setupDone: true,
       gateway: 'onebot',
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
-      inboundAccess: { privateUsers: [{ platform: 'qq', id: OWNER }] },
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
+      inboundAccess: { privateUsers: [{ platform: 'onebot', id: OWNER }] },
       ext: {
         'owner-commands': { help: true },
         'adapter-onebot': {

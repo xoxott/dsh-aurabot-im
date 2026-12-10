@@ -125,7 +125,7 @@ test('session.execute 保留 Session 原型，send 还能用', async () => {
   const sent = []
   const bot = {
     id: 'onebot',
-    platform: 'qq',
+    platform: 'onebot',
     selfId: '10000',
     status: 'online',
     sendMessage: async (chatId, content) => sent.push(['group', chatId, content]),

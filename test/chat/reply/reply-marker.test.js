@@ -86,15 +86,15 @@ test('注入的格式要求里带标记', () => {
 
 test('markerApplies：真人会话要标记，system: 会话不要', () => {
   const on = { chat: { replyMarker: { enabled: true } } }
-  assert.equal(markerApplies(on, 'private:3479382784#qq/adapter-onebot'), true)
-  assert.equal(markerApplies(on, 'group:941644689#qq/adapter-onebot'), true)
+  assert.equal(markerApplies(on, 'private:3479382784#onebot/adapter-onebot'), true)
+  assert.equal(markerApplies(on, 'group:941644689#onebot/adapter-onebot'), true)
   assert.equal(markerApplies(on, 'system:purpose-broker'), false)
   assert.equal(markerApplies(on, 'system:bili'), false)
 })
 
 test('markerApplies：开关关掉谁都不校验', () => {
   const off = { chat: { replyMarker: { enabled: false } } }
-  assert.equal(markerApplies(off, 'private:3479382784#qq/adapter-onebot'), false)
-  assert.equal(markerApplies({}, 'private:3479382784#qq/adapter-onebot'), false)
-  assert.equal(markerApplies(null, 'private:3479382784#qq/adapter-onebot'), false)
+  assert.equal(markerApplies(off, 'private:3479382784#onebot/adapter-onebot'), false)
+  assert.equal(markerApplies({}, 'private:3479382784#onebot/adapter-onebot'), false)
+  assert.equal(markerApplies(null, 'private:3479382784#onebot/adapter-onebot'), false)
 })

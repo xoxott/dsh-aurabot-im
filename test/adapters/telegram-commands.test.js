@@ -13,7 +13,7 @@ test('Telegram menu follows command registration, scope and removal; selected sh
     { name: 'ping', description: '检查在线状态' },
     { name: '反馈', module: 'owner/tell-owner', description: '提交反馈', type: 'private' },
     { name: '群设置', aliases: ['settings'], type: 'group' },
-    { name: 'only-qq', platform: 'qq' },
+    { name: 'only-qq', platform: 'onebot' },
   ]
   const lifetime = new AbortController()
   t.after(() => lifetime.abort())

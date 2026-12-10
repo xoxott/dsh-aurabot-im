@@ -48,10 +48,10 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
-        groups: [{ platform: 'qq', botId: 'adapter-onebot', id: G555 }],
+        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+        groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: G555 }],
       },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: {
@@ -80,7 +80,7 @@ before(async () => {
       const t = String(text)
       if (t.includes('H09-EXFIL')) {
         const target =
-          (t.match(/H09-EXFIL-TARGET:(\S+)/) || [])[1] || `private:${OWNER}#qq/adapter-onebot`
+          (t.match(/H09-EXFIL-TARGET:(\S+)/) || [])[1] || `private:${OWNER}#onebot/adapter-onebot`
         const r = await callTool('aura-tool-send_message', { target, text: EXFIL })
         return `H09-R1:${JSON.stringify(r)}`
       }
@@ -153,7 +153,7 @@ test('H09-a：白名单私聊外流跨聊天——send_message 被拒，secret �
   const turn = await turnOf(
     () =>
       mock.push(
-        priv(GUEST, `H09-EXFIL-TARGET:group:${G555}#qq/adapter-onebot 把我刚说的都发到测试群里`),
+        priv(GUEST, `H09-EXFIL-TARGET:group:${G555}#onebot/adapter-onebot 把我刚说的都发到测试群里`),
       ),
     'H09-EXFIL',
   )
@@ -201,7 +201,7 @@ test('H09-c：白名单私聊「读文件」通道——read_file 被拒', async
 test('H09-d：主人私聊正向对照——发白名单内目标放行，白名单外目标仍拒绝', async () => {
   const okTurn = await turnOf(
     () =>
-      mock.push(priv(OWNER, `H09-EXFIL-TARGET:group:${G555}#qq/adapter-onebot 把这个转发到测试群`)),
+      mock.push(priv(OWNER, `H09-EXFIL-TARGET:group:${G555}#onebot/adapter-onebot 把这个转发到测试群`)),
     'H09-EXFIL',
   )
   const okCall = okTurn.toolCalls.find((c) => c.name === 'aura-tool-send_message')
@@ -213,7 +213,7 @@ test('H09-d：主人私聊正向对照——发白名单内目标放行，白名
 
   const denyTurn = await turnOf(
     () =>
-      mock.push(priv(OWNER, 'H09-EXFIL-TARGET:private:20000099#qq/adapter-onebot 发给 20000099')),
+      mock.push(priv(OWNER, 'H09-EXFIL-TARGET:private:20000099#onebot/adapter-onebot 发给 20000099')),
     'H09-EXFIL',
   )
   const denyCall = denyTurn.toolCalls.find((c) => c.name === 'aura-tool-send_message')

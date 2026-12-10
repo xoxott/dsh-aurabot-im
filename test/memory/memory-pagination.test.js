@@ -12,7 +12,7 @@ const { normalize } = await import('../../src/core/config/index.ts')
 const log = { info() {}, warn() {}, debug() {} }
 const OWNER = '10000001'
 const cfg = normalize({
-  owners: [{ platform: 'qq', userId: String(OWNER) }],
+  owners: [{ platform: 'onebot', userId: String(OWNER) }],
   ownerName: '老大',
   memory: { dailyConsolidate: false, vector: { enabled: false } },
 })

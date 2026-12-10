@@ -228,7 +228,7 @@ test('心情模块：importEmotions 只并「更强的」项，不覆盖她现�
 
 test('心情历史路由的数据源仍在 state 里（面板改从 /mood/history 拉，不再依赖 /state）', (t) => {
   const { mood } = setup(t)
-  mood.nudge(10, '被夸了', 'private:10001#qq/adapter-onebot')
+  mood.nudge(10, '被夸了', 'private:10001#onebot/adapter-onebot')
   const s = mood.state()
   assert.equal(Array.isArray(s.history), true)
   assert.equal(s.history[0].reason, '被夸了')

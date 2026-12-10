@@ -32,7 +32,7 @@ for (const journal of [false, true])
       : { path: join(dir, 'plugin.sqlite') }
     let engine = await startDatabase(backend, path, directory)
     await directory.observe(
-      { platform: 'qq', botId: 'bot' },
+      { platform: 'onebot', botId: 'bot' },
       { type: 'private', channelId: 'user', userId: 'user', userName: '账号名' },
     )
     t.after(async () => {
@@ -68,7 +68,7 @@ for (const journal of [false, true])
     )
     assert.equal((await db.get('user', { id: 'user' }))[0].name, '更新名称')
     assert.equal(
-      directory.nickname({ platform: 'qq', botId: 'bot', id: 'user', kind: 'user' }),
+      directory.nickname({ platform: 'onebot', botId: 'bot', id: 'user', kind: 'user' }),
       '称呼',
     )
     assert.equal((await db.get('user', { auth: 2 }))[0].color, 'red')

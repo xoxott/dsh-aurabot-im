@@ -12,7 +12,7 @@ const G = '30000003'
 const key = JSON.stringify(['qq', 'group', G])
 const groupMsg = {
   kind: 'group',
-  chatId: `group:${G}#qq/adapter-onebot`,
+  chatId: `group:${G}#onebot/adapter-onebot`,
   groupId: G,
   userId: '10000001',
 }
@@ -33,7 +33,7 @@ before(async () => {
     JSON.stringify({
       enabled: false,
       setupDone: true,
-      owners: [{ platform: 'qq', userId: '10000001' }],
+      owners: [{ platform: 'onebot', userId: '10000001' }],
       voice: { enabled: false },
       onebot: {},
     }),

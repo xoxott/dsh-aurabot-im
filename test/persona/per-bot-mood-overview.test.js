@@ -250,7 +250,7 @@ test('旧人格 mood.json 首次迁移为各 bot 独立快照，同人格多 bot
   const connections = [
     {
       instanceId: 'adapter-onebot@a',
-      platform: 'qq',
+      platform: 'onebot',
       id: 'bot-a',
       selfId: '10001',
       nickname: '大肥鱼A',
@@ -262,7 +262,7 @@ test('旧人格 mood.json 首次迁移为各 bot 独立快照，同人格多 bot
     },
     {
       instanceId: 'adapter-onebot@b',
-      platform: 'qq',
+      platform: 'onebot',
       id: 'bot-b',
       selfId: '10002',
       nickname: '大肥鱼B',
@@ -309,8 +309,8 @@ test('旧人格 mood.json 首次迁移为各 bot 独立快照，同人格多 bot
   const mood = mods.use('mood')
   assert.ok(mood)
 
-  const stateA0 = mood.state({ platform: 'qq', botId: 'bot-a' })
-  const stateB0 = mood.state({ platform: 'qq', botId: 'bot-b' })
+  const stateA0 = mood.state({ platform: 'onebot', botId: 'bot-a' })
+  const stateB0 = mood.state({ platform: 'onebot', botId: 'bot-b' })
   assert.equal(stateA0.value, 82)
   assert.equal(stateB0.value, 82)
   assert.equal(stateA0.reason, '旧快照里被主人夸了')
@@ -318,9 +318,9 @@ test('旧人格 mood.json 首次迁移为各 bot 独立快照，同人格多 bot
   assert.ok(existsSync(dataDir('module-homes', 'mood', 'data', 'bots', 'qq', 'bot-a', 'mood.json')))
   assert.ok(existsSync(dataDir('module-homes', 'mood', 'data', 'bots', 'qq', 'bot-b', 'mood.json')))
 
-  mood.nudge(12, '只夸了机器人 A', 'private:u1#qq/bot-a', { platform: 'qq', botId: 'bot-a' })
-  mood.feel('excited', { bot: { platform: 'qq', botId: 'bot-a' }, weight: 0.9 })
-  mood.nudge(-25, '机器人 B 被冷落了', 'private:u2#qq/bot-b', { platform: 'qq', botId: 'bot-b' })
+  mood.nudge(12, '只夸了机器人 A', 'private:u1#qq/bot-a', { platform: 'onebot', botId: 'bot-a' })
+  mood.feel('excited', { bot: { platform: 'onebot', botId: 'bot-a' }, weight: 0.9 })
+  mood.nudge(-25, '机器人 B 被冷落了', 'private:u2#qq/bot-b', { platform: 'onebot', botId: 'bot-b' })
 
   const botsRes = await mods.handle('/aurabot/api/mood/bots', { method: 'GET', query: {} }, {})
   assert.equal(botsRes.ok, true)
@@ -338,12 +338,12 @@ test('旧人格 mood.json 首次迁移为各 bot 独立快照，同人格多 bot
 
   const histA = await mods.handle(
     '/aurabot/api/mood/history',
-    { method: 'GET', query: { platform: 'qq', botId: 'bot-a' } },
+    { method: 'GET', query: { platform: 'onebot', botId: 'bot-a' } },
     {},
   )
   const histB = await mods.handle(
     '/aurabot/api/mood/history',
-    { method: 'GET', query: { platform: 'qq', botId: 'bot-b' } },
+    { method: 'GET', query: { platform: 'onebot', botId: 'bot-b' } },
     {},
   )
   assert.equal(histA.history[0].reason, '只夸了机器人 A')
@@ -360,7 +360,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
   }
   const moodBotsPayload = [
     {
-      platform: 'qq',
+      platform: 'onebot',
       botId: 'bot-a',
       instanceId: 'adapter-onebot@a',
       selfId: '10001',
@@ -377,7 +377,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
       emotionTop: { key: 'excited', label: '兴奋', icon: '🤩', value: 0.85 },
     },
     {
-      platform: 'qq',
+      platform: 'onebot',
       botId: 'bot-b',
       instanceId: 'adapter-onebot@b',
       selfId: '10002',
@@ -433,8 +433,8 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
         bindings: [{ platform: 'telegram', botId: 'bot-c', persona: 'xiaohui' }],
       },
       owners: [
-        { platform: 'qq', botId: 'bot-a', userId: 'owner-sub', role: 4, note: '副主人' },
-        { platform: 'qq', botId: 'bot-a', userId: 'owner-main', role: 5, note: '主主人' },
+        { platform: 'onebot', botId: 'bot-a', userId: 'owner-sub', role: 4, note: '副主人' },
+        { platform: 'onebot', botId: 'bot-a', userId: 'owner-main', role: 5, note: '主主人' },
 
         { platform: 'telegram', botId: 'bot-c', userId: 'tg-owner', role: 5 },
       ],
@@ -444,7 +444,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
     connections: [
       {
         instanceId: 'adapter-onebot@a',
-        platform: 'qq',
+        platform: 'onebot',
         id: 'bot-a',
         selfId: '10001',
         nickname: '大肥鱼A',
@@ -455,7 +455,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
       },
       {
         instanceId: 'adapter-onebot@b',
-        platform: 'qq',
+        platform: 'onebot',
         id: 'bot-b',
         selfId: '10002',
         nickname: '大肥鱼B',
@@ -525,7 +525,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
   await fireBtnA.props.onClick()
   const fireCall = fetchCalls.find((c) => c.url.includes('/purpose/fire'))
   assert.deepEqual(fireCall.body, {
-    target: { platform: 'qq', botId: 'bot-a', type: 'private', id: 'owner-main', selfId: '10001' },
+    target: { platform: 'onebot', botId: 'bot-a', type: 'private', id: 'owner-main', selfId: '10001' },
   })
 
   const resetBtnA = findAll(rows[0], (n) => n.type === 'button' && text(n) === '重新开始会话')[0]
@@ -533,7 +533,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
   await resetBtnA.props.onClick()
   assert.equal(dialogs.length, 1, '重新开始会话应弹出确认弹窗')
   const resetCall = fetchCalls.find((c) => c.url.includes('/sessions/reset'))
-  assert.deepEqual(resetCall.body, { platform: 'qq', botId: 'bot-a', selfId: '10001' })
+  assert.deepEqual(resetCall.body, { platform: 'onebot', botId: 'bot-a', selfId: '10001' })
 
   const fireBtnB = findAll(rows[1], (n) => n.type === 'button' && text(n) === '让他现在来找你')[0]
   assert.equal(fireBtnB.props.disabled, true)

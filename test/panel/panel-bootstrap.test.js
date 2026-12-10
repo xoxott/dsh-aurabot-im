@@ -25,7 +25,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       modules: { 'broken-mod': { enabled: true } },
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       ownerName: '主人',
       allow: { private: [OWNER], groups: [] },
       ext: {

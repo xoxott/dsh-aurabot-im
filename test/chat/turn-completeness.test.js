@@ -207,7 +207,7 @@ function enqueueForward(queue, elements) {
     type: 'private',
     userId: 'admin',
     channelId: 'admin',
-    bot: { platform: 'qq', id: 'adapter-onebot', selfId: 'bot' },
+    bot: { platform: 'onebot', id: 'adapter-onebot', selfId: 'bot' },
     elements,
   })
   queue.enqueue(

@@ -22,7 +22,7 @@ before(async () => {
   ))
   engine = await import('../../../packages/modules/purpose/impl/engine/index.ts')
   const { setOwnerBots } = await import('../../../src/core/config/owners.ts')
-  setOwnerBots(() => [{ platform: 'qq', id: 'adapter-onebot', status: 'online' }])
+  setOwnerBots(() => [{ platform: 'onebot', id: 'adapter-onebot', status: 'online' }])
 })
 
 beforeEach(() => {
@@ -64,7 +64,7 @@ function makeHub({
 function makePurpose(hub, overrides = {}) {
   const cfg = {
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerName: '主人',
     speakUp: {
       enabled: false,
@@ -129,7 +129,7 @@ test('排程：tick 到点才出发，跑完后 nextFireAt 重新落盘到未来
   dueNow()
   await p.tick()
   assert.equal(hub.delivered.length, 1)
-  assert.equal(hub.delivered[0].chatId, `private:${OWNER}#qq/adapter-onebot`)
+  assert.equal(hub.delivered[0].chatId, `private:${OWNER}#onebot/adapter-onebot`)
 
   assert.ok(
     !hub.delivered[0].opts.own,
@@ -324,7 +324,7 @@ test('归属置信度公式：一条只出现一次的素材 confidence 不高�
         at: now,
         who: '主人',
         text: '我明天要去医院复查，有点紧张',
-        meta: { key: `private:${OWNER}#qq/adapter-onebot` },
+        meta: { key: `private:${OWNER}#onebot/adapter-onebot` },
       },
     ],
     goals: [],
@@ -548,7 +548,7 @@ test('心情：sent 后按情绪 nudge mood；silent 不 nudge', async () => {
     if (nudges.length)
       assert.equal(
         nudges[0].chatId,
-        `private:${OWNER}#qq/adapter-onebot`,
+        `private:${OWNER}#onebot/adapter-onebot`,
         '心情原因要记到主人私聊，不能变成全局原因',
       )
   }
@@ -586,27 +586,27 @@ test('白名单：朋友单独排程，提示词里没有主人的记忆和群�
   const rows = [
     {
       t: now - 7200000,
-      chatId: `private:${FRIEND}#qq/adapter-onebot`,
+      chatId: `private:${FRIEND}#onebot/adapter-onebot`,
       who: '阿花',
       uid: FRIEND,
       text: '我最近在学游泳，好累呀',
     },
     {
       t: now - 7100000,
-      chatId: `private:${FRIEND}#qq/adapter-onebot`,
+      chatId: `private:${FRIEND}#onebot/adapter-onebot`,
       who: 'bot',
       text: '加油，下次跟我说说',
     },
     {
       t: now - 7000000,
-      chatId: 'group:555#qq/adapter-onebot',
+      chatId: 'group:555#onebot/adapter-onebot',
       who: '路人',
       uid: '333333',
       text: '群里的八卦不能外传',
     },
     {
       t: now - 6900000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: '主人',
       uid: OWNER,
       text: '我准备辞职了别告诉别人',
@@ -625,7 +625,7 @@ test('白名单：朋友单独排程，提示词里没有主人的记忆和群�
   ]
   const cfg = {
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerName: '主人',
     speakUp: {
       allow: [FRIEND, OWNER],
@@ -643,7 +643,7 @@ test('白名单：朋友单独排程，提示词里没有主人的记忆和群�
     getConfig: () => cfg,
     hub,
     log: { info() {}, warn() {}, debug() {} },
-    isMuted: (id) => id === `private:${OWNER}#qq/adapter-onebot`,
+    isMuted: (id) => id === `private:${OWNER}#onebot/adapter-onebot`,
     mood: () => null,
     personaText: () => '',
     memory: () => ({ list: () => memories, profiles: () => [{ qq: FRIEND, name: '阿花' }] }),
@@ -663,7 +663,7 @@ test('白名单：朋友单独排程，提示词里没有主人的记忆和群�
   assert.doesNotMatch(prompt, /辞职|八卦|日记|主人/)
   assert.deepEqual(hub.delivered, [
     {
-      chatId: `private:${FRIEND}#qq/adapter-onebot`,
+      chatId: `private:${FRIEND}#onebot/adapter-onebot`,
       text: '<message>游泳学得怎么样啦</message>',
       opts: { modelReply: true, userText: '【系统提醒，不是主人说的话】（她主动找你）' },
     },
@@ -676,14 +676,14 @@ test('白名单：朋友不吃主人人格卡（persona 为空，不生成「我
   const rows = [
     {
       t: now - 7200000,
-      chatId: `private:${FRIEND}#qq/adapter-onebot`,
+      chatId: `private:${FRIEND}#onebot/adapter-onebot`,
       who: '阿强',
       uid: FRIEND,
       text: '我最近在健身，每天跑步五公里',
     },
     {
       t: now - 7100000,
-      chatId: `private:${FRIEND}#qq/adapter-onebot`,
+      chatId: `private:${FRIEND}#onebot/adapter-onebot`,
       who: 'bot',
       text: '坚持得不错，下次跟我说说',
     },
@@ -699,7 +699,7 @@ test('白名单：朋友不吃主人人格卡（persona 为空，不生成「我
   ]
   const cfg = {
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerName: '主人',
     speakUp: {
       allow: [FRIEND],
@@ -717,7 +717,7 @@ test('白名单：朋友不吃主人人格卡（persona 为空，不生成「我
     getConfig: () => cfg,
     hub,
     log: { info() {}, warn() {}, debug() {} },
-    isMuted: (id) => id === `private:${OWNER}#qq/adapter-onebot`,
+    isMuted: (id) => id === `private:${OWNER}#onebot/adapter-onebot`,
 
     mood: () => null,
     personaText: () => '她是一条活泼爱玩又黏人的鱼，总想找主人说话',
@@ -745,7 +745,7 @@ test('白名单：没聊过的朋友不找，人设再完整也不凭空开口',
   const hub = { ...makeHub(), lastPrivateAt: () => 0 }
   const cfg = {
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerName: '主人',
     speakUp: {
       allow: [FRIEND],
@@ -763,7 +763,7 @@ test('白名单：没聊过的朋友不找，人设再完整也不凭空开口',
     getConfig: () => cfg,
     hub,
     log: { info() {}, warn() {}, debug() {} },
-    isMuted: (id) => id === `private:${OWNER}#qq/adapter-onebot`,
+    isMuted: (id) => id === `private:${OWNER}#onebot/adapter-onebot`,
     mood: () => null,
     personaText: () => '她是一条活泼的鱼，喜欢聊天',
     memory: () => ({ list: () => [] }),
@@ -998,7 +998,7 @@ test('needFeedback 接线：runOnce 把 formGoalHypotheses 的反馈结算真正
       day === 'd1'
         ? [
             {
-              chatId: `private:${OWNER}#qq/adapter-onebot`,
+              chatId: `private:${OWNER}#onebot/adapter-onebot`,
               who: '主人',
               uid: OWNER,
               text: '好啊，一起玩吧',
@@ -1356,7 +1356,7 @@ test('朋友分账：朋友线的直方图与反馈账本落在朋友自己的�
   const FRIEND = '20000011'
   const now = Date.now()
   const rows = Array.from({ length: 6 }, (_, i) => ({
-    chatId: `private:${FRIEND}#qq/adapter-onebot`,
+    chatId: `private:${FRIEND}#onebot/adapter-onebot`,
     who: 'them',
     uid: FRIEND,
     text: `朋友聊的第 ${i} 件事，想玩游戏`,
@@ -1451,19 +1451,19 @@ test('代发决断：固定一条工作区会话（system:purpose-broker），�
   const { p } = makePurpose(hub)
 
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '抖音日报',
     moduleId: 'douyin',
     itemId: 'i-douyin',
   })
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: 'B站周报',
     moduleId: 'bili',
     itemId: 'i-bili',
   })
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '热榜摘要',
     moduleId: 'tophub',
     itemId: 'i-tophub',
@@ -1485,7 +1485,7 @@ test('代发决断：会话提示词写明是哪个模块提交的（工作区�
   const hub = makeHub({ reply: '原样' })
   const { p } = makePurpose(hub)
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '今天刷到一条视频',
     moduleId: 'douyin',
     itemId: 'x',
@@ -1517,14 +1517,14 @@ test('代发决断：记忆里刚记下同样的内容 ≠ 已经跟主人说过
   const rows = [
     {
       t: now - 3600000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: '主人',
       uid: OWNER,
       text: '早点睡',
     },
     {
       t: now - 3000000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: 'bot',
       text: '好，你也早点睡',
     },
@@ -1533,7 +1533,7 @@ test('代发决断：记忆里刚记下同样的内容 ≠ 已经跟主人说过
   const p = createPurpose({
     getConfig: () => ({
       enabled: true,
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       ownerName: '主人',
       speakUp: {
         enabled: false,
@@ -1559,7 +1559,7 @@ test('代发决断：记忆里刚记下同样的内容 ≠ 已经跟主人说过
     personaText: () => '爱撒娇的大肥鱼',
   })
   const r = await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: CONTENT,
     moduleId: 'bili',
   })
@@ -1578,13 +1578,13 @@ test('代发决断：聊天流水里确实发过类似内容 → 明确提示重
   const rows = [
     {
       t: now - 3000000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: 'bot',
       text: '爸爸，刷到条电竞锐评我完全看不懂，可热评有人立flag：IG进决赛就抽十个兄弟喝奶茶～',
     },
     {
       t: now - 2000000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: '主人',
       uid: OWNER,
       text: '哈哈哈有意思',
@@ -1594,7 +1594,7 @@ test('代发决断：聊天流水里确实发过类似内容 → 明确提示重
   const p = createPurpose({
     getConfig: () => ({
       enabled: true,
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       ownerName: '主人',
       speakUp: {
         enabled: false,
@@ -1616,7 +1616,7 @@ test('代发决断：聊天流水里确实发过类似内容 → 明确提示重
     personaText: () => '',
   })
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: CONTENT,
     moduleId: 'bili',
   })
@@ -1629,14 +1629,14 @@ test('代发决断：提示词注入人格、心情、相关记忆、人物档�
   const rows = [
     {
       t: now - 600000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: '主人',
       uid: OWNER,
       text: '今天有点累，先睡了',
     },
     {
       t: now - 300000,
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       who: 'bot',
       text: '好，那你早点休息',
     },
@@ -1652,7 +1652,7 @@ test('代发决断：提示词注入人格、心情、相关记忆、人物档�
   const p = createPurpose({
     getConfig: () => ({
       enabled: true,
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       ownerName: '主人',
       speakUp: {
         enabled: false,
@@ -1685,7 +1685,7 @@ test('代发决断：提示词注入人格、心情、相关记忆、人物档�
     personaText: () => '她是一条住在 QQ 里的大肥鱼，说话软糯、爱撒娇、偶尔犯傻但很贴心。',
   })
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: 'B站上有个「怎么养大肥鱼」的教程',
     moduleId: 'bili',
   })
@@ -1696,7 +1696,7 @@ test('代发决断：提示词注入人格、心情、相关记忆、人物档�
 
   assert.match(prompt, /有点低落/, '心情 contextLine 要进提示词')
   assert.match(prompt, /别太闹|话少/, '心情对说话风格的影响要进提示词')
-  assert.deepEqual(moodChats, [{ chatId: `private:${OWNER}#qq/adapter-onebot` }])
+  assert.deepEqual(moodChats, [{ chatId: `private:${OWNER}#onebot/adapter-onebot` }])
 
   assert.match(prompt, /面试|爸爸|半夜/, '相关记忆要进提示词')
 
@@ -1713,7 +1713,7 @@ test('代发决断：引擎没开时不过目，按原文放行（决断是增�
   const { p, cfg } = makePurpose(hub)
   cfg.ext.purpose.enabled = false
   const r = await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '抖音日报来了',
     moduleId: 'douyin',
   })
@@ -1734,7 +1734,7 @@ test('代发决断：决断为沉默 → 不发；改写 → 用改写文本；�
   const silentHub = makeHub({ reply: '[沉默]' })
   const silent = makePurpose(silentHub)
   const r1 = await silent.p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '没必要说的',
     moduleId: 'm',
     itemId: 'i1',
@@ -1748,7 +1748,7 @@ test('代发决断：决断为沉默 → 不发；改写 → 用改写文本；�
   })
   const rewrite = makePurpose(rewriteHub)
   const r2 = await rewrite.p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '抖音日报',
     moduleId: 'douyin',
   })
@@ -1762,7 +1762,7 @@ test('代发决断：决断为沉默 → 不发；改写 → 用改写文本；�
   const rawHub = makeHub({ reply: '原样' })
   const raw = makePurpose(rawHub)
   const r3 = await raw.p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '就发这句',
     moduleId: 'm',
   })
@@ -1775,7 +1775,7 @@ test('代发决断：决断为沉默 → 不发；改写 → 用改写文本；�
   }
   const err = makePurpose(errHub)
   const r4 = await err.p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '原文直发',
     moduleId: 'm',
   })
@@ -1786,7 +1786,7 @@ test('代发决断：决断为沉默 → 不发；改写 → 用改写文本；�
 test('代发决断：最近 20 条私聊流水都喂进去（8 条看不全上下文）', async () => {
   const hub = makeHub({ reply: '原样' })
   const rows = Array.from({ length: 25 }, (_, i) => ({
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
     who: i % 2 ? 'bot' : 'owner',
     text: `第${i + 1}条消息`,
     t: Date.now() - (25 - i) * 1000,
@@ -1795,7 +1795,7 @@ test('代发决断：最近 20 条私聊流水都喂进去（8 条看不全上�
   hub.chatLogOf = (day) => (day === 'd1' ? rows : [])
   const { p } = makePurpose(hub)
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '模块推来的消息',
     moduleId: 'bili',
   })
@@ -1808,13 +1808,13 @@ test('代发决断：最近 20 条私聊流水都喂进去（8 条看不全上�
 test('代发决断：跨天也要凑够 20 条（零点刚过时只看当天会不够）', async () => {
   const hub = makeHub({ reply: '原样' })
   const yesterday = Array.from({ length: 15 }, (_, i) => ({
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
     who: 'owner',
     text: `昨天的第${i + 1}条`,
     t: Date.now() - (30 - i) * 1000,
   }))
   const today = Array.from({ length: 10 }, (_, i) => ({
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
     who: 'bot',
     text: `今天的第${i + 1}条`,
     t: Date.now() - (10 - i) * 1000,
@@ -1823,7 +1823,7 @@ test('代发决断：跨天也要凑够 20 条（零点刚过时只看当天会�
   hub.chatLogOf = (day) => (day === 'd1' ? yesterday : day === 'd2' ? today : [])
   const { p } = makePurpose(hub)
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '模块推来的消息',
     moduleId: 'bili',
   })
@@ -1839,7 +1839,7 @@ test('代发决断：人格卡整份喂进去（5000 字窗口，后半段说话
   const hub = makeHub({ reply: '原样' })
   const { p } = makePurpose(hub, { persona })
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '模块推来的消息',
     moduleId: 'bili',
   })
@@ -1853,7 +1853,7 @@ test('代发决断：人格超过 5000 字才截断（防止极端长卡把 prom
   const hub = makeHub({ reply: '原样' })
   const { p } = makePurpose(hub, { persona: long })
   await p.brokerReview({
-    to: `private:${OWNER}#qq/adapter-onebot`,
+    to: `private:${OWNER}#onebot/adapter-onebot`,
     text: '模块推来的消息',
     moduleId: 'bili',
   })
@@ -2036,7 +2036,7 @@ test('追问：走目标私聊会话，不走 system:purpose-nudge（#446 / #298
     assert.equal(s.hub.chatTurns.length, 1, '要在私聊里生成一轮')
     assert.equal(
       s.hub.chatTurns[0].chatId,
-      `private:${OWNER}#qq/adapter-onebot`,
+      `private:${OWNER}#onebot/adapter-onebot`,
       '必须是目标私聊的真实会话',
     )
     assert.equal(s.hub.chatTurns[0].opts.noTools, true, '主动回合不能借机拿工具')
@@ -2076,19 +2076,19 @@ test('追问：prompt 带上主人最近 1-2 条真实消息 + 真实静默分�
   try {
     const rows = [
       {
-        chatId: `private:${OWNER}#qq/adapter-onebot`,
+        chatId: `private:${OWNER}#onebot/adapter-onebot`,
         who: 'owner',
         text: '今天加班到九点',
         t: Date.now() - 60 * MIN,
       },
       {
-        chatId: `private:${OWNER}#qq/adapter-onebot`,
+        chatId: `private:${OWNER}#onebot/adapter-onebot`,
         who: 'owner',
         text: '回头再聊',
         t: Date.now() - 55 * MIN,
       },
       {
-        chatId: `private:${OWNER}#qq/adapter-onebot`,
+        chatId: `private:${OWNER}#onebot/adapter-onebot`,
         who: 'bot',
         text: '你今天几点下班呀？',
         t: Date.now() - 20 * MIN,
@@ -2185,7 +2185,7 @@ test('正向搭话：carrier=chat 时走目标私聊会话，不再用 system:pu
   assert.equal(s.hub.chatTurns.length, 1, '要在目标私聊里生成')
   assert.equal(
     s.hub.chatTurns[0].chatId,
-    `private:${OWNER}#qq/adapter-onebot`,
+    `private:${OWNER}#onebot/adapter-onebot`,
     '必须是主人私聊的真实会话',
   )
   assert.equal(s.hub.chatTurns[0].opts.noTools, true, '主动回合不能拿工具')
@@ -2216,7 +2216,7 @@ test('正向搭话：载具仍是 QQ 时照旧走 deliver + enginePolicy 记账�
   dueNow()
   await s.p.tick()
   const d = s.hub.delivered[0]
-  assert.equal(d.chatId, `private:${OWNER}#qq/adapter-onebot`)
+  assert.equal(d.chatId, `private:${OWNER}#onebot/adapter-onebot`)
   assert.equal(d.opts.userText, '【系统提醒，不是主人说的话】（她主动找你）', '心情链路前缀不能丢')
   assert.equal(d.opts.enginePolicy, cred, '引擎策略源记账不能丢')
   assert.equal(d.opts.enginePolicyName, 'purpose')

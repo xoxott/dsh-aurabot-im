@@ -21,7 +21,7 @@ function makeHub() {
     dsh: { sessions: async () => [], on: () => () => {}, off: () => {}, emit: () => {} },
     onebot: { call: async () => ({}), state: 'connected' },
     getConfig: () => ({
-      owners: [{ platform: 'qq', userId: '10001' }],
+      owners: [{ platform: 'onebot', userId: '10001' }],
       enabled: true,
       allow: { private: ['10001'], groups: [] },
       group: {},

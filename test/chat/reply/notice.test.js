@@ -5,7 +5,7 @@ import { createNoticeRelay, normalizeWorkspace } from '../../../src/chat/reply/n
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const cfg = (over = {}) => ({
   enabled: true,
-  owners: [{ platform: 'qq', userId: '10001' }],
+  owners: [{ platform: 'onebot', userId: '10001' }],
   notice: { approval: true, question: true, workspaces: {} },
   ...over,
 })
@@ -30,7 +30,7 @@ test('宿主和通知开关都开启且配置了主人时才上报', () => {
   )
   assert.equal(
     createNoticeRelay({
-      getConfig: () => cfg({ owners: [{ platform: 'qq', userId: '' }] }),
+      getConfig: () => cfg({ owners: [{ platform: 'onebot', userId: '' }] }),
     }).enabled('approval', 's'),
     false,
   )

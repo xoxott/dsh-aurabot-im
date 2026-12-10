@@ -97,7 +97,7 @@ function makeGroupSession({
   userId = '20002',
   text,
 }) {
-  const bot = { platform: 'qq', id: botId, selfId }
+  const bot = { platform: 'onebot', id: botId, selfId }
   const target = targetOfBot(bot, 'group', groupId)
   return {
     bot,
@@ -285,7 +285,7 @@ test('切换默认人格只识别当前人格唤醒词，无 wakeWords 的人格
       interjectChance: 0,
       quietHours: [0, 0],
     },
-    inboundAccess: { allBots: [{ platform: 'qq', botId: 'bot-a' }] },
+    inboundAccess: { allBots: [{ platform: 'onebot', botId: 'bot-a' }] },
   })
   const { onMessage, enqueued } = makeIncomingHarness(() => cfg)
 
@@ -329,8 +329,8 @@ test('群聊按实际绑定人格解析唤醒词，两个 bot 绑定同一人格
     persona: {
       current: 'alpha',
       bindings: [
-        { platform: 'qq', botId: 'bot-a', persona: 'beta' },
-        { platform: 'qq', botId: 'bot-b', persona: 'beta' },
+        { platform: 'onebot', botId: 'bot-a', persona: 'beta' },
+        { platform: 'onebot', botId: 'bot-b', persona: 'beta' },
       ],
     },
     group: {
@@ -341,14 +341,14 @@ test('群聊按实际绑定人格解析唤醒词，两个 bot 绑定同一人格
     },
     inboundAccess: {
       allBots: [
-        { platform: 'qq', botId: 'bot-a' },
-        { platform: 'qq', botId: 'bot-b' },
+        { platform: 'onebot', botId: 'bot-a' },
+        { platform: 'onebot', botId: 'bot-b' },
       ],
     },
   })
 
-  const targetA = targetOfBot({ platform: 'qq', id: 'bot-a' }, 'group', '9001')
-  const targetB = targetOfBot({ platform: 'qq', id: 'bot-b' }, 'group', '9001')
+  const targetA = targetOfBot({ platform: 'onebot', id: 'bot-a' }, 'group', '9001')
+  const targetB = targetOfBot({ platform: 'onebot', id: 'bot-b' }, 'group', '9001')
   assert.deepEqual(sessionWakeWords(cfg, targetA, '20002'), ['贝塔'])
   assert.deepEqual(sessionWakeWords(cfg, targetB, '20002'), ['贝塔'])
 

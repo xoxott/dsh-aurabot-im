@@ -101,8 +101,8 @@ function makeKernelFixture(t, { builtins = [], initialConfig = {}, core = {} } =
 }
 
 test('默认配置与按 bot 覆盖合并：未覆盖 bot 跟随默认变更，已覆盖 bot 保持独立配置', () => {
-  const botA = { platform: 'qq', botId: '10001', adapterInstance: 'adapter-onebot' }
-  const botB = { platform: 'qq', botId: '10002', adapterInstance: 'adapter-onebot@b' }
+  const botA = { platform: 'onebot', botId: '10001', adapterInstance: 'adapter-onebot' }
+  const botB = { platform: 'onebot', botId: '10002', adapterInstance: 'adapter-onebot@b' }
   const keyA = botOverrideKey(botA.platform, botA.botId)
   const keyB = botOverrideKey(botB.platform, botB.botId)
 
@@ -126,7 +126,7 @@ test('默认配置与按 bot 覆盖合并：未覆盖 bot 跟随默认变更，�
     },
   })
 
-  const botC = { platform: 'qq', botId: '10003', adapterInstance: 'adapter-onebot@c' }
+  const botC = { platform: 'onebot', botId: '10003', adapterInstance: 'adapter-onebot@c' }
   assert.equal(configForBot(cfg, 'voice', botA).voice, 'zh-CN-YunxiNeural')
   assert.equal(configForBot(cfg, 'voice', botA).rate, '+10%')
   assert.equal(configForBot(cfg, 'voice', botA).enabled, true)
@@ -169,7 +169,7 @@ test('botOverrides 密钥脱敏、面板回填还原与分文件持久化往返�
       'demo-plugin': {
         [key]: {
           adapterInstance: 'adapter-onebot',
-          platform: 'qq',
+          platform: 'onebot',
           botId: '20001',
           config: { endpoint: 'https://a.example', apiKey: 'secret-demo-key' },
         },
@@ -177,7 +177,7 @@ test('botOverrides 密钥脱敏、面板回填还原与分文件持久化往返�
       voice: {
         [key]: {
           adapterInstance: 'adapter-onebot',
-          platform: 'qq',
+          platform: 'onebot',
           botId: '20001',
           config: {
             fishApiKey: 'fish-secret-123',
@@ -208,7 +208,7 @@ test('botOverrides 密钥脱敏、面板回填还原与分文件持久化往返�
         'demo-plugin': {
           [key]: {
             adapterInstance: 'adapter-onebot',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '20001',
             config: { endpoint: 'https://b.example', apiKey: '' },
           },
@@ -216,7 +216,7 @@ test('botOverrides 密钥脱敏、面板回填还原与分文件持久化往返�
         voice: {
           [key]: {
             adapterInstance: 'adapter-onebot',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '20001',
             config: {
               fishApiKey: '',
@@ -276,13 +276,13 @@ test('Cordis botScope 并发运行时隔离：独立队列、状态、目录与�
         'worker-plugin': {
           [keyA]: {
             adapterInstance: 'adapter-onebot',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '30001',
             config: { prefix: 'botA' },
           },
           [keyB]: {
             adapterInstance: 'adapter-onebot@b',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '30002',
             config: { prefix: 'botB' },
           },
@@ -293,9 +293,9 @@ test('Cordis botScope 并发运行时隔离：独立队列、状态、目录与�
   await f.modules.boot()
   assert.ok(capturedCtx)
 
-  const botA = { platform: 'qq', botId: '30001', adapterInstance: 'adapter-onebot' }
-  const botB = { platform: 'qq', botId: '30002', adapterInstance: 'adapter-onebot@b' }
-  const botC = { platform: 'qq', botId: '30003', adapterInstance: 'adapter-onebot@c' }
+  const botA = { platform: 'onebot', botId: '30001', adapterInstance: 'adapter-onebot' }
+  const botB = { platform: 'onebot', botId: '30002', adapterInstance: 'adapter-onebot@b' }
+  const botC = { platform: 'onebot', botId: '30003', adapterInstance: 'adapter-onebot@c' }
 
   assert.equal(capturedCtx.configForBot(botA).prefix, 'botA')
   assert.equal(capturedCtx.configForBot(botB).prefix, 'botB')
@@ -421,7 +421,7 @@ test('内置核心模块锁定不可关闭/卸载，适配器拒绝 botOverrides
         'adapter-demo': {
           [key]: {
             adapterInstance: 'adapter-demo',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '40001',
             config: { token: 'abc' },
           },
@@ -438,7 +438,7 @@ test('内置核心模块锁定不可关闭/卸载，适配器拒绝 botOverrides
         voice: {
           [key]: {
             adapterInstance: 'adapter-demo',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '40001',
             config: { enabled: false, voice: 'zh-CN-YunxiNeural' },
           },
@@ -446,7 +446,7 @@ test('内置核心模块锁定不可关闭/卸载，适配器拒绝 botOverrides
         mood: {
           [key]: {
             adapterInstance: 'adapter-demo',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '40001',
             config: { enabled: false },
           },
@@ -454,7 +454,7 @@ test('内置核心模块锁定不可关闭/卸载，适配器拒绝 botOverrides
         memory: {
           [key]: {
             adapterInstance: 'adapter-demo',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '40001',
             config: { enabled: false },
           },
@@ -463,16 +463,16 @@ test('内置核心模块锁定不可关闭/卸载，适配器拒绝 botOverrides
     },
   })
   assert.equal(perBotRes.ok, true)
-  const botRef = { platform: 'qq', botId: '40001', adapterInstance: 'adapter-demo' }
+  const botRef = { platform: 'onebot', botId: '40001', adapterInstance: 'adapter-demo' }
   assert.equal(configForBot(f.getConfig(), 'voice', botRef).enabled, false)
   assert.equal(configForBot(f.getConfig(), 'mood', botRef).enabled, false)
   assert.equal(configForBot(f.getConfig(), 'memory', botRef).enabled, false)
   assert.equal(
-    configForBot(f.getConfig(), 'mood', { platform: 'qq', botId: '40002' }).enabled,
+    configForBot(f.getConfig(), 'mood', { platform: 'onebot', botId: '40002' }).enabled,
     true,
   )
   assert.equal(
-    configForBot(f.getConfig(), 'memory', { platform: 'qq', botId: '40002' }).enabled,
+    configForBot(f.getConfig(), 'memory', { platform: 'onebot', botId: '40002' }).enabled,
     true,
   )
 })
@@ -515,13 +515,13 @@ test('适配器生命周期绑定：停用或机器人掉线保留 botOverrides�
         'worker-plugin': {
           [keyA]: {
             adapterInstance: 'adapter-demo',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '50001',
             config: { tag: 'main-tag' },
           },
           [keyB]: {
             adapterInstance: 'adapter-demo@sub',
-            platform: 'qq',
+            platform: 'onebot',
             botId: '50002',
             config: { tag: 'sub-tag' },
           },
@@ -533,12 +533,12 @@ test('适配器生命周期绑定：停用或机器人掉线保留 botOverrides�
   assert.deepEqual(adapterInstancesSeen.sort(), ['main', 'sub'])
 
   const scopeA = workerCtx.botScope({
-    platform: 'qq',
+    platform: 'onebot',
     botId: '50001',
     adapterInstance: 'adapter-demo',
   })
   const scopeB = workerCtx.botScope({
-    platform: 'qq',
+    platform: 'onebot',
     botId: '50002',
     adapterInstance: 'adapter-demo@sub',
   })
@@ -565,8 +565,8 @@ test('适配器生命周期绑定：停用或机器人掉线保留 botOverrides�
     mods: f.modules,
     adapterRegistry: {
       connections: () => [
-        { instance: 'adapter-demo', platform: 'qq', id: '50001', status: 'offline' },
-        { instance: 'adapter-demo@sub', platform: 'qq', id: '50002', status: 'offline' },
+        { instance: 'adapter-demo', platform: 'onebot', id: '50001', status: 'offline' },
+        { instance: 'adapter-demo@sub', platform: 'onebot', id: '50002', status: 'offline' },
       ],
     },
     onReloadError: () => {},
@@ -588,8 +588,8 @@ test('适配器生命周期绑定：停用或机器人掉线保留 botOverrides�
 })
 
 test('共享同一人格的两个 bot：Voice 队列/配置、Mood 状态文件、Memory 分库全面隔离', async (t) => {
-  const botA = { platform: 'qq', botId: '60001', adapterInstance: 'adapter-onebot' }
-  const botB = { platform: 'qq', botId: '60002', adapterInstance: 'adapter-onebot@b' }
+  const botA = { platform: 'onebot', botId: '60001', adapterInstance: 'adapter-onebot' }
+  const botB = { platform: 'onebot', botId: '60002', adapterInstance: 'adapter-onebot@b' }
   const keyA = botOverrideKey(botA.platform, botA.botId)
   const keyB = botOverrideKey(botB.platform, botB.botId)
 
@@ -625,8 +625,8 @@ test('共享同一人格的两个 bot：Voice 队列/配置、Mood 状态文件�
       persona: {
         active: 'shared-persona',
         bindings: [
-          { platform: 'qq', botId: '60001', persona: 'shared-persona' },
-          { platform: 'qq', botId: '60002', persona: 'shared-persona' },
+          { platform: 'onebot', botId: '60001', persona: 'shared-persona' },
+          { platform: 'onebot', botId: '60002', persona: 'shared-persona' },
         ],
       },
       botOverrides: {
@@ -664,7 +664,7 @@ test('共享同一人格的两个 bot：Voice 队列/配置、Mood 状态文件�
 
   const db = await testDatabase(t)
   const memCfg = normalize({
-    owners: [{ platform: 'qq', botId: '60001', userId: '90001' }],
+    owners: [{ platform: 'onebot', botId: '60001', userId: '90001' }],
     memory: { enabled: true, dailyConsolidate: false },
   })
   const routes = new Map()
@@ -716,15 +716,15 @@ test('共享同一人格的两个 bot：Voice 队列/配置、Mood 状态文件�
 
   await addRoute({
     body: { text: 'botA 记住主人喜欢红茶', about: '90001' },
-    query: { platform: 'qq', botId: '60001' },
+    query: { platform: 'onebot', botId: '60001' },
   })
   await addRoute({
     body: { text: 'botB 记住主人喜欢冰美式', about: '90001' },
-    query: { platform: 'qq', botId: '60002' },
+    query: { platform: 'onebot', botId: '60002' },
   })
 
-  const listA = await listRoute({ query: { platform: 'qq', botId: '60001' } })
-  const listB = await listRoute({ query: { platform: 'qq', botId: '60002' } })
+  const listA = await listRoute({ query: { platform: 'onebot', botId: '60001' } })
+  const listB = await listRoute({ query: { platform: 'onebot', botId: '60002' } })
   assert.ok(listA.items.some((item) => item.text.includes('红茶')))
   assert.ok(!listA.items.some((item) => item.text.includes('冰美式')))
   assert.ok(listB.items.some((item) => item.text.includes('冰美式')))
@@ -795,7 +795,7 @@ test('运行时按当前 BOT 自动解析插件配置：bv-parse 读取 settings
         'bv-parse': {
           [offlineQqKey]: {
             adapterInstance: 'adapter-onebot',
-            platform: 'qq',
+            platform: 'onebot',
             botId: 'adapter-onebot',
             config: { template: qqTpl },
           },
@@ -808,9 +808,9 @@ test('运行时按当前 BOT 自动解析插件配置：bv-parse 读取 settings
   const sentQq = []
   const sentTg = []
   const qqSession = {
-    platform: 'qq',
+    platform: 'onebot',
     selfId: '10001',
-    bot: { platform: 'qq', id: '10001', selfId: '10001' },
+    bot: { platform: 'onebot', id: '10001', selfId: '10001' },
     type: 'private',
     userId: 'u1',
     channelId: 'c1',
@@ -859,11 +859,11 @@ test('运行时按当前 BOT 自动解析插件配置：bv-parse 读取 settings
   f.modules.emit('demo/ping', qqSession)
   f.modules.emit('demo/ping', tgSession)
   assert.deepEqual(eventSeen, [
-    { platform: 'qq', tpl: qqTpl },
+    { platform: 'onebot', tpl: qqTpl },
     { platform: 'telegram', tpl: defaultTpl },
   ])
 
-  const [qqTool] = f.modules.buildTools({ target: { platform: 'qq', botId: '10001' } })
+  const [qqTool] = f.modules.buildTools({ target: { platform: 'onebot', botId: '10001' } })
   const [tgTool] = f.modules.buildTools({ target: { platform: 'telegram', botId: 'tg-bot-1' } })
   assert.equal(await qqTool.execute({}), qqTpl)
   assert.equal(await tgTool.execute({}), defaultTpl)
@@ -901,7 +901,7 @@ test('前端适配器作用域入口：移除恢复默认按钮、替换为作�
     connections: [
       {
         instanceId: 'adapter-onebot',
-        platform: 'qq',
+        platform: 'onebot',
         id: '10001',
         selfId: '10001',
         nickname: '主号',
@@ -933,7 +933,7 @@ test('前端适配器作用域入口：移除恢复默认按钮、替换为作�
       'bv-parse': {
         [offlineKey]: {
           adapterInstance: 'adapter-onebot',
-          platform: 'qq',
+          platform: 'onebot',
           botId: 'adapter-onebot',
           config: { template: 'qq-only' },
         },
@@ -987,7 +987,7 @@ test('前端适配器作用域入口：移除恢复默认按钮、替换为作�
       'bv-parse': {
         [offlineKey]: {
           adapterInstance: 'adapter-onebot',
-          platform: 'qq',
+          platform: 'onebot',
           botId: 'adapter-onebot',
           config: { template: 'qq-only' },
         },

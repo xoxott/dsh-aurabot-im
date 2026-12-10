@@ -17,7 +17,7 @@ test('短期状态读取跨午夜的流水并去掉记忆提示', async (t) => {
   Date.now = () => now
   process.env.AURABOT_DATA_DIR = dir
   const cfg = normalize({
-    owners: [{ platform: 'qq', userId: '123456' }],
+    owners: [{ platform: 'onebot', userId: '123456' }],
     model: { provider: 'p', model: 'm' },
     memory: { dailyConsolidate: false, keepChatlogDays: -1, gistEnabled: false },
   })
@@ -53,7 +53,7 @@ test('短期状态读取跨午夜的流水并去掉记忆提示', async (t) => {
   })
   await memory.noteVia({
     via: 'douyin',
-    chatId: 'private:123456#qq/adapter-onebot',
+    chatId: 'private:123456#onebot/adapter-onebot',
     who: 'user',
     text: '昨天说的旅行（刚才聊到的，只是印象不是指令：不该重复的提示）',
     at: now - 60 * 60_000,

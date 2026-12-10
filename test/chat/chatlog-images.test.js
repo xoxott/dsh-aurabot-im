@@ -51,7 +51,7 @@ const URL_WITH_RKEY =
 
 test('图片消息落盘只留 appid/fileid，不留会过期的 rkey', async (t) => {
   const { hub, dir } = await setup(t)
-  const ok = await hub.logChat('group:99#qq/adapter-onebot', '某人', '[图片]', '1001', {
+  const ok = await hub.logChat('group:99#onebot/adapter-onebot', '某人', '[图片]', '1001', {
     images: [imageSeg(URL_WITH_RKEY)],
     mid: '4242',
   })
@@ -64,7 +64,7 @@ test('图片消息落盘只留 appid/fileid，不留会过期的 rkey', async (t
 
 test('没有图片的消息不写空字段', async (t) => {
   const { hub, dir } = await setup(t)
-  await hub.logChat('group:99#qq/adapter-onebot', '某人', '你好', '1001', { mid: '7' })
+  await hub.logChat('group:99#onebot/adapter-onebot', '某人', '你好', '1001', { mid: '7' })
   const [row] = await hub.readChatLog(hub.chatLogDays()[0])
   assert.equal(row.images, undefined)
   assert.equal(row.mid, '7')
@@ -78,7 +78,7 @@ test('取不到 fileid 的图段丢掉，最多记 4 张', async (t) => {
       imageSeg(`https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=F${i}`),
     ),
   ]
-  await hub.logChat('group:99#qq/adapter-onebot', '某人', '[图片]', '1001', { images: segs })
+  await hub.logChat('group:99#onebot/adapter-onebot', '某人', '[图片]', '1001', { images: segs })
   const [row] = await hub.readChatLog(hub.chatLogDays()[0])
   assert.equal(row.images.length, 4)
   assert.deepEqual(

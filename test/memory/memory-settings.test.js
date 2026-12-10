@@ -14,7 +14,7 @@ const log = { info() {}, warn() {}, debug() {} }
 const mk = (memory = {}) =>
   normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(owner) }],
+    owners: [{ platform: 'onebot', userId: String(owner) }],
     memory: { enabled: true, recallCount: 4, ...memory },
   })
 const store = (cfg) => createMemoryStore({ dsh: null, getConfig: () => cfg, hub: null, log })

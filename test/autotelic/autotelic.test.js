@@ -46,8 +46,8 @@ test('是她的聊天：只有 system:autotelic 前缀算数', () => {
   assert.equal(isAutotelicChat('system:autotelic'), true)
   assert.equal(isAutotelicChat('system:autotelic:task-1'), true)
   assert.equal(isAutotelicChat('system:purpose'), false)
-  assert.equal(isAutotelicChat('private:10000#qq/adapter-onebot'), false)
-  assert.equal(isAutotelicChat('group:123#qq/adapter-onebot'), false)
+  assert.equal(isAutotelicChat('private:10000#onebot/adapter-onebot'), false)
+  assert.equal(isAutotelicChat('group:123#onebot/adapter-onebot'), false)
   assert.equal(isAutotelicChat(''), false)
   assert.equal(AUTOTELIC_CHAT_PREFIX, 'system:autotelic')
 })
@@ -56,8 +56,8 @@ test('审计只记她自己的会话：主人私聊 / 群聊 / GUI 会话都不�
   const { dir, auditor } = mkAuditor(t, 'filter', {
     chatMap: {
       her: 'system:autotelic',
-      owner: 'private:10000#qq/adapter-onebot',
-      group: 'group:123#qq/adapter-onebot',
+      owner: 'private:10000#onebot/adapter-onebot',
+      group: 'group:123#onebot/adapter-onebot',
       gui: '',
     },
     owned: (sid) => sid !== 'gui',
@@ -86,7 +86,7 @@ test('审计只记她自己的会话：主人私聊 / 群聊 / GUI 会话都不�
 
 test('第二道门（P2.3）：她的会话碰 shell / 进程级工具直接拒并记账；别人的会话不拦', async (t) => {
   const { dir, auditor } = mkAuditor(t, 'gate', {
-    chatMap: { her: 'system:autotelic', owner: 'private:10000#qq/adapter-onebot' },
+    chatMap: { her: 'system:autotelic', owner: 'private:10000#onebot/adapter-onebot' },
   })
   const next = async () => ({ kind: 'allow' })
   const exec = (sid, tool) => ({
@@ -245,7 +245,7 @@ test('结果回填按 callId 关联：同一工具并发调用不会串行（按
 
 test('第二道门补拦 MCP / 团队类工具（真机审计：browser_navigate、team_task_list、list_agents 被她调到了）', async (t) => {
   const { dir, auditor } = mkAuditor(t, 'mcpgate', {
-    chatMap: { her: 'system:autotelic', owner: 'private:10000#qq/adapter-onebot' },
+    chatMap: { her: 'system:autotelic', owner: 'private:10000#onebot/adapter-onebot' },
   })
   const next = async () => ({ kind: 'allow' })
   const exec = (sid, tool) => ({ name: tool, arguments: {}, agent: { session: { id: sid } } })
@@ -381,7 +381,7 @@ test('跨天续链：重启后新一天首条要接昨天文件的链尾（2026-
 })
 
 function contextFor(root, routes, enabled = false) {
-  const rootConfig = { owners: [{ platform: 'qq', userId: '' }] }
+  const rootConfig = { owners: [{ platform: 'onebot', userId: '' }] }
   const route = (path, handler) => {
     routes[path] = handler
   }

@@ -184,7 +184,7 @@ test('OneBot 更名保留主账号和额外实例的配置 UUID 与账号数据�
   prepareStorage()
   const old = 'adapter-qq-onebot-v11'
   const id = 'adapter-onebot'
-  const owners = [{ platform: 'qq', botId: old, userId: '1001' }]
+  const owners = [{ platform: 'onebot', botId: old, userId: '1001' }]
   const settings = { selfId: '42', instances: [{ id: 'second', config: { selfId: '43' } }] }
   const model = { provider: 'test', model: 'test' }
   writeSettings(

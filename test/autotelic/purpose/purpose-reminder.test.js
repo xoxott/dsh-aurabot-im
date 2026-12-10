@@ -29,7 +29,7 @@ const remindersPath = () => join(process.env.AURABOT_DATA_DIR, 'purpose', 'remin
 function setup({ remind = {}, extPurpose = {}, onTurnEnd = () => ({ ok: true }) } = {}) {
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerName: '主人',
     speakUp: {
       awakeFrom: 0,

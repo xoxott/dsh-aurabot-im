@@ -64,7 +64,7 @@ test('插件创建后接入和移除引擎，聊天状态和本轮发起人随�
 })
 
 test('每个机器人一个对话引擎，按房间键和会话路由', () => {
-  const qq = { platform: 'qq', id: 'adapter-onebot', selfId: '1', status: 'online' }
+  const qq = { platform: 'onebot', id: 'adapter-onebot', selfId: '1', status: 'online' }
   const tg = { platform: 'telegram', id: 'work', selfId: 'tg-bot', status: 'online' }
   const bots = [qq, tg]
   const made = []
@@ -100,7 +100,7 @@ test('每个机器人一个对话引擎，按房间键和会话路由', () => {
     log: { info() {} },
   })
   const hub = engines.router
-  const qqRoom = roomKey({ platform: 'qq', botId: qq.id, type: 'private', id: '42' })
+  const qqRoom = roomKey({ platform: 'onebot', botId: qq.id, type: 'private', id: '42' })
   hub.sendText(qqRoom, 'hi')
   assert.equal(hub.sendText('private:42', 'legacy'), undefined)
   const tgRoom = roomKey({ platform: 'telegram', botId: 'work', type: 'private', id: '7' })
@@ -108,7 +108,7 @@ test('每个机器人一个对话引擎，按房间键和会话路由', () => {
   hub.sendText(tgRoom, 'yo')
   hub.onMessage({ bot: tg, userId: '7' })
   assert.equal(made.length, 2)
-  assert.deepEqual(made[0].scope, { platform: 'qq', botId: qq.id })
+  assert.deepEqual(made[0].scope, { platform: 'onebot', botId: qq.id })
   assert.deepEqual(made[0].calls, [['send', qqRoom, 'hi']])
   assert.deepEqual(made[1].calls, [
     ['send', tgRoom, 'yo'],

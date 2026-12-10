@@ -11,7 +11,7 @@ import { createFakeDsh } from '../helpers/fake-dsh.js'
 
 const OWNER = '10000001',
   GUEST = '10000002'
-const cfg = normalize({ owners: [{ platform: 'qq', userId: String(OWNER) }] })
+const cfg = normalize({ owners: [{ platform: 'onebot', userId: String(OWNER) }] })
 for (const [ids, role, label] of [
   [[OWNER], 'owner', '管理者'],
   [[GUEST], 'guest', '普通用户'],
@@ -28,7 +28,7 @@ for (const [ids, role, label] of [
 test('来源身份按本次会话的平台和机器人查找全部主人', () => {
   const config = normalize({
     owners: [
-      { platform: 'qq', userId: 'first' },
+      { platform: 'onebot', userId: 'first' },
       { platform: 'matrix', botId: 'work', userId: 'alex' },
     ],
   })
@@ -46,7 +46,7 @@ function setup(t, beforeCall) {
   const config = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerLevel: 'social',
     workspaceDir: join(dir, 'workspace'),
     voice: { enabled: false },
@@ -99,7 +99,7 @@ function setup(t, beforeCall) {
     else process.env.AURABOT_DATA_DIR = previous
     cleanupDir(dir)
   })
-  const chat = { kind: 'group', chatId: 'group:30000003#qq/adapter-onebot', groupId: '30000003' }
+  const chat = { kind: 'group', chatId: 'group:30000003#onebot/adapter-onebot', groupId: '30000003' }
   return {
     hub,
     fake,

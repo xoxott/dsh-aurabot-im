@@ -329,9 +329,9 @@ test('QQ 经 Satori 接入时使用 OneBot 的登录标识，HTTP 仍使用服�
   handle = await startAdapter(
     new BotRegistry(),
     satoriAdapter(),
-    { endpoint: server.endpoint, platform: 'qq' },
+    { endpoint: server.endpoint, platform: 'onebot' },
     {
-      platform: 'qq',
+      platform: 'onebot',
       log() {},
       emitMessage() {},
     },

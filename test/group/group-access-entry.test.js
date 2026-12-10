@@ -11,7 +11,7 @@ function fixture() {
     cursor = 0,
     slots = [],
     draft = normalize({
-      owners: [{ platform: 'qq', userId: '10000001' }],
+      owners: [{ platform: 'onebot', userId: '10000001' }],
       allow: { private: ['10000001', '20000002'], groups: ['30000003'] },
       group: { moduleOnlyGroups: ['30000003'] },
     })

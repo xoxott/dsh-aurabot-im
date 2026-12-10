@@ -26,7 +26,7 @@ test('主人私聊按平台、机器人登录身份及人格投递，失效的�
     rmSync(dir, { recursive: true, force: true })
   })
   const bob = { platform: 'telegram', botId: 'work', type: 'private', id: '1234' }
-  const alice = { ...bob, platform: 'qq', botId: 'other' }
+  const alice = { ...bob, platform: 'onebot', botId: 'other' }
   const targets = [bob, alice]
   const cfg = normalize({
     enabled: true,

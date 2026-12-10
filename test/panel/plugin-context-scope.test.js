@@ -55,7 +55,7 @@ test('ctx.bots 数组查询按当前平台与登录号查找，跟随账号替�
   const first = fakeBot('instance-a', 'nextchat')
   first.selfId = 'login'
   registry.add(first)
-  registry.add({ ...first, platform: 'qq' })
+  registry.add({ ...first, platform: 'onebot' })
   const { ctx } = contextWith(createBotsAccessor(registry))
   const scoped = ctx.platform('nextchat').bots
   const matches = (b) => b.platform === 'nextchat' && b.selfId === 'login'
@@ -130,8 +130,8 @@ test('ctx.broadcast 按 Target 逐个发，单条失败不影响其它条', asyn
 
   const results = await ctx.broadcastTo(
     [
-      { platform: 'qq', botId: '1001', type: 'group', id: '555' },
-      { platform: 'qq', botId: '1001', type: 'private', id: '777' },
+      { platform: 'onebot', botId: '1001', type: 'group', id: '555' },
+      { platform: 'onebot', botId: '1001', type: 'private', id: '777' },
       { platform: 'discord', botId: 'x', type: 'group', id: '1' },
     ],
     'hello',
@@ -155,7 +155,7 @@ test('ctx.platform 只收本平台的消息，指令不匹配时继续往下走'
   ctx.platform('qq').command('ping', async () => 'qq-pong')
   pipeline.onLlm(async () => 'llm')
 
-  const qq = await pipeline.dispatch({ content: '/ping', bot: { platform: 'qq' }, type: 'group' })
+  const qq = await pipeline.dispatch({ content: '/ping', bot: { platform: 'onebot' }, type: 'group' })
   assert.equal(qq.by, 'command')
 
   const discord = await pipeline.dispatch({
@@ -190,8 +190,8 @@ test('同 ID 的 Bot 按平台定位，指定实例缺失时广播不会改投�
 
 test('平台日流水只返回指定实例，遗忘行不可读', async () => {
   const rows = [
-    { chatId: 'private:1#qq/adapter-onebot', t: 1, who: '用户', text: '旧记录' },
-    { chatId: 'private:1#qq/adapter-onebot', t: 2, who: '用户', text: '已忘记', forgottenAt: 3 },
+    { chatId: 'private:1#onebot/adapter-onebot', t: 1, who: '用户', text: '旧记录' },
+    { chatId: 'private:1#onebot/adapter-onebot', t: 2, who: '用户', text: '已忘记', forgottenAt: 3 },
   ]
   const log = createPluginJournal({
     readChatLog: async () => rows,
@@ -200,7 +200,7 @@ test('平台日流水只返回指定实例，遗忘行不可读', async () => {
       return true
     },
   })
-  const primary = { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: '1' }
+  const primary = { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: '1' }
   const secondary = { ...primary, botId: 'other:account' }
   const day = '2026-11-27'
   assert.equal(await log.append(secondary, '用户', '另一个账号', '1'), true)

@@ -28,7 +28,7 @@ function setup(t, fetchImpl) {
   const old = process.env.AURABOT_DATA_DIR
   process.env.AURABOT_DATA_DIR = dir
   const cfg = normalize({
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     memory: {
       dailyConsolidate: false,
       vector: {
@@ -267,7 +267,7 @@ test('向量命中同样受群聊、人物和失效权限限制，传闻保留�
   const own = mem.add({
     text: '小明有小猫',
     about: FRIEND,
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
   }).id
   const other = mem.add({ text: '别人养了小猫', about: '30000002' }).id
   const general = mem.add({ text: '街上有只小猫' }).id
@@ -275,34 +275,34 @@ test('向量命中同样受群聊、人物和失效权限限制，传闻保留�
     text: '听说小明捡到小猫',
     about: FRIEND,
     status: 'hearsay',
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
   }).id
   const guessed = mem.add({
     text: '小明可能捡到小猫',
     about: FRIEND,
     status: 'guess',
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
   }).id
   const stale = mem.add({
     text: '小明的小猫走丢',
     about: FRIEND,
-    chatId: `private:${FRIEND}#qq/adapter-onebot`,
+    chatId: `private:${FRIEND}#onebot/adapter-onebot`,
   }).id
   const group = mem.add({
     text: '本群有只小猫',
     scope: 'group',
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
   }).id
   const foreign = mem.add({
     text: '隔壁群有小猫',
     scope: 'group',
-    chatId: 'group:888#qq/adapter-onebot',
+    chatId: 'group:888#onebot/adapter-onebot',
   }).id
   assert.equal(s.calls.length, 0, '新增记忆不会立即请求')
   await mem.tick()
   assert.equal(mem.stats().vector, 9)
   await mem.handleCommand(
-    { kind: 'private', userId: FRIEND, chatId: `private:${FRIEND}#qq/adapter-onebot` },
+    { kind: 'private', userId: FRIEND, chatId: `private:${FRIEND}#onebot/adapter-onebot` },
     '忘掉小猫走丢',
   )
   assert.equal(mem.stats().vector, 8)
@@ -317,11 +317,11 @@ test('向量命中同样受群聊、人物和失效权限限制，传闻保留�
   })
   assert.ok(!staleResult.some((h) => h.it.id === stale), '即使传入旧命中也不能绕过检索过滤')
   const result = mem.recall('宠物', {
-    where: 'group:777#qq/adapter-onebot',
+    where: 'group:777#onebot/adapter-onebot',
     about: [FRIEND, OWNER],
     onlyAbout: [FRIEND, OWNER],
     requireAbout: true,
-    groupChatId: 'group:777#qq/adapter-onebot',
+    groupChatId: 'group:777#onebot/adapter-onebot',
     vectorHits: hits,
     limit: 20,
     shown: false,
@@ -336,7 +336,7 @@ test('向量命中同样受群聊、人物和失效权限限制，传闻保留�
   assert.match(memoryLine(result.find((h) => h.it.id === heard).it), /听说/)
   assert.match(memoryLine(result.find((h) => h.it.id === guessed).it), /可能/)
   const hint = mem.recallHint(
-    { kind: 'group', chatId: 'group:777#qq/adapter-onebot', groupId: '777' },
+    { kind: 'group', chatId: 'group:777#onebot/adapter-onebot', groupId: '777' },
     '宠物',
     '',
     '',
@@ -347,10 +347,10 @@ test('向量命中同样受群聊、人物和失效权限限制，传闻保留�
   assert.doesNotMatch(hint, /主人的小猫|隔壁群/)
   mem.update(own, { text: '小明搬到杭州' })
   const changed = mem.recall('宠物', {
-    where: 'group:777#qq/adapter-onebot',
+    where: 'group:777#onebot/adapter-onebot',
     onlyAbout: [FRIEND],
     requireAbout: true,
-    groupChatId: 'group:777#qq/adapter-onebot',
+    groupChatId: 'group:777#onebot/adapter-onebot',
     vectorHits: hits,
     limit: 20,
     shown: false,
@@ -358,10 +358,10 @@ test('向量命中同样受群聊、人物和失效权限限制，传闻保留�
   assert.ok(!changed.some((h) => h.it.id === own), '查询之后改写的条目不能使用旧命中')
   s.cfg.memory.groupMemory = false
   const disabled = mem.recall('宠物', {
-    where: 'group:777#qq/adapter-onebot',
+    where: 'group:777#onebot/adapter-onebot',
     onlyAbout: [FRIEND],
     requireAbout: true,
-    groupChatId: 'group:777#qq/adapter-onebot',
+    groupChatId: 'group:777#onebot/adapter-onebot',
     vectorHits: hits,
     limit: 20,
     shown: false,
@@ -382,11 +382,11 @@ test('群聊的 recall_memory 工具也不能用向量翻出主人的记忆', as
     },
   })
   await mem.add({ text: '主人的小猫', about: OWNER })
-  await mem.add({ text: '小明养了小猫', about: FRIEND, chatId: 'group:777#qq/adapter-onebot' })
+  await mem.add({ text: '小明养了小猫', about: FRIEND, chatId: 'group:777#onebot/adapter-onebot' })
   await mem.tick()
   const chat = {
     kind: 'group',
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
     groupId: '777',
     userId: FRIEND,
   }
@@ -590,15 +590,15 @@ test('自动回忆和 recall_memory 工具都使用向量，失败时保留关�
   await mem.add({
     text: '小明养了一只橘猫叫年糕',
     about: FRIEND,
-    chatId: `private:${FRIEND}#qq/adapter-onebot`,
+    chatId: `private:${FRIEND}#onebot/adapter-onebot`,
   })
   await mem.add({
     text: '阿花在杭州当护士',
     about: FRIEND,
-    chatId: `private:${FRIEND}#qq/adapter-onebot`,
+    chatId: `private:${FRIEND}#onebot/adapter-onebot`,
   })
   await tick()
-  const chat = { kind: 'private', chatId: `private:${FRIEND}#qq/adapter-onebot`, userId: FRIEND }
+  const chat = { kind: 'private', chatId: `private:${FRIEND}#onebot/adapter-onebot`, userId: FRIEND }
   const content = [{ type: 'text', text: '他有宠物吗' }]
   const injected = await prompt(content, { chat, queryText: '他有宠物吗' })
   assert.match(injected[0].text, /橘猫/)
@@ -679,11 +679,11 @@ test('HTTP 失败写 warn 和面板统计，按关键词回退，成功清除失
   await mem.add({
     text: '阿花在杭州当护士',
     about: FRIEND,
-    chatId: `private:${FRIEND}#qq/adapter-onebot`,
+    chatId: `private:${FRIEND}#onebot/adapter-onebot`,
   })
   await mem.tick()
   fail = true
-  const chat = { kind: 'private', chatId: `private:${FRIEND}#qq/adapter-onebot`, userId: FRIEND }
+  const chat = { kind: 'private', chatId: `private:${FRIEND}#onebot/adapter-onebot`, userId: FRIEND }
   const injected = await prompt([{ type: 'text', text: '杭州' }], { chat, queryText: '杭州' })
   assert.match(injected[0].text, /护士/)
   assert.equal(messages.length, 1)

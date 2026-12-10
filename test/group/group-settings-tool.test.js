@@ -14,12 +14,12 @@ const OWNER = '10000001',
   OTHER = '10000002',
   G = '30000003',
   H = '40000004'
-const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` }
-const target = { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: OWNER }
+const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` }
+const target = { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: OWNER }
 const key = chatSettingsKey({ ...target, type: 'group', id: G })
 function setup(patch = {}, { allOwner = true, beforeSave, failSave = false } = {}) {
   let cfg = normalize({
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     enabled: true,
     inboundAccess: { groups: [{ platform: target.platform, botId: target.botId, id: G }] },
     allow: { groups: [G] },
@@ -74,11 +74,11 @@ test('只挂主人私聊；名单权限 all 也不开放给别人或群，off �
     assert.equal(s.build(c), null)
   }
   assert.equal(setup({ whitelistLevel: 'off' }).tool, null)
-  assert.equal(setup({ owners: [{ platform: 'qq', userId: '' }] }).tool, null)
+  assert.equal(setup({ owners: [{ platform: 'onebot', userId: '' }] }).tool, null)
 })
 test('执行时复查主人、名单权限与本轮来源，不依赖已经挂好的工具', async () => {
   for (const patch of [
-    { owners: [{ platform: 'qq', userId: String(OTHER) }] },
+    { owners: [{ platform: 'onebot', userId: String(OTHER) }] },
     { whitelistLevel: 'off' },
   ]) {
     const s = setup()
@@ -118,7 +118,7 @@ test('严格拒绝错误类型、多个群号、非法 ID、额外参数和混�
     { action: 'delete', engaged: true },
     { action: 'get', engaged: true },
     { action: 'reset', passive_memory: true },
-    { engaged: true, owners: [{ platform: 'qq', userId: String(OTHER) }] },
+    { engaged: true, owners: [{ platform: 'onebot', userId: String(OTHER) }] },
     { engaged: true, passive_memory: 'false' },
   ]) {
     assert.equal((await call(s, args)).ok, false, JSON.stringify(args))
@@ -257,7 +257,7 @@ test('保存时在最新配置上规划，保留同时改的其它项', async ()
 })
 test('写入边界再次复核权限与调试，发生变化就拒绝', async () => {
   for (const patch of [
-    { owners: [{ platform: 'qq', userId: String(OTHER) }] },
+    { owners: [{ platform: 'onebot', userId: String(OTHER) }] },
     { debug: true },
     { whitelistLevel: 'off' },
   ]) {

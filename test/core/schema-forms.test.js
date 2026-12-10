@@ -92,7 +92,7 @@ test('条件分组、联合类型、旧配置转换、按会话求值', () => {
   }
   const s = Schema.computed(Number)
   assert.deepEqual(validateSchema(s, rule).value, rule)
-  assert.equal(resolveComputed(rule, { platform: 'qq' }), 5)
+  assert.equal(resolveComputed(rule, { platform: 'onebot' }), 5)
   assert.equal(resolveComputed(rule, { platform: 'sandbox' }), 2)
 })
 

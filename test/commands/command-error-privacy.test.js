@@ -14,7 +14,7 @@ const errors = [
 const owner = '10000001',
   cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: owner }],
+    owners: [{ platform: 'onebot', userId: owner }],
     merge: { enabled: false },
     voice: { enabled: false },
   })

@@ -11,7 +11,7 @@ const libraryDir = (platform, botId, selfId) =>
     .digest('hex')
 
 export function stickerBot(selfId = '20000002', extra = {}) {
-  return { platform: 'qq', id: BOT_ID, selfId, status: 'online', supports: () => true, ...extra }
+  return { platform: 'onebot', id: BOT_ID, selfId, status: 'online', supports: () => true, ...extra }
 }
 
 export function stickerCtx(config, bot = stickerBot()) {

@@ -11,14 +11,14 @@ const OWNER = '10000001',
   G = '30000003',
   H = '40000004',
   OTHER = '10000002'
-const owner = { kind: 'private', userId: OWNER, platform: 'qq', botId: 'adapter-onebot' }
+const owner = { kind: 'private', userId: OWNER, platform: 'onebot', botId: 'adapter-onebot' }
 const room = (id, platform = owner.platform) => JSON.stringify([platform, 'group', id])
 function setup(patch = {}) {
   let cfg = normalize({
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       enabled: true,
       allow: { groups: [G] },
-      inboundAccess: { groups: [{ platform: 'qq', id: G }] },
+      inboundAccess: { groups: [{ platform: 'onebot', id: G }] },
       ...patch,
     }),
     saves = 0,
@@ -44,7 +44,7 @@ function setup(patch = {}) {
     log: { warn() {} },
   }
   deps.bot = () => ({
-    platform: 'qq',
+    platform: 'onebot',
     id: 'adapter-onebot',
     getGuildList: async () =>
       (await deps.onebot.call('get_group_list')).map((row) => ({
@@ -91,7 +91,7 @@ test('仅主人私聊；总开关只控制新指令，不控制自然语言权�
       kind: 'group',
       groupId: G,
       chatId: `group:${G}#qq/test-bot`,
-      platform: 'qq',
+      platform: 'onebot',
       botId: 'test-bot',
     },
     { ...x.deps, commands: () => [] },
@@ -250,7 +250,7 @@ test('所有群查询分页明确、包含非白名单群，查询不改暂停�
       group_id: String(30000000 + n),
       group_name: '测试\n群',
     })).reverse()
-  x.deps.mutes.until = (id) => (id === `group:${G}#qq/adapter-onebot` ? 0 : undefined)
+  x.deps.mutes.until = (id) => (id === `group:${G}#onebot/adapter-onebot` ? 0 : undefined)
   const first = await x.run('查看 全部')
   assert.match(first, /共 12 个群，第 1\/2 页/)
   assert.match(first, /下一页：\/群设置 查看 全部 2/)
@@ -283,7 +283,7 @@ test('全部读取失败不假装完成、不泄露错误；空列表和批量�
 })
 test('查询等待期间换主人、关闭指令或收到更新指令，旧操作不能生成有效预览', async () => {
   for (const patch of [
-    { owners: [{ platform: 'qq', userId: String(OTHER) }] },
+    { owners: [{ platform: 'onebot', userId: String(OTHER) }] },
     { group: { privateCommandsEnabled: false } },
   ]) {
     const x = setup()

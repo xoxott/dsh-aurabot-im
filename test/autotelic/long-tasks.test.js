@@ -28,12 +28,12 @@ test('预设里不挂团队工具：DSH 的开关已经全局挂了，重复注�
 
 test('spawn_teammate 只有主人私聊能用', async () => {
   const guard = createDangerGuard({
-    getConfig: () => ({ owners: [{ platform: 'qq', userId: '1' }] }),
+    getConfig: () => ({ owners: [{ platform: 'onebot', userId: '1' }] }),
     chatOfSession: (id) =>
       ({
-        own: 'private:1#qq/adapter-onebot',
-        group: 'group:9#qq/adapter-onebot',
-        other: 'private:2#qq/adapter-onebot',
+        own: 'private:1#onebot/adapter-onebot',
+        group: 'group:9#onebot/adapter-onebot',
+        other: 'private:2#onebot/adapter-onebot',
         sys: 'system:diary',
       })[id] || '',
   })

@@ -37,7 +37,7 @@ test('同号群、好友与第二个 QQ 实例按回合目标查历史', async (
     },
   })
   for (const type of ['private', 'group']) {
-    const target = { platform: 'qq', botId: 'second', type, id: '8' }
+    const target = { platform: 'onebot', botId: 'second', type, id: '8' }
     const [tool] = tools({
       target,
       chat: { kind: type, userId: '8' },

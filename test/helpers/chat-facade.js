@@ -2,7 +2,7 @@ import { createPluginScope } from '../../src/core/module/context/scope.ts'
 import { createChatFacade } from '../../src/core/module/context/chat-facade.ts'
 
 const BOT = {
-  platform: 'qq',
+  platform: 'onebot',
   id: 'adapter-onebot',
   selfId: '20000002',
   status: 'online',

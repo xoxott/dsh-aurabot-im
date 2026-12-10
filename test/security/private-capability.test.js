@@ -4,7 +4,7 @@ import { privateCapabilityAllowed } from '../../src/chat/policy/rules/access.ts'
 import { normalize } from '../../src/core/config/index.ts'
 
 test('功能授权要求私聊白名单和对应功能名单同时匹配', () => {
-  const chat = { kind: 'private', platform: 'qq', botId: 'first', userId: '12345' }
+  const chat = { kind: 'private', platform: 'onebot', botId: 'first', userId: '12345' }
   const cfg = normalize({
     inboundAccess: {
       privateUsers: [{ platform: chat.platform, botId: chat.botId, id: chat.userId }],

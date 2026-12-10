@@ -6,7 +6,7 @@ const owner = { kind: 'private', userId: '123456' }
 const guest = { kind: 'private', userId: '10000002' }
 function setup() {
   let config = {
-    owners: [{ platform: 'qq', userId: String(owner.userId) }],
+    owners: [{ platform: 'onebot', userId: String(owner.userId) }],
     allow: { private: [], groups: [] },
     capabilityAllow: { image: [], song: [], video: [] },
     commandAllow: {},

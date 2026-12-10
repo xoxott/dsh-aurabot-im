@@ -12,7 +12,7 @@ process.env.AURABOT_WORKSPACE = join(root, 'workspace')
 const { createHub } = await import('../helpers/hub.js')
 const OWNER = '10000001'
 const BOT = '20000002'
-const CHAT = `private:${OWNER}#qq/adapter-onebot`
+const CHAT = `private:${OWNER}#onebot/adapter-onebot`
 
 test('升级 1.1.6 后，三种生图通道与本地增强配置在保存重载后保持兼容', async (t) => {
   for (const provider of ['openai', 'custom', 'codex'])
@@ -79,7 +79,7 @@ function setup(t, { config = {}, brain = async () => '', hooks = {}, buildTools 
   let cfg = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     model: { provider: 'p', model: 'blind', reasoningEffort: 'low' },
     voice: { enabled: false },
     stickers: { enabled: false, collect: false },
@@ -362,7 +362,7 @@ test('群聊图片直接投递给该群的最终模型，长任务不扩权', as
         config: {
           longTasks: true,
           group: { ownerTools: 'off' },
-          inboundAccess: { groups: [{ platform: 'qq', id: '777' }] },
+          inboundAccess: { groups: [{ platform: 'onebot', id: '777' }] },
           model: { provider: 'p', model: model === 'see' ? 'blind' : 'see' },
           chatModels: { groups: { 777: { provider: 'p', model } } },
         },
@@ -390,7 +390,7 @@ test('群聊图片直接投递给该群的最终模型，长任务不扩权', as
 test('群图已读取但附件接纳失败时，本轮明确提示模型实际可见的图片', async (t) => {
   for (const failed of [false, true])
     await t.test(failed ? '全部失败' : '部分失败', async (t) => {
-      const s = setup(t, { config: { inboundAccess: { groups: [{ platform: 'qq', id: '777' }] } } })
+      const s = setup(t, { config: { inboundAccess: { groups: [{ platform: 'onebot', id: '777' }] } } })
       const attachments = s.fake.ctx.get('attachments')
       const admit = attachments.admitPromptContent
       attachments.admitPromptContent = async (content) => {

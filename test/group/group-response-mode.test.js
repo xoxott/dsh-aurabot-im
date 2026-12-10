@@ -45,10 +45,10 @@ function setup(t, { patch = {}, brain = async () => '收到', hooks = {} } = {})
   process.env.AURABOT_DATA_DIR = mkdtempSync(join(root, 'case-'))
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     inboundAccess: {
-      groups: [G, H].map((id) => ({ platform: 'qq', id })),
-      privateUsers: [{ platform: 'qq', id: OWNER }],
+      groups: [G, H].map((id) => ({ platform: 'onebot', id })),
+      privateUsers: [{ platform: 'onebot', id: OWNER }],
     },
     group: { moduleOnlyGroups: [G] },
     merge: { enabled: false },
@@ -85,7 +85,7 @@ function setup(t, { patch = {}, brain = async () => '收到', hooks = {} } = {})
 }
 
 test('群默认响应；明确关闭和仅模块独立于全局名单', () => {
-  const bot = { platform: 'qq', botId: 'bot' }
+  const bot = { platform: 'onebot', botId: 'bot' }
   let cfg = normalize({ inboundAccess: { groups: [{ ...bot, id: H }] } })
   const mode = (id) => groupResponseMode(cfg, id, bot)
   assert.equal(mode(H), 'chat')
@@ -251,7 +251,7 @@ for (const stage of ['prompt', 'brain', 'send'])
     await settle()
     assert.equal(s.calls.filter((x) => x.action === 'send_group_msg').length, 0)
     if (stage === 'prompt') assert.equal(s.fake.turns.length, 0)
-    await s.hub.sendText(`group:${G}#qq/adapter-onebot`, '模块结果')
+    await s.hub.sendText(`group:${G}#onebot/adapter-onebot`, '模块结果')
     assert.equal(s.calls.filter((x) => x.action === 'send_group_msg').length, 1)
   })
 
@@ -302,8 +302,8 @@ test('会话触发来源独立，关掉群戳一戳后仍收到 @，其他群可
       inboundAccess: {
         limitGroups: true,
         limitPrivate: true,
-        groups: [G, H].map((id) => ({ platform: 'qq', id })),
-        privateUsers: [{ platform: 'qq', id: OWNER }],
+        groups: [G, H].map((id) => ({ platform: 'onebot', id })),
+        privateUsers: [{ platform: 'onebot', id: OWNER }],
         blockedUsers: [],
       },
     },

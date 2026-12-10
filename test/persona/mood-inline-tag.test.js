@@ -76,7 +76,7 @@ test('心情模块已彻底移除正则打分与额外模型回合，统一走�
   mood.applyReplyTag(
     '<message>早安呀</message>\n<mood delta="+7" mood="warm" reason="互相道早安" />',
     {
-      chatId: 'private:10001#qq/adapter-onebot',
+      chatId: 'private:10001#onebot/adapter-onebot',
     },
   )
   assert.equal(mood.current(), initial + 7)

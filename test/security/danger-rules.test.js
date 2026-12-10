@@ -7,7 +7,7 @@ import {
 } from '../../src/security/danger.ts'
 
 const OWNER = '10000001'
-const ownerChat = `private:${OWNER}#qq/adapter-onebot`
+const ownerChat = `private:${OWNER}#onebot/adapter-onebot`
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 test('#191：只读命令、echo/printf 提及、heredoc 写笔记都放行', () => {
@@ -128,14 +128,14 @@ test('#191：命令替换 / 常见嵌套执行里出现危险命令仍拦（单�
 
 function makeScopedGuard({ owned = () => true, timeoutMs = 5000 } = {}) {
   const delivered = []
-  const cfg = { security: { dangerConfirm: true }, owners: [{ platform: 'qq', userId: OWNER }] }
+  const cfg = { security: { dangerConfirm: true }, owners: [{ platform: 'onebot', userId: OWNER }] }
   const guard = createDangerGuard({
     getConfig: () => cfg,
     deliver: async (chatId, text) => {
       delivered.push({ chatId, text })
     },
     chatOfSession: (sid) =>
-      sid === 'sid-owner' ? ownerChat : sid === 'sid-group' ? 'group:123#qq/adapter-onebot' : '',
+      sid === 'sid-owner' ? ownerChat : sid === 'sid-group' ? 'group:123#onebot/adapter-onebot' : '',
     isOwnedSession: safeOwnedSession(owned),
     timeoutMs,
   })

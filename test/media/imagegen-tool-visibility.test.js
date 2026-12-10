@@ -25,12 +25,12 @@ function buildTool({ config, localActive = false, external = null, bots } = {}) 
   return (kind = 'private') =>
     build({
       target: {
-        platform: 'qq',
+        platform: 'onebot',
         botId: 'adapter-onebot',
         type: kind,
         id: kind === 'group' ? '1' : '10001',
       },
-      chat: { kind, chatId: 'private:10001#qq/adapter-onebot', userId: '10001' },
+      chat: { kind, chatId: 'private:10001#onebot/adapter-onebot', userId: '10001' },
       sessionId: 'visibility-test',
     })
 }

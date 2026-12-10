@@ -36,7 +36,7 @@ test(
         enabled: true,
         setupDone: true,
         modules: { 'route-probe': { enabled: true } },
-        owners: [{ platform: 'qq', userId: '10001' }],
+        owners: [{ platform: 'onebot', userId: '10001' }],
         voice: { enabled: false },
         onebot: {},
       }),

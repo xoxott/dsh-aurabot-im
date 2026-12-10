@@ -44,7 +44,7 @@ const segOf = (buf) => ({
 
 function fixture({ recent = [], uploadBytes = 0, bots, source, providers } = {}) {
   const cfg = {
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     stickers: {
       enabled: true,
       collect: true,
@@ -94,7 +94,7 @@ function fixture({ recent = [], uploadBytes = 0, bots, source, providers } = {})
   const store = stickersModule.apply(api)
   const available = (bot = api.bots.list()[0]) =>
     builders.flatMap((b) => {
-      const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` }
+      const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` }
       return b({ chat, target: stickerTarget(chat, bot), level: 'full', sessionId: 'test' })
     })
   const tool = (name, bot) => resolveTurnTool(available(bot), name)
@@ -103,7 +103,7 @@ function fixture({ recent = [], uploadBytes = 0, bots, source, providers } = {})
 
 test('不支持发图的会话仍可查找和收藏表情', async () => {
   const bot = {
-    platform: 'qq',
+    platform: 'onebot',
     id: 'adapter-onebot',
     selfId: 'text-bot',
     status: 'online',
@@ -120,7 +120,7 @@ test('不支持发图的会话仍可查找和收藏表情', async () => {
 
 test('同一账号经过聊天层和插件视图后，已挂载的收藏工具仍可使用', async () => {
   const bot = {
-    platform: 'qq',
+    platform: 'onebot',
     id: 'adapter-onebot',
     selfId: '123',
     status: 'online',
@@ -145,7 +145,7 @@ test('同一账号经过聊天层和插件视图后，已挂载的收藏工具�
 
 test('下载表情途中切换账号，收藏工具不能写入任何一个账号', async () => {
   const bot = {
-    platform: 'qq',
+    platform: 'onebot',
     id: 'adapter-onebot',
     selfId: 'before',
     status: 'online',
@@ -221,7 +221,7 @@ test('formatBytes 说人话', () => {
 
 test('按当前实例导入平台收藏，只读接口可用，其他 bot 保有独立本地库', async () => {
   const bot = (id) => ({
-    platform: 'qq',
+    platform: 'onebot',
     id,
     selfId: id + '-login',
     status: 'online',

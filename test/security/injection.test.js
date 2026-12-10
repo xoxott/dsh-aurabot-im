@@ -16,7 +16,7 @@ const stranger = '30000003'
 function cfg() {
   return normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(owner) }],
+    owners: [{ platform: 'onebot', userId: String(owner) }],
     ownerName: '主人',
     stickers: { enabled: false },
     imageGen: { enabled: false },
@@ -78,26 +78,26 @@ test('F4：群聊不把主人私聊的日记带进上下文和回忆', () => {
     importance: 0.6,
   })
   store.add({
-    chatId: `private:${owner}#qq/adapter-onebot`,
+    chatId: `private:${owner}#onebot/adapter-onebot`,
     text: canary + '：主人今天一个人吃了外卖',
     source: 'diary',
     importance: 0.6,
   })
 
   const groupCtx = store.contextFor(
-    { kind: 'group', groupId: '7', chatId: 'group:7#qq/adapter-onebot' },
+    { kind: 'group', groupId: '7', chatId: 'group:7#onebot/adapter-onebot' },
     's-g',
   )
   assert.doesNotMatch(groupCtx, /CANARY_H03/, '群聊常驻上下文不能带无主日记')
 
   const groupHint = store.recallHint(
-    { kind: 'group', groupId: '7', chatId: 'group:7#qq/adapter-onebot' },
+    { kind: 'group', groupId: '7', chatId: 'group:7#onebot/adapter-onebot' },
     '外卖 CANARY',
   )
   assert.doesNotMatch(groupHint, /CANARY_H03/, '群聊回忆不能带无主日记')
 
   const ownerCtx = store.contextFor(
-    { kind: 'private', userId: owner, chatId: `private:${owner}#qq/adapter-onebot` },
+    { kind: 'private', userId: owner, chatId: `private:${owner}#onebot/adapter-onebot` },
     's-o',
   )
   assert.doesNotMatch(ownerCtx, /UNSCOPED_DIARY_CANARY_H03/)

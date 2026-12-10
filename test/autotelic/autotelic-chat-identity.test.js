@@ -35,27 +35,27 @@ test('identity 有效时，主人私聊流水进观察层', (t) => {
   const rows = [
     {
       t: now - 5000,
-      chatId: 'private:999999#qq/adapter-onebot',
+      chatId: 'private:999999#onebot/adapter-onebot',
       who: '陌生人',
       uid: '999999',
       text: '别人的私聊不该进观察',
     },
     {
       t: now - 4000,
-      chatId: `private:${ownerQQ}#qq/adapter-onebot`,
+      chatId: `private:${ownerQQ}#onebot/adapter-onebot`,
       who: 'bot',
       text: '这是我自己的回复，不该进观察',
     },
     {
       t: now - 3000,
-      chatId: `private:${ownerQQ}#qq/adapter-onebot`,
+      chatId: `private:${ownerQQ}#onebot/adapter-onebot`,
       who: '主人',
       uid: ownerQQ,
       text: '今天去吃了火锅，很好吃，下次带你去',
     },
     {
       t: now - 2000,
-      chatId: `private:${ownerQQ}#qq/adapter-onebot`,
+      chatId: `private:${ownerQQ}#onebot/adapter-onebot`,
       who: '主人',
       uid: ownerQQ,
       text: '帮我查一下明天的天气，为什么下雨',
@@ -103,7 +103,7 @@ test('窗口条目超过旧去重上限时，第二轮不重复写', (t) => {
 
   const rows = Array.from({ length: 3000 }, (_, i) => ({
     t: now - 3000 + i,
-    chatId: `group:${7000 + (i % 5)}#qq/adapter-onebot`,
+    chatId: `group:${7000 + (i % 5)}#onebot/adapter-onebot`,
     who: `u${i % 50}`,
     uid: String(i % 50),
     text: `第 ${i} 条群聊内容`,

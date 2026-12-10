@@ -280,7 +280,7 @@ test('异步 setup 停止后，迟到的写操作不能发送消息或修改配�
           () => api.broadcastTo([target], 'a'), () => api.sendTo(target, 'b'),
           () => api.platform('test').sendTo(target, api.h.image('fixture')),
           () => api.chatLog.read(target, '2026-11-27'), () => api.chatLog.append(target, 'bot', 'late'),
-          () => api.root.update({ owners: [{ platform: 'qq', userId: 'changed' }] }),
+          () => api.root.update({ owners: [{ platform: 'onebot', userId: 'changed' }] }),
           () => api.updateConfig({ secret: 'changed' }),
           () => api.ask('question'), () => api.think('prompt'), () => api.emit('probe'),
         ]
@@ -320,7 +320,7 @@ test('运行和同步收尾的 ctx.root.update 合并配置，迟到的回调不
   const initial = {
     ...f.config(),
     modules: { 'config-writer': { enabled: true } },
-    owners: [{ platform: 'qq', userId: '10000002' }],
+    owners: [{ platform: 'onebot', userId: '10000002' }],
     enabled: true,
     setupDone: true,
     voice: { enabled: true, speed: 1.2 },

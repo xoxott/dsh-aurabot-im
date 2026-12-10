@@ -31,7 +31,7 @@ function makeStore() {
   const calls = []
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: '10000001' }],
+    owners: [{ platform: 'onebot', userId: '10000001' }],
     stickers: { enabled: true, caption: false },
   })
   const onebot = {
@@ -73,7 +73,7 @@ test('重复收但这次给了名字/标签：把缺的补上，不算白跑', a
   const { store } = makeStore()
   const buf = fakePng(3)
 
-  await store.addFromBuffer(buf, { from: 'private:1#qq/adapter-onebot' })
+  await store.addFromBuffer(buf, { from: 'private:1#onebot/adapter-onebot' })
   assert.equal(store.library().items[0].name, '')
 
   const r = await store.addFromBuffer(buf, {

@@ -93,7 +93,7 @@ function makeGroupSession({
   userId = 'u1',
   text,
 }) {
-  const bot = { platform: 'qq', id: botId, selfId }
+  const bot = { platform: 'onebot', id: botId, selfId }
   const target = targetOfBot(bot, 'group', groupId)
   return {
     bot,
@@ -207,7 +207,7 @@ test('群聊运行时按当前/绑定人格 Markdown 中的话题与群活跃度
   let cfg = normalize({
     enabled: true,
     persona: { current: 'astronomer' },
-    inboundAccess: { allBots: [{ platform: 'qq', botId: 'bot-a' }] },
+    inboundAccess: { allBots: [{ platform: 'onebot', botId: 'bot-a' }] },
     group: {
       proactiveEnabled: true,
       interjectChance: 0.9,
@@ -236,7 +236,7 @@ test('群聊运行时按当前/绑定人格 Markdown 中的话题与群活跃度
   cfg = { ...cfg, persona: { ...cfg.persona, current: 'chef' } }
   const sessionPol = sessionGroupPolicy(
     cfg,
-    targetOfBot({ platform: 'qq', id: 'bot-a', selfId: '10001' }, 'group', 'g2'),
+    targetOfBot({ platform: 'onebot', id: 'bot-a', selfId: '10001' }, 'group', 'g2'),
   )
   assert.deepEqual(sessionPol.interests, ['拉面', '豚骨'])
 

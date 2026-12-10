@@ -123,7 +123,7 @@ test('#94: 人物卡 Markdown 同步、好感度事件持久化、删除清理�
   t.after(() => cleanupDir(dir))
   const cardsDir = join(dir, 'person-cards', 'qq__bot1')
 
-  const cfg = normalize({ enabled: true, owners: [{ platform: 'qq', userId: '10001' }] })
+  const cfg = normalize({ enabled: true, owners: [{ platform: 'onebot', userId: '10001' }] })
   let ensured = 0
   const mem = createMemoryStore({
     directory: join(dir, 'memory'),

@@ -24,7 +24,7 @@ const OWNER = '10000001',
   C = '30000003'
 const DAY = 86400_000
 const log = { info() {}, warn() {}, debug() {} }
-const chat = (qq) => ({ kind: 'private', userId: qq, chatId: `private:${qq}#qq/adapter-onebot` })
+const chat = (qq) => ({ kind: 'private', userId: qq, chatId: `private:${qq}#onebot/adapter-onebot` })
 const dayKey = (at) => {
   const d = new Date(at)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -46,10 +46,10 @@ function setup(t, memory = {}) {
   const previous = process.env.AURABOT_DATA_DIR
   process.env.AURABOT_DATA_DIR = dir
   const cfg = normalize({
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerName: '主人',
     inboundAccess: {
-      privateUsers: [A, B, C].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+      privateUsers: [A, B, C].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
     },
     model: { provider: 'p', model: 'm' },
     memory: { compress: false, keepChatlogDays: -1, ...memory },
@@ -312,7 +312,7 @@ test('时间轴梗概和 seen 都能作为推荐入口；梗概不跨聊天，�
         kind: 'gist',
         scope: 'group',
         about: '',
-        chatId: 'group:88#qq/adapter-onebot',
+        chatId: 'group:88#onebot/adapter-onebot',
         level: 1,
       }),
     ],
@@ -336,19 +336,19 @@ test('模块推荐显式传 chat 时不能通过关联、同人物或同话题�
   const s = setup(t)
   s.seed([
     fact('anchor', '旅行红茶', {
-      chatId: 'group:77#qq/adapter-onebot',
+      chatId: 'group:77#onebot/adapter-onebot',
       related: ['owner', 'elsewhere', 'safe'],
     }),
-    fact('owner', '主人私事红茶', { about: OWNER, chatId: 'group:77#qq/adapter-onebot' }),
+    fact('owner', '主人私事红茶', { about: OWNER, chatId: 'group:77#onebot/adapter-onebot' }),
     fact('elsewhere', '阿甲的私聊红茶'),
-    fact('safe', '阿甲在群里聊红茶', { chatId: 'group:77#qq/adapter-onebot' }),
+    fact('safe', '阿甲在群里聊红茶', { chatId: 'group:77#onebot/adapter-onebot' }),
     fact('group', '这个群常聊红茶', {
       about: '',
       scope: 'group',
-      chatId: 'group:77#qq/adapter-onebot',
+      chatId: 'group:77#onebot/adapter-onebot',
     }),
   ])
-  const current = { kind: 'group', chatId: 'group:77#qq/adapter-onebot', groupId: '77' }
+  const current = { kind: 'group', chatId: 'group:77#onebot/adapter-onebot', groupId: '77' }
   const list = s.mem.recommendations({ id: 'anchor', chat: current })
   assert.deepEqual(new Set(list.map((m) => m.id)), new Set(['safe', 'group']))
   assert.deepEqual(s.mem.recommendations({ id: 'owner', chat: current }), [])
@@ -482,12 +482,12 @@ test('来源统计兼容无 via / 单字符串 / 多来源，去重标签，已�
   assert.deepEqual(s.mem.platformStats(), [
     { platform: 'custom', episodes: 1, gists: 1, seen: 0 },
     { platform: 'douyin', episodes: 1, gists: 2, seen: 1 },
-    { platform: 'qq', episodes: 1, gists: 2, seen: 0 },
+    { platform: 'onebot', episodes: 1, gists: 2, seen: 0 },
   ])
   assert.deepEqual(s.state(), before)
   assert.deepEqual(memoryPlatforms({ via: ['douyin', 'douyin'] }), ['douyin'])
   assert.deepEqual(memoryPlatforms({}), ['unknown'])
-  assert.equal(s.mem.timeline({ platform: 'qq' }).length, 2)
+  assert.equal(s.mem.timeline({ platform: 'onebot' }).length, 2)
   await s.mem.setNoMemory(A, true)
   assert.deepEqual(s.mem.platformStats(), [{ platform: 'douyin', episodes: 0, gists: 0, seen: 1 }])
 })
@@ -516,7 +516,7 @@ test('相似事实只在同一聊天去重，保留原有矛盾保护和出处',
   const s = setup(t)
   const base = { about: A, text: '阿甲喜欢喝红茶' }
   const first = s.mem.add({ ...base, chatId: chat(A).chatId })
-  const group = s.mem.add({ ...base, chatId: 'group:77#qq/adapter-onebot' })
+  const group = s.mem.add({ ...base, chatId: 'group:77#onebot/adapter-onebot' })
   assert.ok(first.id && group.id)
   assert.equal(s.mem.add({ ...base, chatId: chat(A).chatId }).updated, first.id)
   assert.ok(s.mem.add({ ...base, text: '阿甲不喜欢喝红茶', chatId: chat(A).chatId }).id)

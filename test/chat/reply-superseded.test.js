@@ -24,10 +24,10 @@ for (const stage of ['生成中', '发送前']) {
     const sent = [],
       cfg = normalize({
         enabled: true,
-        owners: [{ platform: 'qq', userId: owner }],
+        owners: [{ platform: 'onebot', userId: owner }],
         inboundAccess: {
-          privateUsers: [{ platform: 'qq', id: owner }],
-          groups: [{ platform: 'qq', id: group }],
+          privateUsers: [{ platform: 'onebot', id: owner }],
+          groups: [{ platform: 'onebot', id: group }],
         },
         voice: { enabled: false },
         stickers: { enabled: false },

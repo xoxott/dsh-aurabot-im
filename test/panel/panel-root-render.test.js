@@ -211,7 +211,7 @@ const minimalSt = {
   }),
   connections: [
     {
-      platform: 'qq',
+      platform: 'onebot',
       instanceId: 'adapter-onebot',
       id: '',
       selfId: '',
@@ -301,7 +301,7 @@ const minimalBoot = {
   controls: { enabled: true, debug: false, safeMode: false },
   connections: [
     {
-      platform: 'qq',
+      platform: 'onebot',
       instanceId: 'adapter-onebot',
       id: '',
       selfId: '',

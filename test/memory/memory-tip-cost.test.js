@@ -27,7 +27,7 @@ function seed(dir, { items = 1000, relations = 200, people = 30 } = {}) {
       tags: ['日常'],
       importance: 0.5,
       source: 'auto',
-      chatId: `private:${owner}#qq/adapter-onebot`,
+      chatId: `private:${owner}#onebot/adapter-onebot`,
       at: Date.now() - i * 60000,
       saidAt: Date.now() - i * 60000,
       hits: 0,
@@ -52,7 +52,7 @@ function seed(dir, { items = 1000, relations = 200, people = 30 } = {}) {
       obj: '群友' + (i % people),
       kind: '朋友',
       text: '他们一起做过编号 ' + i + ' 的事',
-      chatId: `private:${owner}#qq/adapter-onebot`,
+      chatId: `private:${owner}#onebot/adapter-onebot`,
       at: Date.now() - i * 1000,
     })
   }
@@ -77,12 +77,12 @@ test('记忆和关系多时，contextFor / recallHint 不按条数反复读库',
     dsh: {},
     getConfig: () => ({
       memory: { enabled: true },
-      owners: [{ platform: 'qq', userId: String(owner) }],
+      owners: [{ platform: 'onebot', userId: String(owner) }],
     }),
     hub: { speakersOf: () => [owner] },
     log,
   })
-  const chat = { kind: 'private', userId: owner, chatId: `private:${owner}#qq/adapter-onebot` }
+  const chat = { kind: 'private', userId: owner, chatId: `private:${owner}#onebot/adapter-onebot` }
 
   mem.contextFor(chat, 's')
   const rounds = 3
@@ -113,7 +113,7 @@ test('聊天流水逐行 rememberedRow 不按每行整库读盘', (t) => {
   const now = Date.now()
   const rows = Array.from({ length: 3000 }, (_, i) => ({
     t: now - i * 1000,
-    chatId: `private:${owner}#qq/adapter-onebot`,
+    chatId: `private:${owner}#onebot/adapter-onebot`,
     who: 'user',
     uid: owner,
     text: '流水第 ' + i + ' 条，用来验证逐行过滤不会重复读整库。',
@@ -128,12 +128,12 @@ test('聊天流水逐行 rememberedRow 不按每行整库读盘', (t) => {
     dsh: {},
     getConfig: () => ({
       memory: { enabled: true },
-      owners: [{ platform: 'qq', userId: String(owner) }],
+      owners: [{ platform: 'onebot', userId: String(owner) }],
     }),
     hub,
     log,
   })
-  const chat = { kind: 'private', userId: owner, chatId: `private:${owner}#qq/adapter-onebot` }
+  const chat = { kind: 'private', userId: owner, chatId: `private:${owner}#onebot/adapter-onebot` }
 
   mem.recallHint(chat, '流水', '', 's', [owner])
   const t0 = performance.now()

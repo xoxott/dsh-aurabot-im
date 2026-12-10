@@ -37,7 +37,7 @@ test('bot_profile 持久化表：仅在线且资料变化时写库，离线仍�
   await profiles1.sync([
     {
       instance: 'adapter-onebot',
-      platform: 'qq',
+      platform: 'onebot',
       id: 'adapter-onebot',
       selfId: '10001',
       status: 'online',
@@ -49,7 +49,7 @@ test('bot_profile 持久化表：仅在线且资料变化时写库，离线仍�
   await profiles1.sync([
     {
       instance: 'adapter-onebot',
-      platform: 'qq',
+      platform: 'onebot',
       id: 'adapter-onebot',
       selfId: '10001',
       status: 'online',
@@ -61,7 +61,7 @@ test('bot_profile 持久化表：仅在线且资料变化时写库，离线仍�
   await profiles1.sync([
     {
       instance: 'adapter-onebot',
-      platform: 'qq',
+      platform: 'onebot',
       id: 'adapter-onebot',
       selfId: '10001',
       status: 'offline',
@@ -120,7 +120,7 @@ test('bot_profile 持久化表：仅在线且资料变化时写库，离线仍�
   liveRows = [
     {
       instance: 'adapter-onebot',
-      platform: 'qq',
+      platform: 'onebot',
       id: 'adapter-onebot',
       selfId: '10001',
       status: 'online',
@@ -167,7 +167,7 @@ test('概览多机器人轮播支持左右拨动拖拽、滚轮与方向键切�
     connections: [
       {
         instanceId: 'adapter-onebot',
-        platform: 'qq',
+        platform: 'onebot',
         id: 'adapter-onebot',
         selfId: '10001',
         nickname: '鱼一号',
@@ -177,7 +177,7 @@ test('概览多机器人轮播支持左右拨动拖拽、滚轮与方向键切�
       },
       {
         instanceId: 'adapter-onebot@b',
-        platform: 'qq',
+        platform: 'onebot',
         id: 'adapter-onebot@b',
         selfId: '10002',
         nickname: '鱼二号',
@@ -264,7 +264,7 @@ test('平台机器人页面展示机器人头像；侧边栏切页不自动收�
     connections: [
       {
         instance: 'adapter-onebot',
-        platform: 'qq',
+        platform: 'onebot',
         id: 'adapter-onebot',
         selfId: '10001',
         nickname: '小肥鱼',

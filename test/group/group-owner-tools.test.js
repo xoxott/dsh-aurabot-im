@@ -10,18 +10,18 @@ import { hubSource } from '../helpers/hub-source.js'
 const read = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8')
 const GROUP = {
   kind: 'group',
-  chatId: 'group:100200300#qq/adapter-onebot',
+  chatId: 'group:100200300#onebot/adapter-onebot',
   groupId: '100200300',
   userId: '100200300',
 }
 const OTHER_GROUP = {
   kind: 'group',
-  chatId: 'group:200300400#qq/adapter-onebot',
+  chatId: 'group:200300400#onebot/adapter-onebot',
   groupId: '200300400',
 }
 const cfgWith = (group) =>
   normalize({
-    owners: [{ platform: 'qq', userId: '10001' }],
+    owners: [{ platform: 'onebot', userId: '10001' }],
     allow: { groups: ['100200300', '200300400'] },
     group,
   })
@@ -57,18 +57,18 @@ test('levelFor：开了本机工具的群给 group-full，其余群仍旧 social
   assert.equal(levelFor(cfgWith({ ownerTools: 'owner' }), GROUP), 'group-full')
   assert.equal(levelFor(cfgWith({ ownerTools: 'all' }), GROUP), 'social', 'all 不再抬档')
   assert.equal(
-    levelFor(normalize({ owners: [{ platform: 'qq', userId: '10001' }] }), GROUP),
+    levelFor(normalize({ owners: [{ platform: 'onebot', userId: '10001' }] }), GROUP),
     'group-full',
   )
   assert.equal(
-    levelFor(normalize({ owners: [{ platform: 'qq', userId: '10001' }], ownerLevel: 'full' }), {
+    levelFor(normalize({ owners: [{ platform: 'onebot', userId: '10001' }], ownerLevel: 'full' }), {
       kind: 'private',
       userId: '10001',
     }),
     'full',
   )
   assert.equal(
-    levelFor(normalize({ owners: [{ platform: 'qq', userId: '10001' }], ownerLevel: 'full' }), {
+    levelFor(normalize({ owners: [{ platform: 'onebot', userId: '10001' }], ownerLevel: 'full' }), {
       kind: 'private',
       userId: '20002',
     }),
@@ -102,7 +102,7 @@ test('配置归一化：默认仅管理员，非法值回落 off，群号列表�
 })
 
 test('人格：group-owner 承认手里有工具，social 仍然明说没有', () => {
-  const base = normalize({ owners: [{ platform: 'qq', userId: '10001' }], ownerName: '主人' })
+  const base = normalize({ owners: [{ platform: 'onebot', userId: '10001' }], ownerName: '主人' })
   const groupOwner = rulesText('group-owner', base)
   assert.ok(groupOwner.includes('确实有命令和文件工具'), 'group-owner 应当承认有工具')
   assert.ok(groupOwner.includes('工具会被收走'), 'group-owner 要说明没让动手时工具会消失')
@@ -200,7 +200,7 @@ test('闸门：群里非主人说话时本机工具被收走', async () => {
   const OTHER = '20002'
   const G = '100200300'
   const cfg = normalize({
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     allow: { groups: [G] },
     longTasks: false,
     group: { ownerTools: 'owner' },
@@ -216,7 +216,7 @@ test('闸门：群里非主人说话时本机工具被收走', async () => {
   })
   const chat = {
     kind: 'group',
-    chatId: `group:${G}#qq/adapter-onebot`,
+    chatId: `group:${G}#onebot/adapter-onebot`,
     groupId: G,
     userId: OTHER,
     nickname: '别人',
@@ -250,14 +250,14 @@ test('工具闸：新会话第一条消息就按说话人判定（首轮不再�
   const OTHER = '30003'
   const G = '100200300'
   const cfg = normalize({
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     allow: { groups: [G] },
     longTasks: false,
     group: { ownerTools: 'owner' },
   })
   const chat = {
     kind: 'group',
-    chatId: `group:${G}#qq/adapter-onebot`,
+    chatId: `group:${G}#onebot/adapter-onebot`,
     groupId: G,
     userId: OWNER,
     nickname: '主人',

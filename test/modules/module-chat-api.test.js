@@ -14,8 +14,8 @@ import { buildWav } from '../../src/core/message/media/wav.ts'
 import { hostCtx } from '../helpers/chat-facade.js'
 
 const OWNER = '10001',
-  CHAT = `private:${OWNER}#qq/adapter-onebot`,
-  GROUP = 'group:555#qq/adapter-onebot'
+  CHAT = `private:${OWNER}#onebot/adapter-onebot`,
+  GROUP = 'group:555#onebot/adapter-onebot'
 const ownerChat = { chatId: CHAT, kind: 'private', userId: OWNER, groupId: '', nickname: '主人' }
 const groupChat = { chatId: GROUP, kind: 'group', userId: OWNER, groupId: '555', nickname: '主人' }
 const deferred = () => {
@@ -34,10 +34,10 @@ async function setup(t, options = {}) {
   const cfg = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     inboundAccess: {
       limitGroups: true,
-      groups: [{ platform: 'qq', botId: 'adapter-onebot', id: '555' }],
+      groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: '555' }],
     },
     voice: { enabled: false },
     stickers: { enabled: false },
@@ -147,7 +147,7 @@ test('插件在同一会话的下一轮可以提供新分享，同时隔离其�
   assert.match(followup.ctxText, /已分享 BV1Example01/)
   assert.equal(contexts.at(-1).selfId, '20002')
   assert.deepEqual(contexts.at(-1).target, {
-    platform: 'qq',
+    platform: 'onebot',
     botId: 'adapter-onebot',
     type: 'private',
     id: OWNER,
@@ -246,7 +246,7 @@ test('外部主人输入复用已有会话、原话档案、即时记忆和来�
   assert.equal(s.fake.turns.at(-1).source.speaker.role, 'owner')
   assert.equal(Object.keys(s.hub.sessions()).length, 2)
   await assert.rejects(
-    s.hub.receiveOwnerMessage('private:999#qq/adapter-onebot', { text: '不创建会话' }),
+    s.hub.receiveOwnerMessage('private:999#onebot/adapter-onebot', { text: '不创建会话' }),
     { status: 404 },
   )
   await assert.rejects(s.hub.receiveOwnerMessage('system:other', { text: '不创建系统会话' }), {
@@ -377,7 +377,7 @@ test('异步 prompt 准备期间撤销身份，投递前再次鉴权；旧主人
   block = true
   const pending = s.hub.receiveOwnerMessage(CHAT, { text: '异步输入' })
   await entered.promise
-  s.cfg.owners = [{ platform: 'qq', userId: '10009' }]
+  s.cfg.owners = [{ platform: 'onebot', userId: '10009' }]
   gate.resolve()
   await assert.rejects(pending, { status: 503 })
   assert.ok(!s.fake.turns.some((r) => r.userText.includes('异步输入')))

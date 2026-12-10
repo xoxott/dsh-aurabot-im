@@ -133,7 +133,7 @@ test('模型选择按登录身份与房间保存，重启后可单独清除', (t
   load().set(first, 'login', choice)
   const models = load()
   assert.deepEqual(models.get(first, 'login'), choice)
-  for (const target of [other, { ...first, platform: 'qq' }, { ...first, type: 'group' }]) {
+  for (const target of [other, { ...first, platform: 'onebot' }, { ...first, type: 'group' }]) {
     assert.equal(models.get(target, 'login'), null)
   }
   assert.equal(models.get(first, 'replacement'), null)

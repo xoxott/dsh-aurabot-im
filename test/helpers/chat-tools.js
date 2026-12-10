@@ -18,7 +18,7 @@ export function chatToolsFor({
         realBot || {
           id: BOT_ID,
           status: 'online',
-          platform: 'qq',
+          platform: 'onebot',
           selfId: '20000002',
           supports: () => true,
           getGuildList: async () => [],
@@ -55,7 +55,7 @@ export function chatToolsFor({
       level: where.level || 'full',
       sessionId: where.sessionId || 's',
       target: {
-        platform: 'qq',
+        platform: 'onebot',
         botId: BOT_ID,
         type: chat.kind,
         id: chat.kind === 'group' ? chat.groupId : chat.userId || id,

@@ -23,7 +23,7 @@ before(async () => {
     {
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', userId: String(OWNER) }],
       allow: { private: [OWNER], groups: ['555'] },
       ext: { 'adapter-onebot': { httpUrl: 'http://127.0.0.1:9', wsUrl: 'ws://127.0.0.1:9' } },
     },

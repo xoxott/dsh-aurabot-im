@@ -39,7 +39,7 @@ function setup(t, answer) {
     cleanupDir(dir)
   })
   const cfg = normalize({
-    owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
     model: { provider: 'p', model: 'm' },
     mood: { enabled: true, judge: true },
     memory: { keepChatlogDays: 0, keepChatlogSet: true, mergeGroups: true },
@@ -166,7 +166,7 @@ test('Claude 的整理、回顾、说话习惯、人物档案、梗概、印象�
   const s = setup(t)
   s.select('claude', 'Claude')
 
-  s.cfg.inboundAccess.privateUsers = [{ platform: 'qq', botId: 'adapter-onebot', id: '30000001' }]
+  s.cfg.inboundAccess.privateUsers = [{ platform: 'onebot', botId: 'adapter-onebot', id: '30000001' }]
   const old = Date.now() - 20 * DAY
   writeMemoryState(s.dir, {
     items: ['主人常分享工作近况', '主人喜欢喝茶', '主人周末会散步', '主人每天早睡'].map(
@@ -176,18 +176,18 @@ test('Claude 的整理、回顾、说话习惯、人物档案、梗概、印象�
         about: OWNER,
         aboutName: '主人',
         source: 'auto',
-        chatId: `private:${OWNER}#qq/adapter-onebot`,
+        chatId: `private:${OWNER}#onebot/adapter-onebot`,
         at: old,
         saidAt: old,
         importance: 0.6,
       }),
     ),
-    styles: { 'private:30000001#qq/adapter-onebot': ['习惯短句', '偶尔叠字', '常用语气词'] },
+    styles: { 'private:30000001#onebot/adapter-onebot': ['习惯短句', '偶尔叠字', '常用语气词'] },
   })
   const at = Date.now() - DAY
   s.logs.set(dayKey(at), [
     {
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       uid: OWNER,
       who: '主人',
       text: '今天过得不错，下午去散步了',
@@ -236,7 +236,7 @@ test('自动提炼拒绝当前名和自称的事实，保留别人及双方相�
   const at = Date.now()
   s.logs.set(dayKey(at), [
     {
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       uid: OWNER,
       who: '主人',
       text: '我喜欢喝茶，周末陪Claude看电影',
@@ -308,12 +308,12 @@ test('目的引擎以当前名识别自我素材和身份话题，区分其他�
   const materials = collectMaterials({
     now,
     ownerUin: OWNER,
-    ownerKey: `private:${OWNER}#qq/adapter-onebot`,
+    ownerKey: `private:${OWNER}#onebot/adapter-onebot`,
     roleName: selfName(s.cfg),
     roleAliases: selfNames(s.cfg),
     conversations: [
       {
-        key: `private:${OWNER}#qq/adapter-onebot`,
+        key: `private:${OWNER}#onebot/adapter-onebot`,
         recentMessages: ['Claude', '大肥鱼', '鱼鱼'].map((name, i) => ({
           text: `${name}今天真可爱`,
           time: now - i,

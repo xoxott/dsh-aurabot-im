@@ -15,7 +15,7 @@ before(async () => {
     JSON.stringify({
       enabled: false,
       setupDone: true,
-      owners: [{ platform: 'qq', userId: '10000001' }],
+      owners: [{ platform: 'onebot', userId: '10000001' }],
       onebot: {},
     }),
   )

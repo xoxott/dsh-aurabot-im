@@ -13,7 +13,7 @@ const { createHub, sessionOf } = await import('../helpers/hub.js')
 const OWNER = '10000001',
   BOT = '20000002',
   GROUP = '30000003'
-const CHAT = `private:${OWNER}#qq/adapter-onebot`
+const CHAT = `private:${OWNER}#onebot/adapter-onebot`
 const deferred = () => {
   let resolve
   const promise = new Promise((r) => {
@@ -68,11 +68,11 @@ function setup(
   const cfg = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     chat: { triggers: { poke: true } },
     inboundAccess: {
-      groups: [{ platform: 'qq', id: GROUP }],
-      privateUsers: [{ platform: 'qq', id: OWNER }],
+      groups: [{ platform: 'onebot', id: GROUP }],
+      privateUsers: [{ platform: 'onebot', id: OWNER }],
     },
     group: { interjectChance: 0, quietHours: [0, 0] },
     voice: { enabled: false },

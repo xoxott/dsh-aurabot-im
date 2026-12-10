@@ -78,12 +78,21 @@ function onebot() {
 test('OneBot：getSelf / getGuild / getChannel 落到对应 action', async () => {
   const { bot, calls } = onebot()
 
+  // 头像默认不猜（微信的 selfId 也长得像 QQ 号），要 qlogo 得显式给模板。
   assert.deepEqual(await bot.getSelf(), {
     id: '10000',
     name: '大肥鱼',
-    avatar: 'https://q1.qlogo.cn/g?b=qq&nk=10000&s=100',
+    avatar: undefined,
     raw: { user_id: '10000', nickname: '大肥鱼' },
   })
+  const template = process.env.AURABOT_ONEBOT_AVATAR_TEMPLATE
+  process.env.AURABOT_ONEBOT_AVATAR_TEMPLATE = 'https://q1.qlogo.cn/g?b=qq&nk={id}&s=100'
+  try {
+    assert.equal((await bot.getSelf()).avatar, 'https://q1.qlogo.cn/g?b=qq&nk=10000&s=100')
+  } finally {
+    if (template === undefined) delete process.env.AURABOT_ONEBOT_AVATAR_TEMPLATE
+    else process.env.AURABOT_ONEBOT_AVATAR_TEMPLATE = template
+  }
 
   const guild = await bot.getGuild('7788')
   assert.equal(guild.name, '摸鱼群')

@@ -71,7 +71,7 @@ test('小绘把引用留给本轮第一条消息，工具前后共用同一轮�
     voice: { enabled: false },
     stickers: { enabled: false },
   })
-  const room = 'private:1#qq/adapter-onebot'
+  const room = 'private:1#onebot/adapter-onebot'
   const options = { modelReply: true, replyToken: {}, quoteIds: ['19'] }
   const reply = (body) => `<message><quote id="19"/>${body}</message>`
   await s.hub.deliver(room, reply('稍等'), { ...options, interim: true })
@@ -93,7 +93,7 @@ test('小绘私聊首条实际发出的气泡默认引用合批的最近消息�
     voice: { enabled: false },
     stickers: { enabled: false },
   })
-  const room = 'private:1#qq/adapter-onebot'
+  const room = 'private:1#onebot/adapter-onebot'
   const options = { modelReply: true, replyToken: {}, quoteIds: ['18', '19', '0'] }
   await s.hub.deliver(room, '<message><sticker name="缺少"/></message><message>稍等</message>', {
     ...options,
@@ -120,7 +120,7 @@ test('小绘私聊首条实际发出的气泡默认引用合批的最近消息�
 
 test('中间段不转语音：就算对方要语音、概率也是 1', async (t) => {
   const s = setup(t)
-  await s.hub.deliver('private:1#qq/adapter-onebot', '这段是一句普通闲聊，长度完全在语音阈值内', {
+  await s.hub.deliver('private:1#onebot/adapter-onebot', '这段是一句普通闲聊，长度完全在语音阈值内', {
     interim: true,
     wantVoice: true,
   })
@@ -131,7 +131,7 @@ test('中间段不转语音：就算对方要语音、概率也是 1', async (t)
 
 test('中间段不补表情：表情概率 1 也不加', async (t) => {
   const s = setup(t)
-  await s.hub.deliver('private:1#qq/adapter-onebot', '一句短话', { interim: true })
+  await s.hub.deliver('private:1#onebot/adapter-onebot', '一句短话', { interim: true })
   const segs = segmentsOf(s.calls)
   assert.equal(segs.length, 1, '只该有这一段文字：' + JSON.stringify(segs.map((x) => x.type)))
   assert.equal(segs[0].type, 'text')
@@ -139,14 +139,14 @@ test('中间段不补表情：表情概率 1 也不加', async (t) => {
 
 test('普通回复照旧加戏：同样配置下会转语音', async (t) => {
   const s = setup(t)
-  await s.hub.deliver('private:1#qq/adapter-onebot', '一句短话', {})
+  await s.hub.deliver('private:1#onebot/adapter-onebot', '一句短话', {})
   const types = segmentsOf(s.calls).map((x) => x.type)
   assert.ok(types.includes('record'), '对照组：不标 interim 时该转成语音：' + JSON.stringify(types))
 })
 
 test('中间段里的标签还是解析的：markdown 图片不会当文字发', async (t) => {
   const s = setup(t, { voice: { enabled: false }, stickers: { enabled: false } })
-  await s.hub.deliver('private:1#qq/adapter-onebot', '看这个 ![图](' + s.png + ')', {
+  await s.hub.deliver('private:1#onebot/adapter-onebot', '看这个 ![图](' + s.png + ')', {
     interim: true,
   })
   const segs = segmentsOf(s.calls)
@@ -163,7 +163,7 @@ test('中间段里的标签还是解析的：markdown 图片不会当文字发',
 
 test('模型回复只交付完整消息块：文字可省 text，纯图片进入发送链路', async (t) => {
   const s = setup(t, { voice: { enabled: false }, stickers: { enabled: false } })
-  const room = 'private:1#qq/adapter-onebot'
+  const room = 'private:1#onebot/adapter-onebot'
   for (const raw of ['裸文本', '<text>裸文本</text>', '<message>未闭合']) {
     assert.equal((await s.hub.deliver(room, raw, { modelReply: true })).silent, true)
   }
@@ -190,7 +190,7 @@ for (const width of [3, 4]) {
       fence,
     ].join('\n')
     const compact = fence + ' 晚风 <message>晚安'
-    const room = 'group:1#qq/adapter-onebot'
+    const room = 'group:1#onebot/adapter-onebot'
     const opts = { modelReply: true }
     await s.hub.deliver(room, fence + '\n<message>代码里的示例</message>\n' + fence, opts)
     await s.hub.deliver(
@@ -217,7 +217,7 @@ test('模型的混合消息保留元素顺序；一个失效的 file URI 不影�
   const video = new URL('sample.mp4', base)
   writeFileSync(video, 'adapter fixture')
   const result = await hub.deliver(
-    'private:1#qq/adapter-onebot',
+    'private:1#onebot/adapter-onebot',
     '<message>开始<img src="' +
       pathToFileURL(png).href +
       '"/><file src="' +

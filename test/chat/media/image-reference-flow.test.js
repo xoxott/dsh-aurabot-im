@@ -28,9 +28,9 @@ test('真实收图→合批→提示：混合照片/表情与下载失败不会�
   const cfg = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     workspaceDir: join(dir, 'workspace'),
-    inboundAccess: { groups: [{ platform: 'qq', id: GROUP }] },
+    inboundAccess: { groups: [{ platform: 'onebot', id: GROUP }] },
     voice: { enabled: false },
     merge: { enabled: true, groupWaitSec: 0.01, groupMaxSec: 0.02 },
     imageGen: { enabled: true },
@@ -115,7 +115,7 @@ test('真实收图→合批→提示：混合照片/表情与下载失败不会�
     assert.equal(captured[index - 1].text, `【聊天图片 msg:-701:${number}，发送者 QQ ${OWNER}】`)
     assert.deepEqual(
       await hub.referenceImage(
-        { chatId: `group:${GROUP}#qq/adapter-onebot` },
+        { chatId: `group:${GROUP}#onebot/adapter-onebot` },
         `msg:-701:${number}`,
       ),
       Buffer.from(block.data, 'base64'),

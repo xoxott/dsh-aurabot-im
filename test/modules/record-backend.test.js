@@ -53,11 +53,11 @@ test('SQLite → records → restart → SQLite preserves typed rows, identities
   const { directory, records, sqlite, open } = await setup(t)
   let engine = await open(sqlite)
   await directory.observe(
-    { platform: 'qq', botId: 'bot' },
+    { platform: 'onebot', botId: 'bot' },
     { type: 'private', channelId: 'u', userId: 'u', userName: '名字' },
   )
   await directory.observe(
-    { platform: 'qq', botId: 'bot' },
+    { platform: 'onebot', botId: 'bot' },
     { type: 'group', channelId: 'g-100', userId: 'u', userName: '名字', channelName: '测试群' },
   )
   try {
@@ -81,7 +81,7 @@ test('SQLite → records → restart → SQLite preserves typed rows, identities
     assert.equal(migratedUser.color, 'red')
     assert.deepEqual(migratedUser.channelId, ['g-100'])
     await db.set('user', { id: 'u' }, { auth: 2, nickname: '昵称' })
-    assert.equal(directory.level({ platform: 'qq', botId: 'bot', kind: 'user', id: 'u' }), 2)
+    assert.equal(directory.level({ platform: 'onebot', botId: 'bot', kind: 'user', id: 'u' }), 2)
     await assert.rejects(db.set('user', { id: 'u' }, { auth: 5 }))
     await assert.rejects(
       db.withTransaction(async (tx) => {
@@ -127,7 +127,7 @@ test('SQLite → records → restart → SQLite preserves typed rows, identities
 })
 test('driver handoff and restart keep committed chat, memory and authority', async (t) => {
   const { dir, directory, sqlite, records, open } = await setup(t)
-  const account = { platform: 'qq', botId: 'bot', kind: 'user', id: 'member' }
+  const account = { platform: 'onebot', botId: 'bot', kind: 'user', id: 'member' }
   const message = { t: 1, who: '成员', text: '跨驱动聊天流水' }
   const state = { items: [{ id: 'fact', text: '跨驱动记忆' }] }
   let engine = await open(sqlite)

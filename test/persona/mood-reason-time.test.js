@@ -123,10 +123,10 @@ test('普通聊天和主动搭话共用有时效的心情提示，统一通过 c
   })
   assert.equal(handlers.has('prompt'), false, '心情提示不得污染用户消息正文')
   assert.equal(reminders.length, 1)
-  mood.nudge(30, '被主人夸了', 'private:10001#qq/adapter-onebot')
+  mood.nudge(30, '被主人夸了', 'private:10001#onebot/adapter-onebot')
   t.mock.timers.setTime(now + HOUR)
   for (const kind of ['private', 'group']) {
-    const chat = { kind, chatId: 'private:10001#qq/adapter-onebot' }
+    const chat = { kind, chatId: 'private:10001#onebot/adapter-onebot' }
     const result = reminders[0]({ chat })
     assert.match(result, /1 小时前因为被主人夸了/)
     t.mock.timers.setTime(now + 3 * HOUR)

@@ -39,7 +39,7 @@ test('备份、暂存、启动时换上：内容一致，旧文件留底，排�
   put(
     'config.json',
     JSON.stringify({
-      owners: [{ platform: 'qq', userId: '1' }],
+      owners: [{ platform: 'onebot', userId: '1' }],
       song: { root: join(root, 'songs') },
     }),
   )
@@ -76,7 +76,7 @@ test('备份、暂存、启动时换上：内容一致，旧文件留底，排�
   writeFileSync(
     stageConfig,
     JSON.stringify({
-      owners: [{ platform: 'qq', userId: '1' }],
+      owners: [{ platform: 'onebot', userId: '1' }],
       dir: join(oldRoot, 'songs'),
       ownerAuthorization: { owner: '1', revision: 'previous' },
     }),
@@ -112,7 +112,7 @@ test('坏文件和别的 zip 都拒绝，且不留待恢复', async () => {
 
 test('恢复整机备份后，同一主人的旧模块授权代次失效', async (t) => {
   isolatedBackup(t)
-  const cfg = saveConfig({ owners: [{ platform: 'qq', userId: '10000001' }] })
+  const cfg = saveConfig({ owners: [{ platform: 'onebot', userId: '10000001' }] })
   const revision = ownerAuthorizationRevision(cfg)
   assert.ok(revision)
   saveConfig(
@@ -461,7 +461,7 @@ test('LA-21 提交标记移动失败时回退配置、模块登记和数据，�
   const { dir, sandbox, write } = isolatedBackup(t)
   const oldDir = join(sandbox, 'previous-data-location')
   const config = JSON.stringify({
-    owners: [{ platform: 'qq', userId: '1' }],
+    owners: [{ platform: 'onebot', userId: '1' }],
     media: join(oldDir, 'media'),
   })
   const currentConfig = '{"ownerQQ":"2"}'

@@ -42,10 +42,10 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
-        groups: [{ platform: 'qq', botId: 'adapter-onebot', id: G555 }],
+        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+        groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: G555 }],
       },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: {

@@ -126,7 +126,7 @@ function setup(t, { hooks, voice = false, ttsFailure = false } = {}) {
     spoken = []
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: '1' }],
+    owners: [{ platform: 'onebot', userId: '1' }],
     workspaceDir: dir,
     voice: { enabled: voice, autoChance: 0, emojiSeparate: true },
     stickers: { enabled: false, faces: false },
@@ -171,9 +171,9 @@ function setup(t, { hooks, voice = false, ttsFailure = false } = {}) {
 }
 
 for (const target of [
-  'group:9#qq/adapter-onebot',
-  'private:1#qq/adapter-onebot',
-  'private:2#qq/adapter-onebot',
+  'group:9#onebot/adapter-onebot',
+  'private:1#onebot/adapter-onebot',
+  'private:2#onebot/adapter-onebot',
 ]) {
   test(`统一出口：${target} 的正常投递、直接文字、消息段全都拦，纯标记不发`, async (t) => {
     const s = setup(t)
@@ -191,12 +191,12 @@ for (const target of [
 
 test('正常群聊引用和真实 @ 保留，模型正文里的 @ 不受影响', async (t) => {
   const s = setup(t)
-  await s.hub.deliver('group:9#qq/adapter-onebot', `你好${closing}`, {
+  await s.hub.deliver('group:9#onebot/adapter-onebot', `你好${closing}`, {
     autoReply: { mid: '42', uid: '22', direct: true },
     simulate: true,
   })
   assert.deepEqual(s.sent[0].message, [quote, at, text(' 你好')])
-  await s.hub.sendText('group:9#qq/adapter-onebot', `@苏眠眠 你好${closing}`)
+  await s.hub.sendText('group:9#onebot/adapter-onebot', `@苏眠眠 你好${closing}`)
   assert.ok(s.sent[1].message.some((seg) => seg.type === 'at' && seg.data.qq === '22'))
   assert.ok(s.sent[1].message.some((seg) => seg.type === 'text' && seg.data.text.includes('你好')))
 })
@@ -211,9 +211,9 @@ test('其他平台转发钩子拿到清洗后的段，只有标记的消息不�
       },
     },
   })
-  await s.hub.sendText('group:9#qq/adapter-onebot', screenshot[0])
+  await s.hub.sendText('group:9#onebot/adapter-onebot', screenshot[0])
   assert.equal(forwarded.length, 0)
-  await s.hub.sendSegments('group:9#qq/adapter-onebot', [quote, text(`前${block}后`)], '转发')
+  await s.hub.sendSegments('group:9#onebot/adapter-onebot', [quote, text(`前${block}后`)], '转发')
   assert.deepEqual(forwarded, [[quote, text('前后')]])
   assert.equal(s.sent.length, 0)
 })
@@ -228,16 +228,16 @@ test('reply 转发钩子在拆气泡前也只能拿到清洗后的正文', async
       },
     },
   })
-  await s.hub.deliver('group:9#qq/adapter-onebot', screenshot[0])
+  await s.hub.deliver('group:9#onebot/adapter-onebot', screenshot[0])
   assert.deepEqual(forwarded, [])
-  await s.hub.deliver('group:9#qq/adapter-onebot', `前${block}后`)
+  await s.hub.deliver('group:9#onebot/adapter-onebot', `前${block}后`)
   assert.deepEqual(forwarded, ['前后'])
   assert.equal(s.sent.length, 0)
 })
 
 test('工具参数里的 @ 先被删掉，不能变成真正的提醒段', async (t) => {
   const s = setup(t)
-  await s.hub.sendText('group:9#qq/adapter-onebot', '前<invoke name="x">@苏眠眠</invoke>后')
+  await s.hub.sendText('group:9#onebot/adapter-onebot', '前<invoke name="x">@苏眠眠</invoke>后')
   assert.deepEqual(s.sent[0].message, [text('前后')])
 })
 
@@ -249,7 +249,7 @@ test('最终出口拦住 send 钩子新写的标记', async (t) => {
       },
     },
   })
-  await s.hub.sendText('group:9#qq/adapter-onebot', '正常正文')
+  await s.hub.sendText('group:9#onebot/adapter-onebot', '正常正文')
   assert.equal(s.sent.length, 0)
   assert.ok(s.warnings.some((line) => line.includes('整段都是工具调用')))
 })
@@ -257,10 +257,10 @@ test('最终出口拦住 send 钩子新写的标记', async (t) => {
 for (const ttsFailure of [false, true]) {
   test(`直接语音在合成前清洗，${ttsFailure ? '失败回落文字' : '表情补发'}也经过出口`, async (t) => {
     const s = setup(t, { voice: true, ttsFailure })
-    await s.hub.sendVoice('private:1#qq/adapter-onebot', block)
+    await s.hub.sendVoice('private:1#onebot/adapter-onebot', block)
     assert.deepEqual(s.spoken, [])
     assert.deepEqual(s.sent, [])
-    await s.hub.sendVoice('private:1#qq/adapter-onebot', `你好${closing}😀`)
+    await s.hub.sendVoice('private:1#onebot/adapter-onebot', `你好${closing}😀`)
     assert.equal(s.spoken.length, 1)
     assert.match(s.spoken[0], /你好/)
     assert.doesNotMatch(JSON.stringify(s.sent) + s.spoken.join(''), /DSML|invoke|内部参数/)
@@ -287,7 +287,7 @@ test('items 钩子加入的工具文字不能进入 TTS 或文字回落', async 
       },
     },
   })
-  await s.hub.deliver('private:1#qq/adapter-onebot', '你好')
+  await s.hub.deliver('private:1#onebot/adapter-onebot', '你好')
   assert.equal(s.spoken.length, 0)
   assert.equal(s.sent.length, 0)
 })

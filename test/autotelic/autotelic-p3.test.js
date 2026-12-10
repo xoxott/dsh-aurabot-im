@@ -156,7 +156,7 @@ function mkApi(
     },
     defineTool: (def) => def,
     every: () => {},
-    config: () => ({ owners: [{ platform: 'qq', userId: '123' }] }),
+    config: () => ({ owners: [{ platform: 'onebot', userId: '123' }] }),
     log: { info: () => {}, warn: () => {}, debug: () => {} },
     core: {
       hub: { runSystemTurn: async () => '[]', chatLogDays: () => [], chatLogOf: () => [] },
@@ -211,7 +211,7 @@ test('工具面只在她的会话出现；主人的会话一个都拿不到', as
       `工具清单里永远没有 ${bad}（场景 13）`,
     )
   }
-  const owners = mkApi(t, { chatId: 'private:123#qq/adapter-onebot' })
+  const owners = mkApi(t, { chatId: 'private:123#onebot/adapter-onebot' })
   assert.equal(owners.tools.length, 0, '主人的私聊里这些工具不出现')
 })
 

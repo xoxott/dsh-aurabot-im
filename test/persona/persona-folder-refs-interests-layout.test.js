@@ -226,7 +226,7 @@ test('#93: 人格插件提供 aura-tool-persona_edit_interests 允许模型编�
     })
     assert.deepEqual(registeredNames, ['persona_edit_interests'])
     const tools = registeredFactory({
-      target: { type: 'group', platform: 'qq', botId: 'b1', id: 'g1' },
+      target: { type: 'group', platform: 'onebot', botId: 'b1', id: 'g1' },
     })
     assert.equal(tools.length, 1)
     assert.equal(tools[0].name, 'aura-tool-persona_edit_interests')

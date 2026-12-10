@@ -51,7 +51,7 @@ test('绑定码限本机签发的账号、单次使用；管理员不能越级�
     await runtime.close()
     identities.close()
   })
-  const scope = { platform: 'qq', botId: 'bot' }
+  const scope = { platform: 'onebot', botId: 'bot' }
   const actor = { type: 'private', channelId: 'admin', userId: 'admin' }
   await identities.authorize(scope, { ...actor, userId: 'boss', channelId: 'boss' }, 'admin', 4)
   assert.deepEqual(
@@ -69,7 +69,7 @@ test('绑定码限本机签发的账号、单次使用；管理员不能越级�
   const boss = { ...actor, userId: 'boss', channelId: 'boss' }
   let buildTools
   let actors = ['boss']
-  const bot = { platform: 'qq', id: 'bot', status: 'online', selfId: 'self' }
+  const bot = { platform: 'onebot', id: 'bot', status: 'online', selfId: 'self' }
   const bots = [bot, { platform: 'telegram', id: 'second' }, { platform: 'telegram', id: 'third' }]
   applyChatTools({
     tool: (builder) => {
@@ -119,7 +119,7 @@ test('绑定码限本机签发的账号、单次使用；管理员不能越级�
 test('数据库迁移、筛选、昵称编辑与跨平台关联互不转移权限', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'aurabot-db-'))
   const path = join(root, 'identity.sqlite')
-  const cfg = normalize({ owners: [{ platform: 'qq', botId: 'q', userId: 'same' }] })
+  const cfg = normalize({ owners: [{ platform: 'onebot', botId: 'q', userId: 'same' }] })
   const directory = createIdentityDirectory(
     () => path,
     () => cfg,
@@ -141,7 +141,7 @@ test('数据库迁移、筛选、昵称编辑与跨平台关联互不转移权�
       { type: 'private', userId: 'same', channelId: 'same', userName: '花开富贵' },
     )
   }
-  const key = { platform: 'qq', botId: 'q', kind: 'user', id: 'same' }
+  const key = { platform: 'onebot', botId: 'q', kind: 'user', id: 'same' }
   await directory.setNickname(key, '小明的爸爸')
   assert.equal(directory.nickname(key), '小明的爸爸')
   assert.equal(directory.list('users', 'qq', 'q', '', 30, 0).rows[0].name, '花开富贵')

@@ -303,7 +303,7 @@ test('imageSize 读 PNG 宽高', () => {
 })
 
 const cfg = {
-  owners: [{ platform: 'qq', userId: '10000001' }],
+  owners: [{ platform: 'onebot', userId: '10000001' }],
   ownerLevel: 'full',
   allow: { private: ['10000001'], groups: ['555'] },
 }

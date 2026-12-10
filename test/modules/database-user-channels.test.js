@@ -26,28 +26,28 @@ test('user.channelId 记录共同群组、去重、跨平台/跨机器人隔离�
   })
 
   await directory.observe(
-    { platform: 'qq', botId: 'bot-a' },
+    { platform: 'onebot', botId: 'bot-a' },
     { type: 'private', channelId: '123', userId: '123', userName: 'QQ用户' },
   )
   assert.deepEqual(
-    (await engine.service.get('user', { platform: 'qq', botId: 'bot-a', id: '123' }))[0].channelId,
+    (await engine.service.get('user', { platform: 'onebot', botId: 'bot-a', id: '123' }))[0].channelId,
     [],
   )
 
   await directory.observe(
-    { platform: 'qq', botId: 'bot-a' },
+    { platform: 'onebot', botId: 'bot-a' },
     { type: 'group', channelId: 'g1', userId: '123', userName: 'QQ用户', channelName: '一群' },
   )
   await directory.observe(
-    { platform: 'qq', botId: 'bot-a' },
+    { platform: 'onebot', botId: 'bot-a' },
     { type: 'group', channelId: 'g1', userId: '123', userName: 'QQ用户' },
   )
   await directory.observe(
-    { platform: 'qq', botId: 'bot-a' },
+    { platform: 'onebot', botId: 'bot-a' },
     { type: 'channel', channelId: 'c2', userId: '123', userName: 'QQ用户' },
   )
   await directory.observe(
-    { platform: 'qq', botId: 'bot-a' },
+    { platform: 'onebot', botId: 'bot-a' },
     { type: 'private', channelId: '123', userId: '123', userName: 'QQ用户' },
   )
 
@@ -56,18 +56,18 @@ test('user.channelId 记录共同群组、去重、跨平台/跨机器人隔离�
     { type: 'group', channelId: 'tg-9', userId: '123', userName: 'TG用户' },
   )
   await directory.observe(
-    { platform: 'qq', botId: 'bot-b' },
+    { platform: 'onebot', botId: 'bot-b' },
     { type: 'group', channelId: 'g9', userId: '123', userName: 'QQ用户' },
   )
 
-  assert.deepEqual(directory.channelsOf({ platform: 'qq', botId: 'bot-a', id: '123' }), [
+  assert.deepEqual(directory.channelsOf({ platform: 'onebot', botId: 'bot-a', id: '123' }), [
     'g1',
     'c2',
   ])
   assert.deepEqual(directory.channelsOf({ platform: 'telegram', botId: 'bot-tg', id: '123' }), [
     'tg-9',
   ])
-  assert.deepEqual(directory.channelsOf({ platform: 'qq', botId: 'bot-b', id: '123' }), ['g9'])
+  assert.deepEqual(directory.channelsOf({ platform: 'onebot', botId: 'bot-b', id: '123' }), ['g9'])
 
   const rows = await engine.service.get(
     'user',
@@ -87,7 +87,7 @@ test('user.channelId 记录共同群组、去重、跨平台/跨机器人隔离�
   await assert.rejects(
     engine.service.set(
       'user',
-      { platform: 'qq', botId: 'bot-a', kind: 'user', id: '123' },
+      { platform: 'onebot', botId: 'bot-a', kind: 'user', id: '123' },
       { channelId: ['hacked'] },
     ),
     /所在群组/,
@@ -96,10 +96,10 @@ test('user.channelId 记录共同群组、去重、跨平台/跨机器人隔离�
   await engine.close()
   engine = await startDatabase(backend, identityPath, directory)
   assert.deepEqual(
-    (await engine.service.get('user', { platform: 'qq', botId: 'bot-a', id: '123' }))[0].channelId,
+    (await engine.service.get('user', { platform: 'onebot', botId: 'bot-a', id: '123' }))[0].channelId,
     ['g1', 'c2'],
   )
-  assert.deepEqual(directory.channelsOf({ platform: 'qq', botId: 'bot-a', id: '123' }), [
+  assert.deepEqual(directory.channelsOf({ platform: 'onebot', botId: 'bot-a', id: '123' }), [
     'g1',
     'c2',
   ])
@@ -140,7 +140,7 @@ test('旧版 SQLite 库缺少 channelId 列时自动补列并返回空数组', a
   })
 
   const [legacyUser] = await engine.service.get('user', {
-    platform: 'qq',
+    platform: 'onebot',
     botId: 'bot-old',
     id: '777',
   })
@@ -148,11 +148,11 @@ test('旧版 SQLite 库缺少 channelId 列时自动补列并返回空数组', a
   assert.deepEqual(legacyUser.channelId, [])
 
   await directory.observe(
-    { platform: 'qq', botId: 'bot-old' },
+    { platform: 'onebot', botId: 'bot-old' },
     { type: 'group', channelId: 'g-legacy', userId: '777', userName: '老用户' },
   )
   assert.deepEqual(
-    (await engine.service.get('user', { platform: 'qq', botId: 'bot-old', id: '777' }))[0]
+    (await engine.service.get('user', { platform: 'onebot', botId: 'bot-old', id: '777' }))[0]
       .channelId,
     ['g-legacy'],
   )
@@ -183,7 +183,7 @@ test('personaPerson 与 lookupPerson 附带用户共同群组 channelId 且遵�
     gists: [],
     assoc: {},
   }
-  const cfg = normalize({ owners: [{ platform: 'qq', botId: 'bot-a', userId: OWNER, role: 5 }] })
+  const cfg = normalize({ owners: [{ platform: 'onebot', botId: 'bot-a', userId: OWNER, role: 5 }] })
   const memory = createMemoryStore({
     storage: {
       load: () => structuredClone(state),

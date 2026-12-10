@@ -4,19 +4,19 @@ import { test } from 'node:test'
 const { isDangerousCommand, createDangerGuard } = await import('../../src/security/danger.ts')
 
 const owner = '10001'
-const ownerChat = `private:${owner}#qq/adapter-onebot`
+const ownerChat = `private:${owner}#onebot/adapter-onebot`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function makeGuard({ enabled = true, timeoutMs = 5000 } = {}) {
   const delivered = []
-  const cfg = { security: { dangerConfirm: enabled }, owners: [{ platform: 'qq', userId: owner }] }
+  const cfg = { security: { dangerConfirm: enabled }, owners: [{ platform: 'onebot', userId: owner }] }
   const guard = createDangerGuard({
     getConfig: () => cfg,
     deliver: async (chatId, text) => {
       delivered.push({ chatId, text })
     },
     chatOfSession: (sid) =>
-      sid === 'sid-owner' ? ownerChat : sid === 'sid-other' ? 'private:999#qq/adapter-onebot' : '',
+      sid === 'sid-owner' ? ownerChat : sid === 'sid-other' ? 'private:999#onebot/adapter-onebot' : '',
     timeoutMs,
   })
   return { guard, delivered, cfg }
@@ -172,14 +172,14 @@ test('H04：等待确认期间关闭 dangerConfirm，旧确认不能执行', asy
 
 function makeScopedGuard({ enabled = true, timeoutMs = 5000, owned = () => true } = {}) {
   const delivered = []
-  const cfg = { security: { dangerConfirm: enabled }, owners: [{ platform: 'qq', userId: owner }] }
+  const cfg = { security: { dangerConfirm: enabled }, owners: [{ platform: 'onebot', userId: owner }] }
   const guard = createDangerGuard({
     getConfig: () => cfg,
     deliver: async (chatId, text) => {
       delivered.push({ chatId, text })
     },
     chatOfSession: (sid) =>
-      sid === 'sid-owner' ? ownerChat : sid === 'sid-other' ? 'private:999#qq/adapter-onebot' : '',
+      sid === 'sid-owner' ? ownerChat : sid === 'sid-other' ? 'private:999#onebot/adapter-onebot' : '',
     isOwnedSession: (sid) => owned(sid),
     timeoutMs,
   })

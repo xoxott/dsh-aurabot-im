@@ -50,11 +50,11 @@ function setup(t, { beforeDraw } = {}) {
   const cfg = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     ownerLevel: 'social',
     workspaceDir: join(dir, 'workspace'),
     inboundAccess: {
-      groups: [GROUP].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+      groups: [GROUP].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
     },
     voice: { enabled: false },
     merge: { enabled: true, groupWaitSec: 0.02, groupMaxSec: 0.04 },
@@ -208,7 +208,7 @@ test('排队给下一轮的主人请求不能授权正在执行的群友轮次',
   t.after(() => release())
   const chat = {
     kind: 'group',
-    chatId: `group:${GROUP}#qq/adapter-onebot`,
+    chatId: `group:${GROUP}#onebot/adapter-onebot`,
     groupId: GROUP,
     userId: OTHER,
   }

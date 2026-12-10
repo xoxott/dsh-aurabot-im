@@ -178,7 +178,7 @@ test('Spec 63：关闭 chat.triggers.name 后人格卡唤醒词不触发，@ 和
     enabled: true,
     persona: { current: 'miko' },
     wakeWords: ['全局回退词'],
-    inboundAccess: { allBots: [{ platform: 'qq', botId: 'bot-a' }] },
+    inboundAccess: { allBots: [{ platform: 'onebot', botId: 'bot-a' }] },
     group: {
       proactiveEnabled: false,
       interjectChance: 0,
@@ -233,7 +233,7 @@ test('Spec 63：关闭 chat.triggers.name 后人格卡唤醒词不触发，@ 和
     },
   })
 
-  const bot = { platform: 'qq', id: 'bot-a', selfId: '10001' }
+  const bot = { platform: 'onebot', id: 'bot-a', selfId: '10001' }
   const target = targetOfBot(bot, 'group', '9001')
   const baseSession = (extra) => ({
     bot,

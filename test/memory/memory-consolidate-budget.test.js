@@ -25,7 +25,7 @@ function setup() {
   process.env.AURABOT_DATA_DIR = dir
   const today = dayKey()
   const cfg = normalize({
-    owners: [{ platform: 'qq', userId: '10000001' }],
+    owners: [{ platform: 'onebot', userId: '10000001' }],
     memory: {
       dailyConsolidate: true,
       extractDailyBatches: 0,
@@ -51,7 +51,7 @@ function setup() {
     },
   }
   const line = {
-    chatId: 'group:9#qq/adapter-onebot',
+    chatId: 'group:9#onebot/adapter-onebot',
     who: '小明',
     text: '今天吃了白米饭',
     t: Date.now(),

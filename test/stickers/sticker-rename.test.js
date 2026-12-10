@@ -25,7 +25,7 @@ function makeStore() {
   const calls = []
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: '10000001' }],
+    owners: [{ platform: 'onebot', userId: '10000001' }],
     stickers: { enabled: true, collect: true, caption: false },
   })
   const onebot = {

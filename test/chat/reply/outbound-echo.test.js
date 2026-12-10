@@ -8,7 +8,7 @@ function fakeBot(overrides = {}) {
   const sent = []
   const bot = {
     id: 'bot-1',
-    platform: 'qq',
+    platform: 'onebot',
     selfId: 'bot-1',
     status: 'online',
     supports: () => true,

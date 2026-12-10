@@ -29,8 +29,8 @@ test('主人按平台与实例区分，面板换主人保留其他平台与限�
     file,
     JSON.stringify({
       owners: [
-        { platform: 'qq', userId: '123' },
-        { platform: 'qq', userId: '456' },
+        { platform: 'onebot', userId: '123' },
+        { platform: 'onebot', userId: '456' },
       ],
     }),
   )
@@ -66,7 +66,7 @@ test('主人按平台与实例区分，面板换主人保留其他平台与限�
   assert.notEqual(ownerAuthorizationRevision(regranted), revision)
   assert.equal(ownerAuthorizationRevision(loadConfig()), ownerAuthorizationRevision(regranted))
   const changed = saveConfig(
-    mergeFromPanel(mixed, { owners: [{ platform: 'qq', userId: '789' }, matrix] }),
+    mergeFromPanel(mixed, { owners: [{ platform: 'onebot', userId: '789' }, matrix] }),
     mixed,
   )
   assert.equal(ownerId(changed), '789')
