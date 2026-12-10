@@ -16,6 +16,7 @@ import { registerOneBotPanel } from './panel.ts'
 import { startNapukettoHost, type ManagedNapukettoHost } from './napuketto.ts'
 
 import { Schema } from '../../../../../src/core/config/shape/schema.ts'
+import { registerLegacyTlsHosts } from '../../../../../src/core/net/index.ts'
 
 export interface Config {
   connectionMode?: 'external' | 'napuketto'
@@ -72,7 +73,15 @@ export const config = Schema.object({
     .description('内置 Napuketto 账号目录标识'),
 })
 
+/**
+ * QQ 的图片/文件 CDN 只接受 TLS 1.2，用默认（TLS 1.3 优先）Agent 握手会失败。
+ * 这些主机由适配器自己登记进核心的 legacy TLS 表——核心不认识任何具体平台。
+ */
+const LEGACY_TLS_HOSTS = ['qpic.cn', 'nt.qq.com.cn', 'qq.com'] as const
+
 export function apply(ctx: PluginContext, config: Config) {
+  registerLegacyTlsHosts(LEGACY_TLS_HOSTS)
+
   let connection: ReturnType<typeof createOneBotConnection> | undefined
   let managedHost: ManagedNapukettoHost | undefined
   let activeConfig: Config = config.httpEnabled ? config : { ...config, httpUrl: '', httpToken: '' }

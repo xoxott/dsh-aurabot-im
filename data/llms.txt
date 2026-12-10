@@ -1,0 +1,73 @@
+# Aurabot IM · 文件布局与开发速查
+
+给 AI 助手看的精简索引。完整说明见仓库 README 与 src/ 内的注释。
+
+## 目录
+
+```
+src/                       核心：与平台无关
+  core/
+    bot/adapter/           适配器契约与注册表（contract.ts / registry.ts）
+    config/                配置形状与归一化
+    module/                模块加载、面板脚手架、市场
+    net/                   网络层（含 registerLegacyTlsHosts）
+    pipeline/              会话管线
+    runtime/               运行时与工具桥接
+    store/                 本地存储
+  types/
+    adapter/adapter.ts     AdapterSpec / AdapterHandle / AdapterRuntime / InboundMessage
+    adapter/protocol.ts    ConnectedBot（适配器必须实现的接口）
+    plugin/                插件上下文类型
+packages/
+  adapters/<platform>/     平台适配器，每个是独立包（kind = 'adapter'）
+  modules/<name>/          功能模块（人格、记忆、心情、语音…）
+  app/                     面板后端（HTTP 路由）
+  sdk/                     插件 SDK（@aurabot/plugin-api）
+client/                    面板前端（React）
+data/                      运行期数据：人格、模型、配置
+test/                      测试（.js，node --test 直接跑）
+```
+
+## 写平台适配器
+
+放在 `packages/adapters/<platform>/`，最小实现：
+
+```ts
+export const name = 'adapter-<platform>'
+export const kind = 'adapter'        // 核心按这个字段动态发现
+export const reusable = true
+export const config = Schema.object({ /* 平台凭据 */ })
+
+export function apply(ctx: PluginContext, config: Config) {
+  // 收消息：构造 InboundMessage 交给宿主
+  // 发消息：返回实现 ConnectedBot 的对象
+  // 媒体 CDN 只支持 TLS 1.2 时：
+  //   registerLegacyTlsHosts(['cdn.example.com'])
+}
+```
+
+适配器由核心按 `kind === 'adapter'` 自动发现，面板会按 `config` 的 Schema
+自动渲染配置表单——**新平台不需要改核心**。
+
+内置适配器的短名需要在 `src/core/store/plugin-package.ts` 的 `builtins`
+里登记（那是一份目录，不是平台逻辑）；用完整包名安装的插件不需要。
+
+## 接入微信
+
+微信协议侧用 wxbot 提供 OneBot 11，本仓库用内置 `adapter-onebot` 连它：
+
+- wxbot 正向 WebSocket：`ws://<wxbot>:8090/onebot/ws`
+- 访问令牌：wxbot 的 `server.authToken`
+- wxbot 的 `user_id` / `group_id` 是 wxid 的稳定哈希，`sender.wxid` 保留原值
+
+## 开发命令
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run check     # 类型检查
+pnpm run build
+pnpm test          # 可加 --test-shard=N/4 分片
+```
+
+CI：`.github/workflows/ci.yml`（4 分片并行 + 类型检查 + 核心纯度门禁）。
+核心纯度门禁会检查 `src/core` 与 `src/types` 里是否泄漏了具体平台名。
