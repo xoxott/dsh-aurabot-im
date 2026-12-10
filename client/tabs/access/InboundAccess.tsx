@@ -31,21 +31,33 @@ const lists: { key: ListKey; title: string; target: string }[] = [
  * 这些数据在"添加/查看"时就已经拿到了，没必要每次切换机器人重新查一次——
  * 不缓存就会出现"先显示数字 ID、几百毫秒后回显名字"的闪烁。
  */
-const NAME_CACHE_KEY = 'aurabot:whitelist-names'
-function readNameCache(): { names: Record<string, string>; wxids: Record<string, string> } {
+const NAME_CACHE_KEY = 'aurabot:whitelist-labels:v2'
+
+/** 白名单条目 id → { 名字, wxid } */
+type Labels = Record<string, { name?: string; wxid?: string }>
+
+function readLabels(): Labels {
   try {
     const raw = JSON.parse(localStorage.getItem(NAME_CACHE_KEY) || '{}')
-    return {
-      names: (raw && raw.names) || {},
-      wxids: (raw && raw.wxids) || {},
+    if (!raw || typeof raw !== 'object') return {}
+    const out: Labels = {}
+    for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (!v || typeof v !== 'object') continue
+      const row = v as { name?: unknown; wxid?: unknown }
+      out[id] = {
+        ...(typeof row.name === 'string' && row.name ? { name: row.name } : {}),
+        ...(typeof row.wxid === 'string' && row.wxid ? { wxid: row.wxid } : {}),
+      }
     }
+    return out
   } catch {
-    return { names: {}, wxids: {} }
+    return {}
   }
 }
-function writeNameCache(names: Record<string, string>, wxids: Record<string, string>): void {
+
+function writeLabels(labels: Labels): void {
   try {
-    localStorage.setItem(NAME_CACHE_KEY, JSON.stringify({ names, wxids }))
+    localStorage.setItem(NAME_CACHE_KEY, JSON.stringify(labels))
   } catch {
     // 存不下就算了，最多下次再查一遍
   }
@@ -80,14 +92,24 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   const [loading, setLoading] = useState(false)
   // 规则里实际配了谁：这几个人按需解析昵称，不等后台把 797 个全补完。
   // 同时把结果存到 localStorage——否则每次切机器人都会先闪一串数字再回显。
-  const [resolved, setResolved] = useState(() => readNameCache().names)
-  const [wxids, setWxids] = useState(() => readNameCache().wxids)
+  // 一个状态同时放名字和 wxid，避免两个 state 各写一份时拿到对方的旧值
+  const [labels, setLabels] = useState(readLabels() as Labels)
+  const mergeLabels = (patch: Labels) =>
+    setLabels((prev: Labels) => {
+      const next: Labels = { ...prev }
+      for (const [id, v] of Object.entries(patch)) {
+        const merged = { ...next[id], ...v }
+        if (merged.name || merged.wxid) next[id] = merged
+      }
+      writeLabels(next)
+      return next
+    })
   const wantsFriends = listKey === 'privateUsers' || listKey === 'blockedUsers'
   const wanted = wantsFriends ? 'friends' : 'groups'
   const candidates: Contact[] = (contacts as Record<string, Contact[]>)[wanted] ?? []
   const kindLabel = wantsFriends ? '好友' : '群'
   const nameOf = (value: string) =>
-    resolved[value] ||
+    labels[value]?.name ||
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ||
     ''
   /** 该联系人的微信昵称（用于在备注旁边同时展示） */
@@ -95,7 +117,8 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.nick || ''
   /** 真实微信号；先查缓存，再查联系人，最后退回数字 id（不能凭空编） */
   const wxidOf = (value: string) => {
-    if (wxids[value]) return wxids[value]!
+    const cached = labels[value]?.wxid
+    if (cached) return cached
     const hit = [...contacts.friends, ...contacts.groups].find((c) => c.id === value)
     return hit?.wxid || value
   }
@@ -110,7 +133,9 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
 
   async function resolveRuleNames(a: Account | undefined, list: Array<{ id: string; platform?: string; botId?: string }>) {
     if (!a) return
-    const ids = [...new Set(list.map((r) => r.id))].filter((id) => id && !resolved[id]).slice(0, 20)
+    const ids = [...new Set(list.map((r) => r.id))]
+      .filter((id) => id && !(labels[id]?.name && labels[id]?.wxid))
+      .slice(0, 20)
     if (!ids.length) return
     try {
       const r = await get(
@@ -122,20 +147,13 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           encodeURIComponent(ids.join(',')),
       )
       if (r?.ok) {
-        if (r.names && Object.keys(r.names).length) {
-          setResolved((prev) => {
-            const next = { ...prev, ...r.names }
-            writeNameCache(next, wxids)
-            return next
-          })
+        const patch: Labels = {}
+        for (const id of ids) {
+          const name = r.names?.[id]
+          const wxid = r.wxids?.[id]
+          if (name || wxid) patch[id] = { ...(name ? { name } : {}), ...(wxid ? { wxid } : {}) }
         }
-        if (r.wxids && Object.keys(r.wxids).length) {
-          setWxids((prev) => {
-            const next = { ...prev, ...r.wxids }
-            writeNameCache(resolved, next)
-            return next
-          })
-        }
+        if (Object.keys(patch).length) mergeLabels(patch)
       }
     } catch {
       // 解析不到就继续显示 ID
