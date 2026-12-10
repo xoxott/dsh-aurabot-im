@@ -162,12 +162,12 @@ test('切到小星：新开会话，会话表和流水在 persona-data/xiaoxing�
 })
 
 test('记忆按机器人（platform + botId）隔离：不同机器人互不可见，同机器人切人格仍保留', async () => {
-  const add = await fake.call('/memory/add?platform=qq&botId=adapter-onebot', {
+  const add = await fake.call('/memory/add?platform=onebot&botId=adapter-onebot', {
     text: '主人最近在学做草莓蛋糕',
   })
   assert.equal(add.json().ok, true, add.raw())
   const listOf = async (botId) =>
-    (await fake.call(`/memories?platform=qq&botId=${botId}`)).json().items
+    (await fake.call(`/memories?platform=onebot&botId=${botId}`)).json().items
   assert.ok((await listOf('adapter-onebot')).some((m) => m.text.includes('草莓蛋糕')))
   assert.ok(
     !(await listOf('bot-other')).some((m) => m.text.includes('草莓蛋糕')),

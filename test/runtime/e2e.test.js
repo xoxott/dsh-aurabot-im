@@ -16,7 +16,7 @@ let storeDir
 
 const OWNER = '10000001'
 const BOT = '20000002'
-const stickerQuery = '?platform=qq&botId=adapter-onebot&selfId=' + BOT
+const stickerQuery = '?platform=onebot&botId=adapter-onebot&selfId=' + BOT
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms = 22000) {
   const t = Date.now()
@@ -1844,7 +1844,7 @@ test('每日整理：往日的临时流水整理后清空，今天的保留', as
 })
 
 test('表情包只在控制台修改名称、标签和删除', async () => {
-  const query = '?platform=qq&botId=adapter-onebot&selfId=' + BOT
+  const query = '?platform=onebot&botId=adapter-onebot&selfId=' + BOT
   const up = (
     await fake.call('/sticker/upload' + query, {
       data: fakePng(200, 200, 9).toString('base64'),

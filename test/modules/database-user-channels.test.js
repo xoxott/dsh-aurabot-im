@@ -78,8 +78,8 @@ test('user.channelId 记录共同群组、去重、跨平台/跨机器人隔离�
   assert.deepEqual(
     rows.map((r) => [r.platform, r.botId, r.channelId]),
     [
-      ['qq', 'bot-a', ['g1', 'c2']],
-      ['qq', 'bot-b', ['g9']],
+      ['onebot', 'bot-a', ['g1', 'c2']],
+      ['onebot', 'bot-b', ['g9']],
       ['telegram', 'bot-tg', ['tg-9']],
     ],
   )
@@ -124,7 +124,7 @@ test('旧版 SQLite 库缺少 channelId 列时自动补列并返回空数组', a
       PRIMARY KEY (platform, botId, kind, id)
     );
     INSERT INTO identity_subject (platform, botId, kind, id, name, alias, nickname, level, seen)
-    VALUES ('qq', 'bot-old', 'user', '777', '老用户', '', '', 1, 1000);
+    VALUES ('onebot', 'bot-old', 'user', '777', '老用户', '', '', 1, 1000);
   `)
   legacyDb.close()
 
@@ -168,7 +168,7 @@ test('personaPerson 与 lookupPerson 附带用户共同群组 channelId 且遵�
         id: 'm1',
         text: '爱喝乌龙茶',
         about: ALICE,
-        chatId: 'group:g1#qq/bot-a',
+        chatId: 'group:g1#onebot/bot-a',
         at: Date.now(),
         importance: 0.7,
         kind: 'fact',
@@ -199,7 +199,7 @@ test('personaPerson 与 lookupPerson 附带用户共同群组 channelId 且遵�
     log: { info() {}, warn() {}, debug() {} },
     directory: dir,
     userChannels: (userId, scope) =>
-      userId === ALICE && (!scope || (scope.platform === 'qq' && scope.botId === 'bot-a'))
+      userId === ALICE && (!scope || (scope.platform === 'onebot' && scope.botId === 'bot-a'))
         ? ['g1', 'g2']
         : [],
   })
@@ -209,21 +209,21 @@ test('personaPerson 与 lookupPerson 附带用户共同群组 channelId 且遵�
     assert.deepEqual(card.person.channelId, ['g1', 'g2'])
 
     const ownerRes = memory.lookupPerson(
-      { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/bot-a` },
+      { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/bot-a` },
       ALICE,
     )
     assert.deepEqual(ownerRes.channelId, ['g1', 'g2'])
     assert.match(ownerRes.message, /共同群组：g1、g2/)
 
     const selfRes = memory.lookupPerson(
-      { kind: 'private', userId: ALICE, chatId: `private:${ALICE}#qq/bot-a` },
+      { kind: 'private', userId: ALICE, chatId: `private:${ALICE}#onebot/bot-a` },
       ALICE,
     )
     assert.deepEqual(selfRes.channelId, ['g1', 'g2'])
     assert.match(selfRes.message, /共同群组：g1、g2/)
 
     const groupRes = memory.lookupPerson(
-      { kind: 'group', userId: '999999', chatId: 'group:g1#qq/bot-a' },
+      { kind: 'group', userId: '999999', chatId: 'group:g1#onebot/bot-a' },
       ALICE,
       ['999999'],
     )

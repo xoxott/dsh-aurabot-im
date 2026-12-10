@@ -67,7 +67,14 @@ export function apply(ctx: PluginContext) {
       if (!selected) throw Error(status().message)
       const { launch } = await import('puppeteer-core')
       if (!ctx.scope.isActive) throw Error('浏览器服务已停用')
-      const browser = await launch({ ...options, executablePath: selected })
+      // GitHub Actions 的 runner 以 root 运行、且 AppArmor 禁用了非特权 userns，
+      // Chromium 会直接 "No usable sandbox" 退出；容器里跑 CI 时关掉沙箱。
+      const needsNoSandbox = !options.args && (process.env.CI === 'true' || process.getuid?.() === 0)
+      const browser = await launch({
+        ...(needsNoSandbox ? { args: ['--no-sandbox', '--disable-setuid-sandbox'] } : {}),
+        ...options,
+        executablePath: selected,
+      })
       if (!ctx.scope.isActive) {
         await browser.close()
         throw Error('浏览器服务已停用')

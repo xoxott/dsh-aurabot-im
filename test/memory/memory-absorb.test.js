@@ -472,7 +472,7 @@ test('来源统计兼容无 via / 单字符串 / 多来源，去重标签，已�
         fact('single', '老平台梗概', { kind: 'gist', via: 'douyin', level: 1 }),
         fact('mixed', '混合来源印象', {
           kind: 'gist',
-          via: ['qq', 'douyin', 'douyin', 'custom'],
+          via: ['onebot', 'douyin', 'douyin', 'custom'],
           level: 2,
         }),
       ],
@@ -501,13 +501,13 @@ test('QQ 与 via 混合的流水压缩后保留全部来源，仍只有一条同
   )
   await s.mem.consolidate()
   assert.equal(s.mem.gists().length, 1)
-  assert.deepEqual(s.mem.gists()[0].via, ['qq', 'douyin'])
+  assert.deepEqual(s.mem.gists()[0].via, ['onebot', 'douyin'])
   assert.equal(s.rows.length, 0)
   assert.deepEqual(
     s.mem.platformStats().map((p) => [p.platform, p.gists]),
     [
       ['douyin', 1],
-      ['qq', 1],
+      ['onebot', 1],
     ],
   )
 })

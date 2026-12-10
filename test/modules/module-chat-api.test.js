@@ -136,7 +136,7 @@ test('插件在同一会话的下一轮可以提供新分享，同时隔离其�
   const first = s.fake.turns.at(-1)
   assert.doesNotMatch(first.ctxText, /BV1Example01/)
   entries.set(
-    JSON.stringify(['20002', 'qq', 'adapter-onebot', 'private', OWNER]),
+    JSON.stringify(['20002', 'onebot', 'adapter-onebot', 'private', OWNER]),
     '已分享 BV1Example01，原始链接和发送时间在分享记录内',
   )
   await ask(groupChat)
@@ -278,7 +278,7 @@ test('已确认的 OneBot 送达使用稳定来源 ID，模拟或失败不会产
   assert.equal(first.status, 'confirmed')
   assert.equal(first.messageId, '-123')
   assert.equal(first.chatId, CHAT)
-  assert.equal(first.platform, 'qq')
+  assert.equal(first.platform, 'onebot')
   assert.equal(s.deliveries[1].originId, first.originId)
   assert.ok(Object.isFrozen(first))
   assert.equal('text' in first, false)

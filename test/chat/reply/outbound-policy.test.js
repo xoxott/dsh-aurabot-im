@@ -644,7 +644,7 @@ test('排队重试复用已退回的余额；只有最新正文进入投递器',
   const { svc } = makeService({ config: makeConfig({ tier: 'broker' }) })
   const policy = fakePolicy('purpose', { budget: 1 })
   svc.registerPolicySource(policy)
-  const message = { moduleId: 'news', itemId: 'weekly', to: 'private:10001#qq/work' }
+  const message = { moduleId: 'news', itemId: 'weekly', to: 'private:10001#onebot/work' }
   const first = await svc.submit({ ...message, text: '第一版' })
   const second = await svc.submit({ ...message, text: '第二版' })
   assert.equal(svc.statusOf(first.deliveryId).dropReason, 'superseded')

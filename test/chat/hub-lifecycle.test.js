@@ -398,7 +398,7 @@ test(
     const gateway = await startMockOneBot({ selfId: BOT })
     const groupId = '555'
     const botId = 'adapter-onebot'
-    const groupChat = `group:${groupId}#qq/${botId}`
+    const groupChat = `group:${groupId}#onebot/${botId}`
     saveConfig({
       enabled: true,
       setupDone: true,
@@ -524,7 +524,7 @@ test(
       assert.notEqual(currentTool, previousTool, '必须绑定本次加载的工具')
       previousTool = currentTool
       assert.ok(api.hub.stickerOf(groupChat, 1), '当前群应能读取刚收到的表情')
-      const library = (await fake.call(`/stickers?platform=qq&botId=${botId}&selfId=${BOT}`)).json()
+      const library = (await fake.call(`/stickers?platform=onebot&botId=${botId}&selfId=${BOT}`)).json()
       assert.equal(library.total, round + 1, '每次重载都应收藏本轮的新图片')
       const now = Date.now
       try {

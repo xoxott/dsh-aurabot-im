@@ -564,7 +564,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
   assert.match(moodTextA, /88 \/ 100/, '心情页与概览页对 bot-a 显示一致')
   assert.match(moodTextA, /A 被夸可爱/)
   assert.match(moodTextA, /兴奋/)
-  assert.ok(fetchCalls.some((c) => c.url.includes('/mood/history?platform=qq&botId=bot-a')))
+  assert.ok(fetchCalls.some((c) => c.url.includes('/mood/history?platform=onebot&botId=bot-a')))
 
   const botTabs = findAll(moodTree, (n) => n.type === 'button' && n.props?.role === 'tab')
   assert.equal(botTabs.length, 3)
@@ -582,7 +582,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
   assert.match(moodTextB, /有点低落/)
   assert.match(moodTextB, /B 没人理/)
   assert.match(moodTextB, /寂寞/)
-  assert.ok(fetchCalls.some((c) => c.url.includes('/mood/history?platform=qq&botId=bot-b')))
+  assert.ok(fetchCalls.some((c) => c.url.includes('/mood/history?platform=onebot&botId=bot-b')))
 
   const botTabs2 = findAll(moodTree, (n) => n.type === 'button' && n.props?.role === 'tab')
   botTabs2[2].props.onClick()
