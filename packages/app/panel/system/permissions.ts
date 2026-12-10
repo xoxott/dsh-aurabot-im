@@ -146,8 +146,20 @@ export function registerPermissionRoutes({
         ok: true,
         platform: bot.platform,
         botId: bot.id,
-        friends: friends.map((u) => ({ id: u.id, name: u.name || u.nick || u.id })),
-        groups: guilds.map((g) => ({ id: g.id, name: g.name || g.id })),
+        // name 已经是"备注优先、其次昵称"（适配器里算的），这里再分开给出，
+        // 方便界面对"还没有名字"的条目做区分标注。
+        friends: friends.map((u) => ({
+          id: u.id,
+          name: u.name || u.nick || u.id,
+          nick: u.nick || '',
+          resolved: Boolean(u.name || u.nick),
+        })),
+        groups: guilds.map((g) => ({
+          id: g.id,
+          name: g.name || g.id,
+          nick: g.name || '',
+          resolved: Boolean(g.name && g.name !== g.id && !g.name.includes('@chatroom')),
+        })),
       }
     } catch (error) {
       return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }

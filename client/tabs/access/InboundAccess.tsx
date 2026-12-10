@@ -28,6 +28,8 @@ const lists: { key: ListKey; title: string; target: string }[] = [
 interface Contact {
   id: string
   name: string
+  /** 名字是否已解析出来（false 时只能显示 ID） */
+  resolved?: boolean
 }
 
 function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
@@ -46,8 +48,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   const [loading, setLoading] = useState(false)
   // 规则里实际配了谁：这几个人按需解析昵称，不等后台把 797 个全补完
   const [resolved, setResolved] = useState({} as Record<string, string>)
-  const wanted = listKey === 'privateUsers' || listKey === 'blockedUsers' ? 'friends' : 'groups'
+  const wantsFriends = listKey === 'privateUsers' || listKey === 'blockedUsers'
+  const wanted = wantsFriends ? 'friends' : 'groups'
   const candidates: Contact[] = (contacts as Record<string, Contact[]>)[wanted] ?? []
+  const kindLabel = wantsFriends ? '好友' : '群'
   const nameOf = (value: string) =>
     resolved[value] ||
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ||
@@ -158,15 +162,17 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               !selected
                 ? '先选择机器人'
                 : loading
-                  ? '正在读取好友与群…'
+                  ? `正在读取${kindLabel}…`
                   : candidates.length
-                    ? '搜索名字，或直接输入 ID'
-                    : '没有可选对象，可直接输入 ID'
+                    ? `搜索${kindLabel}，或直接输入 ID`
+                    : `没有可选的${kindLabel}，可直接输入 ID`
             }
             options={candidates.map((c) => ({
               value: c.id,
-              label: c.name || c.id,
-              desc: c.name && c.name !== c.id ? c.id : undefined,
+              // 有备注显示备注、没有就显示昵称（后端 name 已按这个优先级算好）；
+              // 都还没解析出来时明确标注，避免一串数字被误认为群或其他对象
+              label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
+              desc: c.resolved === false ? undefined : c.id,
             }))}
             customOption={(text) => {
               const raw = text.trim()
