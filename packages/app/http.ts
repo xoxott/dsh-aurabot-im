@@ -212,6 +212,19 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
     return true
   }
 
+  /** Origin 的主机名是否与本次请求的 Host 相同（同源） */
+  const sameOrigin = (req) => {
+    const origin = String(req.headers?.origin || '').trim()
+    if (!origin) return false
+    try {
+      const o = new URL(origin)
+      const host = stripHostPort(req.headers?.host || '')
+      return Boolean(host) && o.hostname.toLowerCase() === host.toLowerCase()
+    } catch {
+      return false
+    }
+  }
+
   const csrfBlocked = (req, res) => {
     const method = String(req.method || 'GET').toUpperCase()
     if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false
@@ -229,9 +242,12 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
       try {
         host = new URL(origin).hostname
       } catch {}
-      if (!originAllowed(host) && !lanOwner(req)) {
-        log.warn(`CSRF 拒绝（Origin=${origin}）：${req.method} ${req.url}`)
-        send(res, 403, { ok: false, message: '跨站请求被拒绝（Origin 不在同源白名单）' })
+      // CSRF 的正解是「同源」判定：Origin 的主机名与本次请求的 Host 一致即为同源。
+      // 原来只认 localhost 白名单，导致部署在反代后面（Host 是公网域名）时
+      // 保存配置这类写操作一律 403，而跨站攻击者的 Origin 是自己的站点，照样被挡。
+      if (!originAllowed(host) && !sameOrigin(req) && !lanOwner(req) && !dsOwner(req)) {
+        log.warn(`CSRF 拒绝（Origin=${origin}, Host=${req.headers?.host}）：${req.method} ${req.url}`)
+        send(res, 403, { ok: false, message: '跨站请求被拒绝（Origin 与请求不是同源）' })
         return true
       }
     }

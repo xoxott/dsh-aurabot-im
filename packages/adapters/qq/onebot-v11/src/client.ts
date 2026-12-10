@@ -156,7 +156,7 @@ export function createOneBotClient({
             { uncertain: true },
           )
         if (generation !== stopGeneration)
-          throw new OneBotError(action, { message: 'QQ 网关客户端已停止' })
+          throw new OneBotError(action, { message: 'OneBot 网关客户端已停止' })
         if (ws && ws.readyState === 1) {
           try {
             return await callWs(action, params, timeoutMs)
@@ -175,7 +175,7 @@ export function createOneBotClient({
   function describeNetError(error, ep) {
     const where = ep.httpUrl || ep.wsUrl || '(没配地址)'
     const why = error?.cause?.code || error?.cause?.message || error?.message || String(error)
-    return `连不上 QQ 网关（${where}）：${why}`
+    return `连不上 OneBot 网关（${where}）：${why}`
   }
 
   async function call(
@@ -183,15 +183,15 @@ export function createOneBotClient({
     params = {},
     { timeoutMs = 30000, retries = retryDelays.length }: CallOptions = {},
   ) {
-    if (explicitlyStopped) throw new OneBotError(action, { message: 'QQ 网关客户端已停止' })
+    if (explicitlyStopped) throw new OneBotError(action, { message: 'OneBot 网关客户端已停止' })
     const ep0 = endpoint()
 
     if (!ep0.httpUrl && !ep0.wsUrl) {
-      throw new OneBotError(action, { message: '还没配置 QQ 网关地址' }, { transport: true })
+      throw new OneBotError(action, { message: '还没配置 OneBot 网关地址' }, { transport: true })
     }
     let lastError = null
     const generation = stopGeneration
-    const stoppedError = () => new OneBotError(action, { message: 'QQ 网关客户端已停止' })
+    const stoppedError = () => new OneBotError(action, { message: 'OneBot 网关客户端已停止' })
     for (let i = 0; i <= retries; i++) {
       if (generation !== stopGeneration) throw stoppedError()
       try {
@@ -222,7 +222,7 @@ export function createOneBotClient({
   function callWs(action, params, timeoutMs) {
     if (!ws || ws.readyState !== 1)
       return Promise.reject(
-        new OneBotError(action, { message: '没连上 QQ 网关' }, { transport: true }),
+        new OneBotError(action, { message: '没连上 OneBot 网关' }, { transport: true }),
       )
     const echo = `ab-${Date.now()}-${++echoSeq}`
     return new Promise((resolve, reject) => {
@@ -262,7 +262,7 @@ export function createOneBotClient({
       hasConnected = true
       backoff = RECONNECT_MIN
       setState('connected')
-      log.info('已连上 QQ 网关（WS）')
+      log.info('已连上 OneBot 网关（WS）')
     }
     sock.onmessage = (ev) => {
       if (ws !== sock) return

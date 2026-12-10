@@ -36,7 +36,7 @@ export const reusable = true
 export const reloadOnConfig = true
 export const name = 'adapter-onebot'
 export const usage =
-  '手动添加时，填写机器人的 QQ 号和网关的**正向 WebSocket 地址**。网关设置了访问令牌时，请填写相同的令牌。'
+  '手动添加时，填写机器人在该网关上的账号标识和网关的**正向 WebSocket 地址**。网关设置了访问令牌时，请填写相同的令牌。OneBot 11 是通用协议，接 QQ、微信等任何提供该协议的服务端都能用这个适配器。'
 export const config = Schema.object({
   connectionMode: Schema.union([
     Schema.const('external').title('外置 OneBot V11 服务（推荐）'),
@@ -47,7 +47,7 @@ export const config = Schema.object({
     .description(
       '默认连接已有 OneBot V11 网关（NapCat / LLOneBot / Lagrange 等）；也可使用内置 Napuketto 实验性扫码模式。',
     ),
-  selfId: Schema.string().title('机器人 QQ 号').description('填写后会核对网关当前登录的账号。'),
+  selfId: Schema.string().title('机器人账号').description('填写后会核对网关当前登录的账号。'),
   wsUrl: Schema.string()
     .default('ws://127.0.0.1:3001')
     .description('OneBot WebSocket 地址（正向）'),
@@ -182,7 +182,7 @@ export function apply(ctx: PluginContext, config: Config) {
             }
             if (raw.post_type === 'notice' && raw.notice_type === 'bot_offline')
               ctx.logger.warn(
-                `QQ 账号离线${raw.tag ? '（' + String(raw.tag).slice(0, 100) + '）' : ''}${raw.message ? '：' + String(raw.message).slice(0, 300) : ''}`,
+                `账号离线${raw.tag ? '（' + String(raw.tag).slice(0, 100) + '）' : ''}${raw.message ? '：' + String(raw.message).slice(0, 300) : ''}`,
               )
             const notice = oneBotNotice(event, ++sn)
             if (notice) runtime.emitEvent?.(notice.type, notice)

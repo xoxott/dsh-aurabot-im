@@ -41,7 +41,7 @@ export function createWarmup(wsUrl: () => string, log: Logger) {
         since = 0
         current = { phase: '', label: '' }
       } else if (!since) since = Date.now()
-      const line = `QQ 网关：${next}${detail ? '（' + detail + '）' : ''}`
+      const line = `OneBot 网关：${next}${detail ? '（' + detail + '）' : ''}`
       const now = Date.now()
       if (settled || now - lastLogAt > 20_000) {
         log.info(line)
