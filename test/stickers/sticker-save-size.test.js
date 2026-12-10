@@ -94,7 +94,7 @@ function fixture({ recent = [], uploadBytes = 0, bots, source, providers } = {})
   const store = stickersModule.apply(api)
   const available = (bot = api.bots.list()[0]) =>
     builders.flatMap((b) => {
-      const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` }
+      const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` }
       return b({ chat, target: stickerTarget(chat, bot), level: 'full', sessionId: 'test' })
     })
   const tool = (name, bot) => resolveTurnTool(available(bot), name)

@@ -15,7 +15,7 @@ const OWNER = '10000001'
 const BOT = '20000002'
 const ownerChat = {
   kind: 'private',
-  chatId: `private:${OWNER}#qq/adapter-onebot`,
+  chatId: `private:${OWNER}#onebot/adapter-onebot`,
   userId: OWNER,
   nickname: '主人',
 }
@@ -40,7 +40,7 @@ function setup(t) {
     stickers: { autoChance: 0, reactChance: 0 },
     inboundAccess: {
       limitGroups: true,
-      groups: [{ platform: 'qq', botId: 'adapter-onebot', id: '777' }],
+      groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: '777' }],
     },
     bili: {
       enabled: true,
@@ -269,7 +269,7 @@ test('主人私聊和群聊被 @ 的建会话退避最多五分钟', async (t) =
   const s = setup(t)
   const group = {
     kind: 'group',
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
     groupId: '777',
     mentioned: true,
   }

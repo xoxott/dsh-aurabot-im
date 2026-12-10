@@ -14,7 +14,7 @@ import { stickerCtx, stickerHome, stickerTarget } from '../../helpers/stickers.j
 
 const OWNER = '10000001'
 const BOT = '20000002'
-const CHAT = `private:${OWNER}#qq/adapter-onebot`
+const CHAT = `private:${OWNER}#onebot/adapter-onebot`
 const log = { info() {}, debug() {}, warn() {}, error() {} }
 const image = (name, sticker = true) => ({
   type: 'image',
@@ -115,8 +115,8 @@ test('恢复时清掉已过期、未来时间、坏条目，保留有效图片�
         valid,
         market,
       ],
-      'group:123#qq/adapter-onebot': '坏列表',
-      'private:10000002#qq/adapter-onebot': [],
+      'group:123#onebot/adapter-onebot': '坏列表',
+      'private:10000002#onebot/adapter-onebot': [],
     }),
   )
   const hub = s.hub()
@@ -150,10 +150,10 @@ test('重启后按私聊 / 群聊和发图人隔离，维持每个聊天的顺�
   const after = s.hub(),
     files = (chat, user) => after.recentMedia(chat, user).map((x) => x.element.attrs.url)
   assert.deepEqual(files(CHAT), ['owner-private.png'])
-  assert.deepEqual(files('private:10000002#qq/adapter-onebot'), ['other-private.png'])
-  assert.deepEqual(files('group:123#qq/adapter-onebot'), ['owner-group.png', 'other-group.png'])
-  assert.deepEqual(files('group:123#qq/adapter-onebot', OWNER), ['owner-group.png'])
-  assert.deepEqual(files('group:999#qq/adapter-onebot'), [])
+  assert.deepEqual(files('private:10000002#onebot/adapter-onebot'), ['other-private.png'])
+  assert.deepEqual(files('group:123#onebot/adapter-onebot'), ['owner-group.png', 'other-group.png'])
+  assert.deepEqual(files('group:123#onebot/adapter-onebot', OWNER), ['owner-group.png'])
+  assert.deepEqual(files('group:999#onebot/adapter-onebot'), [])
 })
 
 test('只记白名单聊天，不持久化机器人自己和无权限来源的图片', async () => {
@@ -163,8 +163,8 @@ test('只记白名单聊天，不持久化机器人自己和无权限来源的�
   await send(hub, image('denied-group.png'), OWNER, '999')
   await send(hub, image('self.png'), BOT)
   assert.equal(existsSync(s.file), false)
-  assert.deepEqual(s.hub().recentMedia('private:999#qq/adapter-onebot'), [])
-  assert.deepEqual(s.hub().recentMedia('group:999#qq/adapter-onebot'), [])
+  assert.deepEqual(s.hub().recentMedia('private:999#onebot/adapter-onebot'), [])
+  assert.deepEqual(s.hub().recentMedia('group:999#onebot/adapter-onebot'), [])
 })
 
 test('每个聊天只保留最近 6 张，纯文字不覆盖暂存或更新时间', async () => {
@@ -274,7 +274,7 @@ test('现有存表情工具在恢复的群聊中仍优先取主人图片', async
   const after = s.hub(),
     tool = saveTool(after, s.cfg, {
       kind: 'group',
-      chatId: 'group:123#qq/adapter-onebot',
+      chatId: 'group:123#onebot/adapter-onebot',
       groupId: '123',
     })
   after.simulateTurn('save-test', [OWNER])

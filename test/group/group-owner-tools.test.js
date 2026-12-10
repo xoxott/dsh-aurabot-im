@@ -10,13 +10,13 @@ import { hubSource } from '../helpers/hub-source.js'
 const read = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8')
 const GROUP = {
   kind: 'group',
-  chatId: 'group:100200300#qq/adapter-onebot',
+  chatId: 'group:100200300#onebot/adapter-onebot',
   groupId: '100200300',
   userId: '100200300',
 }
 const OTHER_GROUP = {
   kind: 'group',
-  chatId: 'group:200300400#qq/adapter-onebot',
+  chatId: 'group:200300400#onebot/adapter-onebot',
   groupId: '200300400',
 }
 const cfgWith = (group) =>
@@ -216,7 +216,7 @@ test('闸门：群里非主人说话时本机工具被收走', async () => {
   })
   const chat = {
     kind: 'group',
-    chatId: `group:${G}#qq/adapter-onebot`,
+    chatId: `group:${G}#onebot/adapter-onebot`,
     groupId: G,
     userId: OTHER,
     nickname: '别人',
@@ -257,7 +257,7 @@ test('工具闸：新会话第一条消息就按说话人判定（首轮不再�
   })
   const chat = {
     kind: 'group',
-    chatId: `group:${G}#qq/adapter-onebot`,
+    chatId: `group:${G}#onebot/adapter-onebot`,
     groupId: G,
     userId: OWNER,
     nickname: '主人',

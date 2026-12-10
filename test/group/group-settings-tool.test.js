@@ -14,8 +14,8 @@ const OWNER = '10000001',
   OTHER = '10000002',
   G = '30000003',
   H = '40000004'
-const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` }
-const target = { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: OWNER }
+const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` }
+const target = { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: OWNER }
 const key = chatSettingsKey({ ...target, type: 'group', id: G })
 function setup(patch = {}, { allOwner = true, beforeSave, failSave = false } = {}) {
   let cfg = normalize({

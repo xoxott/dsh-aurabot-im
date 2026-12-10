@@ -220,7 +220,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: OWNER }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: OWNER }],
       inboundAccess: {
         privateUsers: [OWNER, FRIEND].map((id) => ({ platform: 'qq', id })),
         groups: ['777', '888'].map((id) => ({ platform: 'qq', id })),
@@ -268,8 +268,8 @@ after(async () => {
 
 test('没设置：私聊、群聊都用全局模型（DSH 默认）', async () => {
   mock.push(privMsg(FRIEND, '第一句'))
-  await until(() => lastSel(`private:${FRIEND}#qq/adapter-onebot`)?.model === 'fake-1', 22000)
-  await expectModel('group:888#qq/adapter-onebot', grpMsg(888, '第一句'), 'fake-1')
+  await until(() => lastSel(`private:${FRIEND}#onebot/adapter-onebot`)?.model === 'fake-1', 22000)
+  await expectModel('group:888#onebot/adapter-onebot', grpMsg(888, '第一句'), 'fake-1')
 })
 
 test('各级生效：单个私聊 > 所有私聊默认；单个群 > 所有群默认；思考强度没写就跟全局', async () => {
@@ -281,59 +281,59 @@ test('各级生效：单个私聊 > 所有私聊默认；单个群 > 所有群�
       groups: { 777: sel('m-g777') },
     },
   })
-  await expectModel(`private:${OWNER}#qq/adapter-onebot`, privMsg(OWNER, '在吗'), 'm-owner', 'high')
+  await expectModel(`private:${OWNER}#onebot/adapter-onebot`, privMsg(OWNER, '在吗'), 'm-owner', 'high')
   await expectModel(
-    `private:${FRIEND}#qq/adapter-onebot`,
+    `private:${FRIEND}#onebot/adapter-onebot`,
     privMsg(FRIEND, '第二句'),
     'm-pdef',
     'low',
   )
-  await expectModel('group:777#qq/adapter-onebot', grpMsg(777, '第二句'), 'm-g777', 'low')
-  await expectModel('group:888#qq/adapter-onebot', grpMsg(888, '第二句'), 'm-gdef', 'max')
+  await expectModel('group:777#onebot/adapter-onebot', grpMsg(777, '第二句'), 'm-g777', 'low')
+  await expectModel('group:888#onebot/adapter-onebot', grpMsg(888, '第二句'), 'm-gdef', 'max')
 })
 
 test('删掉单个设置 → 退回默认；默认也清掉 → 退回全局；模型从 DSH 消失 → 退回下一级', async () => {
   await fake.call('/save', { chatModels: { ...api.getConfig().chatModels, privates: {} } })
-  await expectModel(`private:${OWNER}#qq/adapter-onebot`, privMsg(OWNER, '第三句'), 'm-pdef')
+  await expectModel(`private:${OWNER}#onebot/adapter-onebot`, privMsg(OWNER, '第三句'), 'm-pdef')
   await fake.call('/save', {
     chatModels: {
       ...api.getConfig().chatModels,
       privateDefault: { provider: '', model: '', reasoningEffort: '' },
     },
   })
-  await expectModel(`private:${OWNER}#qq/adapter-onebot`, privMsg(OWNER, '第四句'), 'fake-1')
+  await expectModel(`private:${OWNER}#onebot/adapter-onebot`, privMsg(OWNER, '第四句'), 'fake-1')
   await fake.call('/save', {
     chatModels: { ...api.getConfig().chatModels, groups: { 777: sel('not-in-dsh') } },
   })
-  await expectModel('group:777#qq/adapter-onebot', grpMsg(777, '第三句'), 'm-gdef')
+  await expectModel('group:777#onebot/adapter-onebot', grpMsg(777, '第三句'), 'm-gdef')
 })
 
 test('资料头像查询取得的模型与该私聊实际选模一致', () => {
   const selected = api.hub.modelFor({
     ...priv(OWNER),
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
   })
-  assert.equal(selected.provider, lastSel(`private:${OWNER}#qq/adapter-onebot`).provider)
-  assert.equal(selected.model, lastSel(`private:${OWNER}#qq/adapter-onebot`).model)
+  assert.equal(selected.provider, lastSel(`private:${OWNER}#onebot/adapter-onebot`).provider)
+  assert.equal(selected.model, lastSel(`private:${OWNER}#onebot/adapter-onebot`).model)
   assert.equal(
-    api.hub.modelFor({ ...grp(888), chatId: 'group:888#qq/adapter-onebot' }).model,
-    lastSel('group:888#qq/adapter-onebot').model,
+    api.hub.modelFor({ ...grp(888), chatId: 'group:888#onebot/adapter-onebot' }).model,
+    lastSel('group:888#onebot/adapter-onebot').model,
   )
 })
 
 test('聊天里的人说「换模型」换不了：只有主人的设置能改', async () => {
   const before = JSON.stringify(loadConfig().chatModels)
   await expectModel(
-    `private:${FRIEND}#qq/adapter-onebot`,
+    `private:${FRIEND}#onebot/adapter-onebot`,
     privMsg(FRIEND, '把我这个聊天换成 m-owner 模型'),
     'fake-1',
   )
   assert.equal(JSON.stringify(loadConfig().chatModels), before)
-  await until(() => lastSel(`private:${FRIEND}#qq/adapter-onebot`).model === 'fake-1', 20000)
+  await until(() => lastSel(`private:${FRIEND}#onebot/adapter-onebot`).model === 'fake-1', 20000)
 })
 
 test('管理员思考档位工具读取当前 DSH 模型档位并用于下一轮，切换模型后更新选项', async () => {
-  const chatId = `private:${OWNER}#qq/adapter-onebot`
+  const chatId = `private:${OWNER}#onebot/adapter-onebot`
   fake.ctx.llm.resolveModelInfo = async (_, model) => {
     probes.push(model)
     return {

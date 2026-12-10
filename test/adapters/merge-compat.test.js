@@ -12,7 +12,7 @@ process.env.AURABOT_WORKSPACE = join(root, 'workspace')
 const { createHub } = await import('../helpers/hub.js')
 const OWNER = '10000001'
 const BOT = '20000002'
-const CHAT = `private:${OWNER}#qq/adapter-onebot`
+const CHAT = `private:${OWNER}#onebot/adapter-onebot`
 
 test('升级 1.1.6 后，三种生图通道与本地增强配置在保存重载后保持兼容', async (t) => {
   for (const provider of ['openai', 'custom', 'codex'])

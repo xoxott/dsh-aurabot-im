@@ -97,7 +97,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: OWNER }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: OWNER }],
       model: { provider: 'p', model: 'blind' },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: { 'adapter-onebot': { selfId: BOT, wsUrl: mock.wsUrl, wsToken: mock.token } },

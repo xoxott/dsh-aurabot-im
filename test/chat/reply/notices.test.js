@@ -18,7 +18,7 @@ const n = (e) => {
 
 test('常见群事件翻成一句话', () => {
   assert.deepEqual(n({ notice_type: 'group_recall', user_id: 2, operator_id: 2 }), {
-    chatId: 'group:9#qq/adapter-onebot',
+    chatId: 'group:9#onebot/adapter-onebot',
     text: 'U2撤回了一条消息',
   })
   assert.equal(
@@ -60,7 +60,7 @@ test('私聊事件落到对方的聊天', () => {
     message_id: 5,
   })
   assert.deepEqual(noticeText(ev, opts), {
-    chatId: 'private:2#qq/adapter-onebot',
+    chatId: 'private:2#onebot/adapter-onebot',
     text: '对方撤回了一条消息',
   })
 })

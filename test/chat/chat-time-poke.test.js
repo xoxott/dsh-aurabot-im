@@ -13,7 +13,7 @@ const { createHub, sessionOf } = await import('../helpers/hub.js')
 const OWNER = '10000001',
   BOT = '20000002',
   GROUP = '30000003'
-const CHAT = `private:${OWNER}#qq/adapter-onebot`
+const CHAT = `private:${OWNER}#onebot/adapter-onebot`
 const deferred = () => {
   let resolve
   const promise = new Promise((r) => {

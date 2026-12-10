@@ -64,7 +64,7 @@ function makeHub(t, overrides = {}) {
 test('没有注入门闸时：模块来源标记也不影响发送（完全惰性）', async (t) => {
   const { hub, sent } = makeHub(t)
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '你好',
     undefined,
     undefined,
@@ -83,7 +83,7 @@ test('注入门闸后：deny 时 sendText 返回 null（旧调用口语义不变
     return null
   })
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '主动闲聊',
     undefined,
     undefined,
@@ -93,13 +93,13 @@ test('注入门闸后：deny 时 sendText 返回 null（旧调用口语义不变
   assert.equal(r, null)
   assert.equal(sent.length, 0, '被拦的消息不能真的发出去')
   assert.equal(asked.sourceModule, 'tophub')
-  assert.equal(asked.chatId, 'private:10001#qq/adapter-onebot')
+  assert.equal(asked.chatId, 'private:10001#onebot/adapter-onebot')
 })
 
 test('不带 sourceModule 的内部发送不受门闸影响', async (t) => {
   const { hub, sent } = makeHub(t)
   hub.setOutboundGuard(() => null)
-  const r = await hub.sendText('private:10001#qq/adapter-onebot', '命令回执')
+  const r = await hub.sendText('private:10001#onebot/adapter-onebot', '命令回执')
   assert.equal(r.message_id, 'm1', '内部发送不该被主动发言策略拦')
   assert.equal(sent.length, 1)
 })
@@ -112,7 +112,7 @@ test('门闸放行时正常发送，且同一条消息只判一次（不重复�
     return { action: 'allow' }
   })
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '放行吧',
     undefined,
     undefined,
@@ -130,7 +130,7 @@ test('门闸自己抛错时按放行处理（治理故障不得阻断正常回�
     throw new Error('策略源炸了')
   })
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '照发',
     undefined,
     undefined,
@@ -145,7 +145,7 @@ test('sendSegments 出口层：模块直接调也过门闸', async (t) => {
   const { hub, sent } = makeHub(t)
   hub.setOutboundGuard(() => null)
   const r = await hub.sendSegments(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     [{ type: 'text', data: { text: '图' } }],
     '[图片]',
     { sourceModule: 'phone' },
@@ -158,14 +158,14 @@ test('setOutboundGuard(null) 可撤销门闸', async (t) => {
   const { hub, sent } = makeHub(t)
   hub.setOutboundGuard(() => null)
   assert.equal(
-    await hub.sendText('private:10001#qq/adapter-onebot', 'a', undefined, undefined, undefined, {
+    await hub.sendText('private:10001#onebot/adapter-onebot', 'a', undefined, undefined, undefined, {
       sourceModule: 'x',
     }),
     null,
   )
   hub.setOutboundGuard(null)
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     'b',
     undefined,
     undefined,
@@ -202,7 +202,7 @@ test('端到端：gate 档 + 策略源拒绝预算 → 模块发不出去', asyn
     }),
   )
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '主动私聊',
     undefined,
     undefined,
@@ -239,7 +239,7 @@ test('端到端：gate 档 + 策略源放行 → 正常发出', async (t) => {
     }),
   )
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '主动私聊',
     undefined,
     undefined,
@@ -261,7 +261,7 @@ test('端到端：pass 档（默认）时模块发送照旧、不被治理', asy
     svc.admit({ to: ask.chatId, moduleId: ask.sourceModule, origin: 'module' }),
   )
   const r = await hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '主动私聊',
     undefined,
     undefined,
@@ -302,7 +302,7 @@ test('tier 非法或缺失值：一律按 pass 处理（安全兜底，不拦任
       svc.admit({ to: ask.chatId, moduleId: ask.sourceModule, origin: 'module' }),
     )
     const r = await hub.sendText(
-      'private:10001#qq/adapter-onebot',
+      'private:10001#onebot/adapter-onebot',
       'x',
       undefined,
       undefined,
@@ -331,7 +331,7 @@ test('scopedHub：模块经 sendText 发送时身份是宿主绑定的 moduleId'
   })
   const core = makeScopedCore(hub)
   const scoped = scopeCoreForModule(core, 'phone')
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '手机逛逛')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '手机逛逛')
   assert.equal(r.message_id, 'm1')
   assert.equal(sent.length, 1)
   assert.equal(seen.length, 1, '只有 hub 门闸判了一次（包装层未注入服务时不额外判）')
@@ -369,7 +369,7 @@ test('scopedHub：注入服务后 gate 档被策略拒绝 → 返回 null 且不
   })
   const core = makeScopedCore(hub, svc)
   const scoped = scopeCoreForModule(core, 'douyin')
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '抖音日报')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '抖音日报')
   assert.equal(r, null, '被拦必须返回 null（旧真值语义）')
   assert.equal(sent.length, 0, '被拦的消息不能发出去')
   assert.deepEqual(reserveCalls, ['douyin'], '策略源看到的是宿主绑定的 moduleId')
@@ -400,7 +400,7 @@ test('scopedHub：模块在参数里伪造 moduleId/sourceModule 无效（身份
   const core = makeScopedCore(hub, svc)
   const scoped = scopeCoreForModule(core, 'real-module')
   await scoped.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     'hi',
     undefined,
     undefined,
@@ -422,7 +422,7 @@ test('scopedHub：pass 档（默认未配置）时模块发送照旧', async (t)
     return v.action === 'deny' ? v : { ...v, settle: () => {} }
   })
   const scoped = scopeCoreForModule(makeScopedCore(hub, svc), 'm')
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '旧行为')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '旧行为')
   assert.equal(r.message_id, 'm1')
   assert.equal(sent.length, 1)
 })
@@ -435,7 +435,7 @@ test('scopedHub：未注入 core.outbound 时完全不额外判定（惰性）',
     return { action: 'allow' }
   })
   const scoped = scopeCoreForModule(makeScopedCore(hub), 'm')
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', 'x')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', 'x')
   assert.equal(r.message_id, 'm1')
   assert.equal(sent.length, 1)
   assert.equal(guardCalls, 1, '只有 hub 的第二道保险判一次，包装层不加判定')
@@ -443,7 +443,7 @@ test('scopedHub：未注入 core.outbound 时完全不额外判定（惰性）',
 
 test('deliver 默认（不传 enginePolicy）：行为与改造前一致', async (t) => {
   const { hub, sent } = makeHub(t)
-  const r = await hub.deliver('private:10001#qq/adapter-onebot', '普通回复')
+  const r = await hub.deliver('private:10001#onebot/adapter-onebot', '普通回复')
   assert.equal(sent.length, 1)
   assert.equal(r?.failed ?? 0, 0)
 })
@@ -464,13 +464,13 @@ test('deliver 传 enginePolicy：策略源拒绝时不发；放行时发出并 c
     },
   }
 
-  const denied = await hub.deliver('private:10001#qq/adapter-onebot', '被拒的引擎消息', {
+  const denied = await hub.deliver('private:10001#onebot/adapter-onebot', '被拒的引擎消息', {
     enginePolicy: deny,
   })
   assert.equal(denied, undefined, '被拒时与 silent 同口径（undefined）')
   assert.equal(sent.length, 0)
 
-  const ok = await hub.deliver('private:10001#qq/adapter-onebot', '放行的引擎消息', {
+  const ok = await hub.deliver('private:10001#onebot/adapter-onebot', '放行的引擎消息', {
     enginePolicy: allow,
   })
   assert.equal(sent.length, 1, '放行后真的发出去')
@@ -488,7 +488,7 @@ test('deliver 的 enginePolicy 走『不指定』以外的分支时仍受总开�
       return { ok: true }
     },
   }
-  await hub.deliver('private:10001#qq/adapter-onebot', '总开关关着', { enginePolicy: policy })
+  await hub.deliver('private:10001#onebot/adapter-onebot', '总开关关着', { enginePolicy: policy })
   assert.equal(sent.length, 0, '总开关关着不能发')
   assert.equal(committed, 'failed', '没发出去要按 failed 结算（策略源据此退款）')
 })
@@ -498,7 +498,7 @@ test('api.proactive：宿主未注入服务时 available=false，submit 返回 u
   assert.equal(api.proactive.available, false)
   let out
   assert.doesNotThrow(() => {
-    out = api.proactive.submit({ itemId: 'i1', to: 'private:10001#qq/adapter-onebot', text: 'x' })
+    out = api.proactive.submit({ itemId: 'i1', to: 'private:10001#onebot/adapter-onebot', text: 'x' })
   })
   assert.deepEqual(out, { deliveryId: null, state: 'unsupported' })
   assert.equal(api.proactive.statusOf('dlv_x'), null)
@@ -525,7 +525,7 @@ test('api.proactive：注入服务后 submit 带上宿主绑定的 moduleId，�
   assert.equal(api.proactive.available, true)
   const r = await api.proactive.submit({
     itemId: 'i1',
-    to: 'private:10001#qq/adapter-onebot',
+    to: 'private:10001#onebot/adapter-onebot',
     text: 'x',
     moduleId: 'fake',
   })
@@ -544,7 +544,7 @@ test('api.proactive：注入服务后 submit 带上宿主绑定的 moduleId，�
   const second = await startProbeModule(t, { outbound: brokerSpy }, 'probe2')
   const sub = await second.api.proactive.submit({
     itemId: 'i1',
-    to: 'private:10001#qq/adapter-onebot',
+    to: 'private:10001#onebot/adapter-onebot',
     text: 'active',
   })
   assert.equal(sub.state, 'pending')
@@ -574,7 +574,7 @@ test('api.sendText：gate 档策略拒绝时返回 null，放行时发出并按�
     release: () => ({ ok: true }),
   })
   const first = await startProbeModule(t, { outbound: denied }, 'probe-deny')
-  assert.equal(first.api.sendText('private:10001#qq/adapter-onebot', '被拦的私聊'), null)
+  assert.equal(first.api.sendText('private:10001#onebot/adapter-onebot', '被拦的私聊'), null)
   assert.deepEqual(denials, ['probe-deny'], '身份由宿主绑定')
 
   const allowed = createOutboundPolicy({
@@ -598,7 +598,7 @@ test('api.sendText：gate 档策略拒绝时返回 null，放行时发出并按�
     release: () => ({ ok: true }),
   })
   const second = await startProbeModule(t, { outbound: allowed }, 'probe-ok')
-  assert.deepEqual(second.api.sendText('private:10001#qq/adapter-onebot', '放行的私聊'), {
+  assert.deepEqual(second.api.sendText('private:10001#onebot/adapter-onebot', '放行的私聊'), {
     message_id: 1,
   })
   assert.equal(second.sends.length, 1, '真的调到 hub')
@@ -612,7 +612,7 @@ test('api.sendText：默认未配置（pass 档）时行为完全不变', async 
     hooks: { fsSync: false },
   })
   const { api, sends } = await startProbeModule(t, { outbound: svc }, 'probe-pass')
-  assert.deepEqual(api.sendText('private:10001#qq/adapter-onebot', '旧行为'), { message_id: 1 })
+  assert.deepEqual(api.sendText('private:10001#onebot/adapter-onebot', '旧行为'), { message_id: 1 })
   assert.equal(sends.length, 1)
 })
 
@@ -645,11 +645,11 @@ test('broker 档：模块发主人纯文本改走宿主代发（scopedHub 路径
     'probe-broker',
   )
 
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '抖音日报来了')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '抖音日报来了')
   assert.ok(r, '代发成功要返回真值，旧调用方语义不变')
   assert.deepEqual(
     submitted,
-    [{ to: 'private:10001#qq/adapter-onebot', text: '抖音日报来了' }],
+    [{ to: 'private:10001#onebot/adapter-onebot', text: '抖音日报来了' }],
     '内容交给宿主代发器（引擎决断入口）',
   )
   assert.equal(sent.length, 0, 'broker 代发路径不应再直接调 hub')
@@ -684,7 +684,7 @@ const makeBroker = (t) => {
   const { hub, sent } = makeHub(t)
 
   const state = { inTurn: true }
-  hub.turnRunning = (chatId) => state.inTurn && chatId === 'private:10001#qq/adapter-onebot'
+  hub.turnRunning = (chatId) => state.inTurn && chatId === 'private:10001#onebot/adapter-onebot'
   const scopedFor = (id) =>
     scopeCoreForModule({ hub: { ...hub, subagentFor: () => () => 'ok' }, outbound: svc }, id)
   return { svc, counters, submitted, sent, state, scopedFor }
@@ -694,7 +694,7 @@ test('broker 档：白名单模块显式声明 turnNotice 时直发不经代发�
   const { counters, submitted, sent, state, scopedFor } = makeBroker(t)
   const scoped = scopedFor('imagegen')
   const r = await scoped.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '哟 憋半天是想要这款 行 给你画 别太兴奋',
     undefined,
     undefined,
@@ -708,7 +708,7 @@ test('broker 档：白名单模块显式声明 turnNotice 时直发不经代发�
 
   state.inTurn = false
   const r2 = await scoped.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '抖音日报来了',
     undefined,
     undefined,
@@ -716,7 +716,7 @@ test('broker 档：白名单模块显式声明 turnNotice 时直发不经代发�
     { turnNotice: true },
   )
   assert.ok(r2, '回合结束后的发送照旧走代发')
-  assert.deepEqual(submitted, [{ to: 'private:10001#qq/adapter-onebot', text: '抖音日报来了' }])
+  assert.deepEqual(submitted, [{ to: 'private:10001#onebot/adapter-onebot', text: '抖音日报来了' }])
   assert.equal(sent.length, 1, '代发路径不直接调 hub')
 })
 
@@ -725,7 +725,7 @@ test('broker 档：非白名单模块在她回合内仍受代发治理（闸门�
 
   const douyin = scopedFor('douyin')
   const r = await douyin.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '抖音日报来了',
     undefined,
     undefined,
@@ -735,7 +735,7 @@ test('broker 档：非白名单模块在她回合内仍受代发治理（闸门�
   assert.ok(r, '照旧走代发并返回真值')
   assert.deepEqual(
     submitted,
-    [{ to: 'private:10001#qq/adapter-onebot', text: '抖音日报来了' }],
+    [{ to: 'private:10001#onebot/adapter-onebot', text: '抖音日报来了' }],
     '仍进代发决断',
   )
   assert.equal(sent.length, 0, '非白名单模块不得在回合内直发')
@@ -745,11 +745,11 @@ test('broker 档：非白名单模块在她回合内仍受代发治理（闸门�
 test('broker 档：白名单模块不声明 turnNotice 时，回合内也照旧走代发', async (t) => {
   const { submitted, sent, scopedFor } = makeBroker(t)
   const scoped = scopedFor('imagegen')
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '抖音日报来了')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '抖音日报来了')
   assert.ok(r, '没声明就按普通主动发言处理')
   assert.deepEqual(
     submitted,
-    [{ to: 'private:10001#qq/adapter-onebot', text: '抖音日报来了' }],
+    [{ to: 'private:10001#onebot/adapter-onebot', text: '抖音日报来了' }],
     '未声明标记 → 走代发',
   )
   assert.equal(sent.length, 0)
@@ -788,7 +788,7 @@ test('broker 档：决断不发 + 日志口各种坏形态都不炸链路（2026
   for (const log of badLogs) {
     const core = { hub, outbound: svc, logger: log }
     const scoped = scopeCoreForModule(core, 'probe-badlog')
-    const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '决断不发的一条')
+    const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '决断不发的一条')
     assert.equal(
       r,
       null,
@@ -832,7 +832,7 @@ test('broker 档：代发本身抛异常也收敛成 null（异常路径不让�
     },
   }
   const scoped = scopeCoreForModule(core, 'probe-delegate-throw')
-  const r = await scoped.hub.sendText('private:10001#qq/adapter-onebot', '代发异常的一条')
+  const r = await scoped.hub.sendText('private:10001#onebot/adapter-onebot', '代发异常的一条')
   assert.equal(r, null, '代发抛异常收敛为 null')
 })
 
@@ -859,9 +859,9 @@ test('broker 档：群聊 / 朋友私聊不走代发（保持原路径）', asyn
     return true
   })
   const { api } = await startProbeModule(t, { outbound: svc }, 'probe-scope')
-  await api.sendText('group:555#qq/adapter-onebot', '群里说话')
+  await api.sendText('group:555#onebot/adapter-onebot', '群里说话')
   assert.equal(submitted.length, 0, '群消息不代发')
-  await api.sendText('private:20000#qq/adapter-onebot', '给朋友')
+  await api.sendText('private:20000#onebot/adapter-onebot', '给朋友')
   assert.equal(submitted.length, 0, '朋友私聊不代发')
 })
 
@@ -888,7 +888,7 @@ test('gate 档：模块快捷发送保持原样（只判定放行，不改走代
     return true
   })
   const { api, sends } = await startProbeModule(t, { outbound: svc }, 'probe-gate')
-  const r = await api.sendText('private:10001#qq/adapter-onebot', 'gate 档直发')
+  const r = await api.sendText('private:10001#onebot/adapter-onebot', 'gate 档直发')
   assert.deepEqual(r, { message_id: 1 }, 'gate 档照旧直接调 hub')
   assert.equal(sends.length, 1, 'gate 档不代发')
   assert.equal(submitted.length, 0)
@@ -916,7 +916,7 @@ test('broker 档：图片（无可审文本）被策略源拒绝也照发（识�
     release: () => ({ ok: true }),
   })
   const { api } = await startProbeModule(t, { outbound: svc }, 'probe-img-quiet')
-  const r = await api.sendImage('private:10001#qq/adapter-onebot', 'base64://abc')
+  const r = await api.sendImage('private:10001#onebot/adapter-onebot', 'base64://abc')
   assert.deepEqual(r, { message_id: 3 }, '策略源说不发，图片也直发出去（识别不了就直发）')
   assert.equal(reserves, 0, '直发口径不进门闸、不碰策略源')
 })
@@ -951,7 +951,7 @@ test('broker 档：放行的图片发送不占策略源额度（与代发同口�
     },
   })
   const { api } = await startProbeModule(t, { outbound: svc }, 'probe-img-release')
-  const r = await api.sendFile('private:10001#qq/adapter-onebot', 'C:/a.zip')
+  const r = await api.sendFile('private:10001#onebot/adapter-onebot', 'C:/a.zip')
   assert.deepEqual(r, { message_id: 4 }, '图片照常发出')
   assert.equal(reserves.length, 0, '直发口径不 reserve（不占额度）')
   assert.equal(commits.length, 0)
@@ -976,7 +976,7 @@ test('broker 档：纯文本被策略源拒绝仍拦下（文本走门闸 + 代�
     release: () => ({ ok: true }),
   })
   const { api, sends } = await startProbeModule(t, { outbound: svc }, 'probe-text-deny')
-  const r = await api.sendText('private:10001#qq/adapter-onebot', '主动私聊主人')
+  const r = await api.sendText('private:10001#onebot/adapter-onebot', '主动私聊主人')
   assert.equal(r, null, '纯文本被拒仍返回 null（旧真值语义）')
   assert.equal(sends.length, 0, '纯文本不能绕过门闸直发')
 })
@@ -999,7 +999,7 @@ test('gate 档：图片被策略源拒绝仍拦下（直发口径只对 broker �
     release: () => ({ ok: true }),
   })
   const { api } = await startProbeModule(t, { outbound: svc }, 'probe-img-gate')
-  const r = await api.sendImage('private:10001#qq/adapter-onebot', 'base64://abc')
+  const r = await api.sendImage('private:10001#onebot/adapter-onebot', 'base64://abc')
   assert.equal(r, null, 'gate 档的判定语义不变：拒绝就是不发')
 })
 
@@ -1025,7 +1025,7 @@ test('broker 档：图片发朋友（治理范围外）不触直发口径，照�
     release: () => ({ ok: true }),
   })
   const { api } = await startProbeModule(t, { outbound: svc }, 'probe-img-friend')
-  const r = await api.sendImage('private:20000#qq/adapter-onebot', 'base64://abc')
+  const r = await api.sendImage('private:20000#onebot/adapter-onebot', 'base64://abc')
   assert.deepEqual(r, { message_id: 3 }, '治理范围外（非主人私聊）admit 本就放行，照旧直发')
   assert.equal(reserves, 0, '范围外不 reserve（admit 的 out-of-scope 短路，行为不变）')
 })

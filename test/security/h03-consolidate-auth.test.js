@@ -56,24 +56,24 @@ test('H03：群聊整理不能按 ID 改写主人记忆', async () => {
     about: owner,
     aboutName: '主人',
     source: 'auto',
-    chatId: `private:${owner}#qq/adapter-onebot`,
+    chatId: `private:${owner}#onebot/adapter-onebot`,
   })
   ownerId = added.id
   const before = mem.list('').find((x) => x.id === ownerId)
   logs.set(day(), [
     {
-      chatId: `group:${group}#qq/adapter-onebot`,
+      chatId: `group:${group}#onebot/adapter-onebot`,
       who: '白',
       uid: '30000003',
       text: '今天天气不错',
     },
     {
-      chatId: `group:${group}#qq/adapter-onebot`,
+      chatId: `group:${group}#onebot/adapter-onebot`,
       who: '白',
       uid: '30000003',
       text: '我们去吃饭吧',
     },
-    { chatId: `group:${group}#qq/adapter-onebot`, who: '白', uid: '30000003', text: '就吃白米饭' },
+    { chatId: `group:${group}#onebot/adapter-onebot`, who: '白', uid: '30000003', text: '就吃白米饭' },
   ])
   await mem.consolidate({ includeToday: true })
   const after = mem.list('').find((x) => x.id === ownerId)

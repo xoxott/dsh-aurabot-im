@@ -52,7 +52,7 @@ function chatlogRows(dir) {
 test('主动发送成功：聊天流水有 bot 行（带 proactive），桥接记下原文', async (t) => {
   const s = await setup(t)
   const r = await s.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '刷到个视频，挺有意思的\nhttps://b23.tv/abc',
     undefined,
     undefined,
@@ -61,12 +61,12 @@ test('主动发送成功：聊天流水有 bot 行（带 proactive），桥接�
   )
   assert.equal(r.message_id, 42)
   assert.equal(s.calls.length, 1)
-  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#qq/adapter-onebot'), [
+  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#onebot/adapter-onebot'), [
     '刷到个视频，挺有意思的\nhttps://b23.tv/abc',
   ])
   const rows = chatlogRows(s.dir).filter((x) => x.who === 'bot')
   assert.equal(rows.length, 1)
-  assert.equal(rows[0].chatId, 'private:10001#qq/adapter-onebot')
+  assert.equal(rows[0].chatId, 'private:10001#onebot/adapter-onebot')
   assert.equal(rows[0].proactive, 'bili')
   assert.equal(rows[0].via, undefined, '不占 via —— 那是记忆模块的平台字段')
   assert.match(rows[0].text, /刷到个视频/)
@@ -74,15 +74,15 @@ test('主动发送成功：聊天流水有 bot 行（带 proactive），桥接�
 
 test('不带 proactive 的发送（聊天回合自己回复）不重复记账', async (t) => {
   const s = await setup(t)
-  await s.hub.sendText('private:10001#qq/adapter-onebot', '普通回复')
-  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#qq/adapter-onebot'), [])
+  await s.hub.sendText('private:10001#onebot/adapter-onebot', '普通回复')
+  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#onebot/adapter-onebot'), [])
   assert.equal(chatlogRows(s.dir).filter((x) => x.who === 'bot').length, 0)
 })
 
 test('总开关关闭：同样不记', async (t) => {
   const s = await setup(t, { enabled: false })
   await s.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '发不出去的话',
     undefined,
     undefined,
@@ -90,7 +90,7 @@ test('总开关关闭：同样不记', async (t) => {
     { proactive: true, proactiveCause: 'bili' },
   )
   assert.equal(s.calls.length, 0)
-  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#qq/adapter-onebot'), [])
+  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#onebot/adapter-onebot'), [])
 })
 
 test('发送失败：不记（失败的话不能算说过）', async (t) => {
@@ -100,7 +100,7 @@ test('发送失败：不记（失败的话不能算说过）', async (t) => {
     },
   })
   const r = await s.hub.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '发失败的话',
     undefined,
     undefined,
@@ -108,14 +108,14 @@ test('发送失败：不记（失败的话不能算说过）', async (t) => {
     { proactive: true, proactiveCause: 'bili' },
   )
   assert.equal(r, null)
-  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#qq/adapter-onebot'), [])
+  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#onebot/adapter-onebot'), [])
   assert.equal(chatlogRows(s.dir).filter((x) => x.who === 'bot').length, 0)
 })
 
 test('群分享：发到群成功后群会话也有留痕，proactiveCause 能区分来源', async (t) => {
   const s = await setup(t)
   await s.hub.sendText(
-    'group:644343678#qq/adapter-onebot',
+    'group:644343678#onebot/adapter-onebot',
     '这条挺有意思，分享给你们',
     undefined,
     undefined,
@@ -123,11 +123,11 @@ test('群分享：发到群成功后群会话也有留痕，proactiveCause 能�
     { proactive: true, proactiveCause: 'bili-groupshare' },
   )
   assert.equal(s.calls[0].action, 'send_group_msg')
-  assert.deepEqual(s.hub.saidElsewhereOf('group:644343678#qq/adapter-onebot'), [
+  assert.deepEqual(s.hub.saidElsewhereOf('group:644343678#onebot/adapter-onebot'), [
     '这条挺有意思，分享给你们',
   ])
   const rows = chatlogRows(s.dir).filter((x) => x.who === 'bot')
-  assert.equal(rows[0].chatId, 'group:644343678#qq/adapter-onebot')
+  assert.equal(rows[0].chatId, 'group:644343678#onebot/adapter-onebot')
   assert.equal(rows[0].proactive, 'bili-groupshare')
 })
 
@@ -137,19 +137,19 @@ test('主动发图：留痕记成 [图片]（路径直发）', async (t) => {
   writeFileSync(png, 'not-a-real-png')
   t.after(() => cleanupDir(dir))
   const s = await setup(t, { files: { imageByPath: true } })
-  const r = await s.hub.sendImage('private:10001#qq/adapter-onebot', png, undefined, undefined, {
+  const r = await s.hub.sendImage('private:10001#onebot/adapter-onebot', png, undefined, undefined, {
     proactive: true,
     proactiveCause: 'bili',
   })
   assert.equal(r.message_id, 42)
-  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#qq/adapter-onebot'), ['[图片]'])
+  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#onebot/adapter-onebot'), ['[图片]'])
 })
 
 test('桥接只留最近 5 条（和 noteSaid / deliver 一致的窗口）', async (t) => {
   const s = await setup(t)
   for (let i = 1; i <= 7; i++) {
     await s.hub.sendText(
-      'private:10001#qq/adapter-onebot',
+      'private:10001#onebot/adapter-onebot',
       `第 ${i} 条`,
       undefined,
       undefined,
@@ -157,7 +157,7 @@ test('桥接只留最近 5 条（和 noteSaid / deliver 一致的窗口）', asy
       { proactive: true, proactiveCause: 'bili' },
     )
   }
-  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#qq/adapter-onebot'), [
+  assert.deepEqual(s.hub.saidElsewhereOf('private:10001#onebot/adapter-onebot'), [
     '第 3 条',
     '第 4 条',
     '第 5 条',
@@ -198,7 +198,7 @@ test('重启后从聊天流水回捞：换一个 hub 实例也认得上一条主
     })
   const first = mk()
   await first.sendText(
-    'private:10001#qq/adapter-onebot',
+    'private:10001#onebot/adapter-onebot',
     '刚才分享的视频',
     undefined,
     undefined,
@@ -208,17 +208,17 @@ test('重启后从聊天流水回捞：换一个 hub 实例也认得上一条主
   first.dispose()
   second = mk()
   assert.deepEqual(
-    second.saidElsewhereOf('private:10001#qq/adapter-onebot'),
+    second.saidElsewhereOf('private:10001#onebot/adapter-onebot'),
     [],
     '新进程内存里本来是空的',
   )
   assert.deepEqual(
-    second.proactiveHistoryOf('private:10001#qq/adapter-onebot'),
+    second.proactiveHistoryOf('private:10001#onebot/adapter-onebot'),
     ['刚才分享的视频'],
     '能从流水回捞',
   )
   assert.deepEqual(
-    second.proactiveHistoryOf('private:10001#qq/adapter-onebot'),
+    second.proactiveHistoryOf('private:10001#onebot/adapter-onebot'),
     [],
     '同一批只补一次',
   )

@@ -49,7 +49,7 @@ const localDay = (at = Date.now()) => {
 test('同一天的流水写入后立即可读', async (t) => {
   const hub = await setup(t)
   const day = localDay()
-  assert.equal(await hub.logChat('private:1#qq/adapter-onebot', '用户', '第一条', '1'), true)
+  assert.equal(await hub.logChat('private:1#onebot/adapter-onebot', '用户', '第一条', '1'), true)
   const first = hub.chatLogOf(day)
   const second = hub.chatLogOf(day)
   assert.equal(first.length, 1)
@@ -58,7 +58,7 @@ test('同一天的流水写入后立即可读', async (t) => {
     ['第一条'],
   )
 
-  assert.equal(await hub.logChat('private:1#qq/adapter-onebot', '用户', '第二条', '1'), true)
+  assert.equal(await hub.logChat('private:1#onebot/adapter-onebot', '用户', '第二条', '1'), true)
   const third = hub.chatLogOf(day)
   assert.equal(third.length, 2)
   assert.deepEqual(
@@ -70,7 +70,7 @@ test('同一天的流水写入后立即可读', async (t) => {
 test('忘记和删除流水立即生效', async (t) => {
   const hub = await setup(t)
   const day = localDay()
-  await hub.logChat('private:9#qq/adapter-onebot', '用户', '这句话以后别记住', '9')
+  await hub.logChat('private:9#onebot/adapter-onebot', '用户', '这句话以后别记住', '9')
   const before = hub.chatLogOf(day)
   assert.equal(before.length, 1)
 
@@ -159,8 +159,8 @@ test('不同天的流水互不串数据', async (t) => {
   const now = Date.now()
   const yesterday = localDay(now - 86400_000)
   const today = localDay(now)
-  await hub.logChat('private:1#qq/adapter-onebot', '用户', '昨天的话', '1', { at: now - 86400_000 })
-  await hub.logChat('private:1#qq/adapter-onebot', '用户', '今天的话', '1', { at: now })
+  await hub.logChat('private:1#onebot/adapter-onebot', '用户', '昨天的话', '1', { at: now - 86400_000 })
+  await hub.logChat('private:1#onebot/adapter-onebot', '用户', '今天的话', '1', { at: now })
   const a = hub.chatLogOf(yesterday)
   const b = hub.chatLogOf(today)
   assert.deepEqual(

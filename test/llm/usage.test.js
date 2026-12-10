@@ -24,9 +24,9 @@ afterEach(async () => {
   cleanupDir(dir)
 })
 test('四类 Token 不重叠相加；命中率按输入总量加权，不平均每轮百分比', async () => {
-  u.recordUsage({ chat: 'group:1#qq/adapter-onebot', usage: sample, at: now })
+  u.recordUsage({ chat: 'group:1#onebot/adapter-onebot', usage: sample, at: now })
   u.recordUsage({
-    chat: 'group:1#qq/adapter-onebot',
+    chat: 'group:1#onebot/adapter-onebot',
     usage: { inputTokens: 1000, outputTokens: 20 },
     at: now,
   })
@@ -77,7 +77,7 @@ test('全部对话展示，不再截断前12；后台未归属量不丢失', asy
 })
 test('settlement替换、重试累计、失败流用量、压缩和重复事件；重启后仍去重', async () => {
   const e = (seq, type, data) =>
-    u.recordSessionUsage('s', 'group:1#qq/adapter-onebot', { seq, type, time: now + seq, data })
+    u.recordSessionUsage('s', 'group:1#onebot/adapter-onebot', { seq, type, time: now + seq, data })
   e(0, 'model/selection', { model: 'm', provider: 'p' })
   e(1, 'assistant/attempt', {
     turn: 1,
@@ -146,10 +146,10 @@ test('同一次调用的最终零值可以更正先前的正值', async () => {
     type: 'assistant/message',
     data: { turn: 1, step: 0, usage },
   })
-  u.recordSessionUsage('s', 'private:1#qq/adapter-onebot', event(1, sample))
+  u.recordSessionUsage('s', 'private:1#onebot/adapter-onebot', event(1, sample))
   u.recordSessionUsage(
     's',
-    'private:1#qq/adapter-onebot',
+    'private:1#onebot/adapter-onebot',
     event(2, { inputTokens: 0, outputTokens: 0 }),
   )
   assert.equal((await report()).current.totalTokens, 0)

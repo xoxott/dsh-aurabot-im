@@ -189,7 +189,7 @@ test('非白名单旁听写入带群和作者的文字，但 @ / 命令也不触
     }),
   )
   assert.equal((await s.rows()).length, 2)
-  assert.equal((await s.rows())[0].chatId, `group:${G}#qq/adapter-onebot`)
+  assert.equal((await s.rows())[0].chatId, `group:${G}#onebot/adapter-onebot`)
   assert.equal((await s.rows())[0].uid, U)
   assert.equal((await s.rows())[0].text, '我喜欢白米饭')
   assert.deepEqual((await s.rows())[0].interaction, undefined)
@@ -268,7 +268,7 @@ test('旁听流水进入现有记忆整理并保留群作用域，不开聊天�
   assert.equal(transcripts.length, 1)
   assert.ok(transcripts[0].includes('公园野餐'))
   const fact = mem.list('公园野餐')[0]
-  assert.equal(fact.chatId, `group:${G}#qq/adapter-onebot`)
+  assert.equal(fact.chatId, `group:${G}#onebot/adapter-onebot`)
   assert.equal(fact.scope, 'group')
   assert.equal(s.fake.agents.size, 0)
   assert.equal(checkAllowed(s.cfg, { kind: 'group', groupId: G }).allowed, false)

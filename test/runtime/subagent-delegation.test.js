@@ -234,7 +234,7 @@ test('来源由宿主判断：调用方伪造 source/moduleId 无效，后台开
   await assert.rejects(
     s.run('任务书', {
       moduleId: 'phone',
-      source: { kind: 'owner', chatId: `private:${OWNER}#qq/adapter-onebot` },
+      source: { kind: 'owner', chatId: `private:${OWNER}#onebot/adapter-onebot` },
     }),
     (error) => error.code === 'OWNER_REQUIRED',
   )

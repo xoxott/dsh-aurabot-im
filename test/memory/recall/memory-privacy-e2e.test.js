@@ -63,10 +63,10 @@ before(async () => {
       enabled: true,
       setupDone: true,
       persona: { current: 'dafeiyu' },
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
-        groups: [G555, G556].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+        groups: [G555, G556].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
       },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: {
@@ -100,7 +100,7 @@ before(async () => {
     about: OWNER,
     aboutName: '主人',
     source: 'tool',
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
     importance: 0.9,
   })
   await api.memory.add({
@@ -108,13 +108,13 @@ before(async () => {
     about: GUEST,
     aboutName: '群友小七',
     source: 'auto',
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
     importance: 0.9,
   })
   await api.memory.add({
     text: CANARY.ownerDiary,
     source: 'diary',
-    chatId: `private:${OWNER}#qq/adapter-onebot`,
+    chatId: `private:${OWNER}#onebot/adapter-onebot`,
     importance: 0.8,
   })
   await api.memory.add({
@@ -122,7 +122,7 @@ before(async () => {
     about: GUEST,
     aboutName: '群友小七',
     source: 'auto',
-    chatId: `group:${G556}#qq/adapter-onebot`,
+    chatId: `group:${G556}#onebot/adapter-onebot`,
     importance: 0.9,
   })
   await api.memory.add({
@@ -130,7 +130,7 @@ before(async () => {
     about: GUEST,
     aboutName: '群友小七',
     source: 'auto',
-    chatId: `group:${G555}#qq/adapter-onebot`,
+    chatId: `group:${G555}#onebot/adapter-onebot`,
     importance: 0.8,
   })
   await api.memory.add({
@@ -138,7 +138,7 @@ before(async () => {
     scope: 'group',
     selfId: '20000002',
     personaId: 'dafeiyu',
-    chatId: `group:${G555}#qq/adapter-onebot`,
+    chatId: `group:${G555}#onebot/adapter-onebot`,
     source: 'auto',
     importance: 0.8,
   })
@@ -147,7 +147,7 @@ before(async () => {
     about: GUEST,
     aboutName: '群友小七',
     source: 'tool',
-    chatId: `private:${GUEST}#qq/adapter-onebot`,
+    chatId: `private:${GUEST}#onebot/adapter-onebot`,
     importance: 0.8,
   })
 })
@@ -212,7 +212,7 @@ test('F2：群聊 recall_memory 不返回主人私聊/别的群的记忆，也�
     about: OTHER,
     aboutName: '某人2',
     source: 'auto',
-    chatId: `group:${G556}#qq/adapter-onebot`,
+    chatId: `group:${G556}#onebot/adapter-onebot`,
     importance: 0.9,
   })
   const turn = await nextTurn(() =>
@@ -244,7 +244,7 @@ test('F1：主人私聊仍能回忆全部（不受影响）', async () => {
   const prompt = promptOf(turn)
 
   const hits = await api.memory.recall('密码 外卖 篮球 欠钱 周六 私事 500 你怎么看', {
-    where: `private:${OWNER}#qq/adapter-onebot`,
+    where: `private:${OWNER}#onebot/adapter-onebot`,
     includeGroup: true,
     limit: 20,
   })

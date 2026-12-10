@@ -28,7 +28,7 @@ const OWNER = '10000001'
 const GUEST = '10000002'
 const DAY = 86400_000
 const log = { info() {}, warn() {}, debug() {} }
-const ownerChat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` }
+const ownerChat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` }
 const date = (y, m = 1, d = 1) => new Date(y, m - 1, d).getTime()
 const dayKey = (at) => {
   const d = new Date(at)
@@ -86,7 +86,7 @@ function setup(t, options = {}) {
   return { mem, make, cfg, calls, rows, hub, dsh, state, seed }
 }
 
-const addPair = (mem, about = OWNER, chatId = `private:${OWNER}#qq/adapter-onebot`) => {
+const addPair = (mem, about = OWNER, chatId = `private:${OWNER}#onebot/adapter-onebot`) => {
   const a = mem.add({ text: '小明喜欢摄影', about, chatId })
   const b = mem.add({ text: '小明喜欢摄影，周末背着相机去公园拍鸟记录迁徙', about, chatId })
   assert.ok(a.id && b.id)
@@ -390,7 +390,7 @@ test('相关召回可以带无关键词的另一条，但不绕过聊天/人物/
     id,
     text,
     about: GUEST,
-    chatId: `private:${GUEST}#qq/adapter-onebot`,
+    chatId: `private:${GUEST}#onebot/adapter-onebot`,
     at: now,
     saidAt: now,
     importance: 0.9,
@@ -400,20 +400,20 @@ test('相关召回可以带无关键词的另一条，但不绕过聊天/人物/
     item('seed', '相机', { related: ['safe', 'private', 'owner', 'group', 'outdated'] }),
     item('safe', '周末会去湿地看鸟', { related: ['seed'] }),
     item('private', '私聊密码线索', {
-      chatId: `private:${OWNER}#qq/adapter-onebot`,
+      chatId: `private:${OWNER}#onebot/adapter-onebot`,
       related: ['seed'],
     }),
     item('owner', '主人的私事', { about: OWNER, related: ['seed'] }),
     item('group', '群里的公共事', {
       scope: 'group',
       about: '',
-      chatId: 'group:999#qq/adapter-onebot',
+      chatId: 'group:999#onebot/adapter-onebot',
       related: ['seed'],
     }),
     item('outdated', '已经结束的近况', { invalidAt: now, validUntil: now, related: ['seed'] }),
   ])
   const opts = {
-    where: `private:${GUEST}#qq/adapter-onebot`,
+    where: `private:${GUEST}#onebot/adapter-onebot`,
     about: GUEST,
     onlyAbout: [GUEST],
     requireAbout: true,
@@ -426,7 +426,7 @@ test('相关召回可以带无关键词的另一条，但不绕过聊天/人物/
   )
   assert.equal(mem.recall('相机', { ...opts, limit: 1 }).length, 1)
   const hint = mem.recallHint(
-    { kind: 'private', userId: GUEST, chatId: `private:${GUEST}#qq/adapter-onebot` },
+    { kind: 'private', userId: GUEST, chatId: `private:${GUEST}#onebot/adapter-onebot` },
     '相机',
   )
   assert.match(hint, /湿地看鸟/)
@@ -542,7 +542,7 @@ test('时间轴类型和平台筛选使用 meta.platform / via 汇总，路由�
       {
         id: 'old-via',
         kind: 'gist',
-        chatId: 'group:999#qq/adapter-onebot',
+        chatId: 'group:999#onebot/adapter-onebot',
         level: 2,
         text: '相处愉快',
         at: Date.now() - 1000,

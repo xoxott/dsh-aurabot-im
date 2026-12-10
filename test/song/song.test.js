@@ -255,11 +255,11 @@ test('点歌前置检查：没打开、没装好、没说歌名', () => {
     sendVoiceFile: async () => {},
   })
   assert.match(
-    s.request({ song: '小幸运', chatId: 'private:1#qq/adapter-onebot' }).message,
+    s.request({ song: '小幸运', chatId: 'private:1#onebot/adapter-onebot' }).message,
     /还没打开/,
   )
   cfg = normalize({ song: { ...cfg.song, enabled: true } })
-  const r = s.request({ song: '小幸运', chatId: 'private:1#qq/adapter-onebot' })
+  const r = s.request({ song: '小幸运', chatId: 'private:1#onebot/adapter-onebot' })
   assert.equal(r.ok, false)
   assert.match(r.message, /还没装好/)
   const st = s.status()
@@ -607,10 +607,10 @@ test('翻唱完成的心情原因带上当前聊天，避免原因在所有聊�
   nudgeMoodAfterSong(
     { nudge: (...args) => calls.push(args) },
     '小幸运',
-    'group:12345#qq/adapter-onebot',
+    'group:12345#onebot/adapter-onebot',
   )
-  assert.deepEqual(calls, [[8, '唱完了「小幸运」', 'group:12345#qq/adapter-onebot']])
-  assert.doesNotThrow(() => nudgeMoodAfterSong(null, '小幸运', 'private:1#qq/adapter-onebot'))
+  assert.deepEqual(calls, [[8, '唱完了「小幸运」', 'group:12345#onebot/adapter-onebot']])
+  assert.doesNotThrow(() => nudgeMoodAfterSong(null, '小幸运', 'private:1#onebot/adapter-onebot'))
 })
 
 test('本地翻唱脚本可在空环境中接收原曲，优先于第三方制作服务', async (t) => {

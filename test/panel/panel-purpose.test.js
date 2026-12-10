@@ -37,7 +37,7 @@ before(async () => {
       enabled: true,
       setupDone: true,
       modules: { 'adapter-onebot': { enabled: true } },
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       allow: { private: [OWNER], groups: [] },
       ext: {
         'adapter-onebot': {
@@ -110,7 +110,7 @@ test('面板代理 /panel/purpose/status：聚合 purpose，token 已脱敏', as
   assert.ok(!JSON.stringify(r).includes('a'.repeat(32)))
 })
 
-const account = { platform: 'qq', botId: 'adapter-onebot', selfId: BOT, type: 'private', id: OWNER }
+const account = { platform: 'onebot', botId: 'adapter-onebot', selfId: BOT, type: 'private', id: OWNER }
 const save = (patch) => call('/panel/purpose/config', { target: account, ...patch })
 
 test('调参需要当前账号，保存的时间仅属于所选实例和登录账号', async () => {

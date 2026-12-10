@@ -45,12 +45,12 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       allow: { private: [], groups: ['555', '556'] },
       inboundAccess: {
         limitGroups: true,
         limitPrivate: true,
-        groups: ['555', '556'].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+        groups: ['555', '556'].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
         privateUsers: [],
         blockedUsers: [],
         blockedGroups: [],

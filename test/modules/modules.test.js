@@ -105,10 +105,10 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [{ platform: 'qq', botId: 'adapter-onebot', id: OWNER }],
-        groups: [{ platform: 'qq', botId: 'adapter-onebot', id: '777' }],
+        privateUsers: [{ platform: 'onebot', botId: 'adapter-onebot', id: OWNER }],
+        groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: '777' }],
       },
       group: { interjectChance: 0 },
       ext: {
@@ -361,7 +361,7 @@ test('联动：开放接口要密钥，只能发给白名单，能调模块', as
   assert.ok(info.modules.some((m) => m.id === 'echo'))
   assert.equal(
     (
-      await fake.call('/open/send', { target: 'private:123#qq/adapter-onebot', text: 'x' }, h)
+      await fake.call('/open/send', { target: 'private:123#onebot/adapter-onebot', text: 'x' }, h)
     ).json().ok,
     false,
   )
@@ -545,7 +545,7 @@ test('模拟测试：消息、命令、她的回复都走一遍模块，但不�
 test('模拟测试不写真实聊天流水：不会凭空产生 10001 人物记忆', async () => {
   const rows = () => {
     return rowsOf(dataDir).filter((row) =>
-      JSON.stringify(row).includes('private:10001#qq/adapter-onebot'),
+      JSON.stringify(row).includes('private:10001#onebot/adapter-onebot'),
     )
   }
   assert.deepEqual(rows(), [], '测试开始前不应有 10001 流水')

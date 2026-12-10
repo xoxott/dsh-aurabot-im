@@ -77,7 +77,7 @@ function setup(t, lines, day = dateKey(new Date())) {
 }
 const linesOf = (n) =>
   Array.from({ length: n }, (_, i) => ({
-    chatId: `private:${10000001 + (i % 3)}#qq/adapter-onebot`,
+    chatId: `private:${10000001 + (i % 3)}#onebot/adapter-onebot`,
     who: '朋友',
     text: `消息-${i}-结束`,
   }))
@@ -130,7 +130,7 @@ test('某批失败时保留历史流水和成功批次，下次从失败批次�
 })
 
 test('一个聊天超出三段时按 80 行顺序提炼，最后一条也不遗漏', async (t) => {
-  const lines = linesOf(301).map((l) => ({ ...l, chatId: 'private:1#qq/adapter-onebot' }))
+  const lines = linesOf(301).map((l) => ({ ...l, chatId: 'private:1#onebot/adapter-onebot' }))
   const s = setup(t, lines)
   assert.equal((await s.make().consolidate({ includeToday: true })).ok, true)
   assert.deepEqual(
@@ -171,12 +171,12 @@ test('模型输出不完整时不推进进度，修复后重新提炼', async (t
 })
 
 test('单条聊天和只含机器人的批次也送去提炼，新增流水不会被已完成的窗口跳过', async (t) => {
-  const s = setup(t, [{ chatId: 'private:1#qq/adapter-onebot', who: 'bot', text: '消息-0-结束' }])
+  const s = setup(t, [{ chatId: 'private:1#onebot/adapter-onebot', who: 'bot', text: '消息-0-结束' }])
   const mem = s.make()
   await mem.consolidate({ includeToday: true })
   s.logs
     .get(s.day)
-    .push({ chatId: 'private:2#qq/adapter-onebot', who: '朋友', text: '消息-1-结束' })
+    .push({ chatId: 'private:2#onebot/adapter-onebot', who: '朋友', text: '消息-1-结束' })
   await mem.consolidate({ includeToday: true })
   assert.deepEqual(ids(s.calls), [0, 1])
 })

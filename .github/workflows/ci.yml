@@ -41,7 +41,10 @@ jobs:
         run: pnpm run build
 
       - name: 测试（第 ${{ matrix.shard }} 片，共 ${{ matrix.total }} 片）
-        run: pnpm test --test-shard=${{ matrix.shard }}/${{ matrix.total }}
+        # --test-force-exit：套件跑完还有计时器/连接没释放时 node --test 会一直挂着，
+        #   之前四个分片都被 20 分钟超时杀掉就是这个原因。
+        # --test-timeout：单个用例卡死时按超时失败，而不是拖死整个分片。
+        run: pnpm test --test-shard=${{ matrix.shard }}/${{ matrix.total }} --test-force-exit --test-timeout=120000
 
   check:
     name: 类型检查

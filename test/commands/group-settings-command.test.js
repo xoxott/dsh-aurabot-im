@@ -11,7 +11,7 @@ const OWNER = '10000001',
   G = '30000003',
   H = '40000004',
   OTHER = '10000002'
-const owner = { kind: 'private', userId: OWNER, platform: 'qq', botId: 'adapter-onebot' }
+const owner = { kind: 'private', userId: OWNER, platform: 'onebot', botId: 'adapter-onebot' }
 const room = (id, platform = owner.platform) => JSON.stringify([platform, 'group', id])
 function setup(patch = {}) {
   let cfg = normalize({
@@ -250,7 +250,7 @@ test('所有群查询分页明确、包含非白名单群，查询不改暂停�
       group_id: String(30000000 + n),
       group_name: '测试\n群',
     })).reverse()
-  x.deps.mutes.until = (id) => (id === `group:${G}#qq/adapter-onebot` ? 0 : undefined)
+  x.deps.mutes.until = (id) => (id === `group:${G}#onebot/adapter-onebot` ? 0 : undefined)
   const first = await x.run('查看 全部')
   assert.match(first, /共 12 个群，第 1\/2 页/)
   assert.match(first, /下一页：\/群设置 查看 全部 2/)

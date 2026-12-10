@@ -59,7 +59,7 @@ test('#31 商城表情：收进来记住 emoji_id / 包 id / key，发出去按�
       key: 'k3y',
     },
   }
-  const r = await store.collect(fromOneBot([market])[0], 'group:1#qq/adapter-onebot')
+  const r = await store.collect(fromOneBot([market])[0], 'group:1#onebot/adapter-onebot')
   assert.equal(r.ok, true, r.reason)
   const item = store.library().items.find((i) => i.metadata['qq:emoji'])
   const el = store.elementFor({ ...item, name: '开心' })
@@ -80,7 +80,7 @@ test('#31 商城表情：收进来记住 emoji_id / 包 id / key，发出去按�
     type: 'image',
     data: { url: 'base64://' + gif(2).toString('base64'), sub_type: 1 },
   }
-  assert.equal((await store.collect(fromOneBot([plain])[0], 'group:1#qq/adapter-onebot')).ok, true)
+  assert.equal((await store.collect(fromOneBot([plain])[0], 'group:1#onebot/adapter-onebot')).ok, true)
   const p = store.library().items.find((i) => !i.metadata['qq:emoji'])
   const [ps] = toOneBot(store.elementFor(p))
   assert.equal(ps.data.sub_type, 1)
@@ -97,7 +97,7 @@ test('#31 面板改名字 / 标签：去掉 #、去重、最多 5 个，名字�
   })
   await store.collect(
     { type: 'image', attrs: { url: 'base64://' + gif(3).toString('base64'), sticker: true } },
-    'private:1#qq/adapter-onebot',
+    'private:1#onebot/adapter-onebot',
   )
   const md5 = store.library().items[0].md5
   const r = store.rename(md5, '  一个特别特别长的表情名字超过十二个字  ', [

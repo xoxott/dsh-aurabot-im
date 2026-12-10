@@ -36,8 +36,8 @@ writeFileSync(
   JSON.stringify({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
-    inboundAccess: { groups: [{ platform: 'qq', botId: 'adapter-onebot', id: String(GROUP) }] },
+    owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+    inboundAccess: { groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: String(GROUP) }] },
     modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
     ext: { 'adapter-onebot': { selfId: BOT, wsUrl: mock.wsUrl, wsToken: mock.token } },
     voice: { enabled: false },

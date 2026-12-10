@@ -163,7 +163,7 @@ for (const backend of ['json', 'sqlite']) {
             id: `cluster-${group}-${i}`,
             text: `小明和朋友一起练习手作，留下了作品${i}`,
             source: ['auto', 'event', 'diary'][i % 3],
-            chatId: `group:${700 + group}#qq/adapter-onebot`,
+            chatId: `group:${700 + group}#onebot/adapter-onebot`,
             at: Date.now() - (20 + i) * DAY,
           })
       for (const source of ['tool', 'panel', 'import'])
@@ -172,7 +172,7 @@ for (const backend of ['json', 'sqlite']) {
           id: source,
           source,
           text: `手动保留的${source}原文`,
-          chatId: 'group:700#qq/adapter-onebot',
+          chatId: 'group:700#onebot/adapter-onebot',
         })
       state.items.push({
         ...template,
@@ -180,7 +180,7 @@ for (const backend of ['json', 'sqlite']) {
         source: 'auto',
         tier: 'core',
         text: '一直保留的重要印象',
-        chatId: 'group:700#qq/adapter-onebot',
+        chatId: 'group:700#onebot/adapter-onebot',
       })
       state.items.push({
         ...template,
@@ -188,7 +188,7 @@ for (const backend of ['json', 'sqlite']) {
         source: 'auto',
         tier: 0,
         text: '数字永久档也一直保留',
-        chatId: 'group:700#qq/adapter-onebot',
+        chatId: 'group:700#onebot/adapter-onebot',
       })
       const dir = setup(t, state, backend === 'json')
       const cfg = normalize({

@@ -16,7 +16,7 @@ import { cleanupDir } from '../helpers/cleanup.js'
 
 const OWNER = '10000001'
 const selfId = '20000002'
-const target = { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: OWNER }
+const target = { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: OWNER }
 const roomDir = createHash('sha256')
   .update(JSON.stringify([selfId, targetKey(target)]))
   .digest('hex')
@@ -35,9 +35,9 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+        privateUsers: [OWNER].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
       },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: {
@@ -75,7 +75,7 @@ const shokoDir = (...parts) => dataPath('persona-data', 'shoko', ...parts)
 const turn = async () => {
   return api.modules.contextFor({
     target,
-    chat: { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` },
+    chat: { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` },
     sessionId: 's',
   })
 }
@@ -87,7 +87,7 @@ const drives = (dir, need) => {
 
 test('心情按机器人（platform + botId）隔离：不同机器人的心情与存储文件互不串扰', async () => {
   assert.equal(api.getConfig().persona.dataOwner, 'dafeiyu')
-  const botA = { platform: 'qq', botId: 'adapter-onebot' }
+  const botA = { platform: 'onebot', botId: 'adapter-onebot' }
   const botB = { platform: 'qq', botId: 'bot-shoko' }
   api.mood.nudge(20, '主人夸她可爱', '', botA)
   assert.match(api.mood.state(botA).reason, /主人夸她可爱/)
@@ -124,7 +124,7 @@ test('「心里想要」通过系统提醒注入，不进静态系统提示词�
     [{ type: 'text', text: '【私聊】主人：在吗' }],
     {
       target,
-      chat: { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` },
+      chat: { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` },
       sessionId: 's',
     },
   )

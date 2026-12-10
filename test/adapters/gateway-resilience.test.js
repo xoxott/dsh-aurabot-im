@@ -58,7 +58,7 @@ test('重试用完还失败：报错里写清楚连不上网关（不像原来�
       () => h.c.call('send_private_msg', {}),
       (err) => {
         assert.ok(err instanceof OneBotError)
-        assert.match(err.message, /连不上 QQ 网关/)
+        assert.match(err.message, /连不上 OneBot 网关/)
         assert.match(err.message, /ECONNREFUSED/)
         assert.equal(h.calls.length, 3, '一共试 3 次（初始 + 2 次重试）')
         return true
