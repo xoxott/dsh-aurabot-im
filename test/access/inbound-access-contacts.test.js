@@ -13,8 +13,10 @@ test('白名单 UI：从 /permissions/contacts 读取好友与群', () => {
   assert.match(source, /loadContacts/, '选择机器人后应主动加载联系人')
 })
 
-test('白名单 UI：目标输入有候选列表，可显示名字', () => {
-  assert.match(source, /<datalist/, 'ID 输入应带候选列表')
+test('白名单 UI：目标选择是可搜索下拉（不是原生 datalist）', () => {
+  // datalist 在自定义 UI 里不渲染成下拉，用户只能盲填 ID
+  assert.doesNotMatch(source, /<datalist/, '不要用原生 datalist')
+  assert.match(source, /customOption/, '下拉要支持直接输入 ID')
   assert.match(source, /已选：/, '选中后应显示名称')
   assert.match(source, /nameOf\(rule\.id\)/, '规则行应优先显示名字而不是裸 ID')
 })

@@ -111,27 +111,37 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
         </label>
         <label>
           {target}
-          <input
-            className="ab-input"
+          {/*
+            用项目自己的 Select（可搜索下拉）而不是原生 datalist：
+            datalist 在这个自定义 UI 里不会渲染成下拉，用户只能盲填 ID。
+            customOption 允许直接把任意 ID 粘进来，保留手动输入的能力。
+          */}
+          <Select
+            ariaLabel={target}
+            width={280}
             value={id}
-            maxLength={256}
-            required
-            list="ab-inbound-candidates"
             placeholder={
-              loading
-                ? '正在读取好友与群…'
-                : candidates.length
-                  ? '输入名字搜索，或直接填 ID'
-                  : '先选择机器人即可按名字选'
+              !selected
+                ? '先选择机器人'
+                : loading
+                  ? '正在读取好友与群…'
+                  : candidates.length
+                    ? '搜索名字，或直接输入 ID'
+                    : '没有可选对象，可直接输入 ID'
             }
-            onChange={(e) => setId(e.target.value)}
-            data-empty={(id ?? '') === '' || undefined}
+            options={candidates.map((c) => ({
+              value: c.id,
+              label: c.name || c.id,
+              desc: c.name && c.name !== c.id ? c.id : undefined,
+            }))}
+            customOption={(text) => {
+              const raw = text.trim()
+              return raw && raw.length <= 256 && !/[\p{Cc}]/u.test(raw)
+                ? { value: raw, label: raw, desc: '手动输入的 ID' }
+                : { value: '', label: '输入无效' }
+            }}
+            onChange={(next) => setId(String(next))}
           />
-          <datalist id="ab-inbound-candidates">
-            {candidates.map((c) => (
-              <option key={c.id} value={c.id} label={c.name} />
-            ))}
-          </datalist>
           {value && nameOf(value) ? <small className="ab-muted">已选：{nameOf(value)}</small> : null}
         </label>
         <button type="submit" className="ab-btn" disabled={!add}>
