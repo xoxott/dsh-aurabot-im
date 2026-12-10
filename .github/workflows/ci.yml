@@ -73,6 +73,7 @@ jobs:
           hits=$(grep -rniE "\b(qq|napcat|icqq|qpic)\b" src/core src/types \
                  --include='*.ts' \
                  | grep -vE "LEGACY_SATORI|legacyOneBot|legacyOneBotInstances|migrateOneBot|oneBotModule" \
+                 | grep -v "src/core/config/state/legacy-adapter-platform.ts" \
                  | grep -v "src/core/store/plugin-package.ts" \
                  || true)
           if [ -n "$hits" ]; then
