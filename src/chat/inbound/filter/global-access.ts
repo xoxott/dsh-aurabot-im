@@ -148,6 +148,14 @@ export function listMembership(
     gate.allBots?.some((row) => row.platform === bot.platform && row.botId === bot.id)
   )
     return 'whitelisted'
+  // 「允许机器人的所有会话」这个开关：界面上写的是 limitPrivate / limitGroups，
+  // 但之前后端没人消费它们，导致开关完全无效——关掉保存成功、实际仍然只认白名单。
+  // 这里按平台级设置优先、其次全局设置来决定是否放行整类会话。
+  const wideOpen =
+    message.type === 'private'
+      ? (local?.limitPrivate ?? gate.limitPrivate) === false
+      : (local?.limitGroups ?? gate.limitGroups) === false
+  if (wideOpen) return 'whitelisted'
   const listedHere =
     message.type === 'private'
       ? gate.privateUsers.some((rule) => inScope(rule) && rule.id === message.userId)
