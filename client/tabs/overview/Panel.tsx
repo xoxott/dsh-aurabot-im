@@ -4,6 +4,7 @@ import {
   accountName,
   isAccountEnabled,
   platformLabel,
+  botPlatformLabel,
   STATUS_TEXT,
 } from '../../core/ui/bot-account.ts'
 import {
@@ -633,7 +634,7 @@ function Stage({ st, version, go, runState, toggleRuntime }) {
             <div className="ab-stage-who">
               <span className="ab-stage-eyebrow">
                 {row
-                  ? [platformLabel(row.platform), accountName(row, rows)]
+                  ? [botPlatformLabel(row), accountName(row, rows)]
                       .filter(Boolean)
                       .join(' · ')
                   : version

@@ -49,6 +49,20 @@ export function platformLabel(id: string) {
   return platformLabels[id] || id
 }
 
+/**
+ * 机器人所属平台的展示名。
+ *
+ * 优先用「适配器协议名」而不是 platform 字段：
+ * adapter-onebot 实现的是 OneBot 11 通用协议，接上微信网关时 platform 仍是 'qq'，
+ * 直接展示 platform 会让人误以为这是 QQ 账号。有 instanceId 时以它为准。
+ */
+export function botPlatformLabel(row: { platform?: string; instanceId?: string } | undefined) {
+  if (!row) return ''
+  const byAdapter = protocolLabels[String(row.instanceId || '')]
+  if (byAdapter) return byAdapter
+  return platformLabel(String(row.platform || ''))
+}
+
 export function adapterLabel(adapter: { id: string; name: string }) {
   return protocolLabels[adapter.id] || adapter.name
 }

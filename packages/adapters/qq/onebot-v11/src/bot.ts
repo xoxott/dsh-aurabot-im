@@ -44,6 +44,28 @@ const pokeAttributes = {
   id: '可选。填写目标成员的 QQ 号。私聊只能戳当前对方。群聊省略时戳本条消息的发言人，没有发言人时需指定目标。',
 }
 
+/**
+ * 网关账号头像。
+ *
+ * OneBot 11 是通用协议，网关背后不一定是 QQ（例如 wxbot 提供的就是微信）。
+ * qlogo 只对纯数字 uin 有效，拿 wxid 之类去拼会返回一张企鹅默认图——
+ * 那会让 UI 误以为这是 QQ 账号。所以只在账号形如 QQ uin 时才用 qlogo，
+ * 其余情况返回 undefined，交给面板/人格头像或昵称首字兜底。
+ *
+ * 需要自定义可以覆盖 AURABOT_ONEBOT_AVATAR_TEMPLATE（{id} 为占位符，空串表示关闭）。
+ */
+const QQ_UIN_RE = /^[1-9]\d{4,11}$/
+const DEFAULT_AVATAR_TEMPLATE = 'https://q1.qlogo.cn/g?b=qq&nk={id}&s=100'
+
+function avatarOf(id: string): string | undefined {
+  const bare = String(id || '').trim()
+  if (!bare) return undefined
+  const template = process.env.AURABOT_ONEBOT_AVATAR_TEMPLATE ?? DEFAULT_AVATAR_TEMPLATE
+  if (!template) return undefined
+  if (!QQ_UIN_RE.test(bare)) return undefined
+  return template.replace('{id}', encodeURIComponent(bare))
+}
+
 export class OneBotBot extends Bot {
   readonly platform = 'qq'
   readonly replyConstraints =
@@ -117,7 +139,7 @@ export class OneBotBot extends Bot {
     return {
       id,
       name: this.nickname,
-      avatar: id ? 'https://q1.qlogo.cn/g?b=qq&nk=' + encodeURIComponent(id) + '&s=100' : undefined,
+      avatar: avatarOf(id),
     }
   }
 

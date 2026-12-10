@@ -3,6 +3,7 @@ import { boundPersona } from '../../../src/persona/bindings.ts'
 import {
   accountName,
   accountNumber,
+  botPlatformLabel,
   isAccountEnabled,
   platformLabel,
   STATUS_DOT,
@@ -217,7 +218,7 @@ export function buildBotMoodRows(st: any, draft?: any, fetchedBots?: any[] | nul
       displayName,
       displayId,
       avatar: String(pseudoRow.avatar || ''),
-      platformText: platformLabel(platform),
+      platformText: botPlatformLabel({ platform, instanceId: pseudoRow.instanceId }),
       status,
       stage,
       statusText,

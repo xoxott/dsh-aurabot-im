@@ -394,7 +394,7 @@ export function ConnectGuide({
                 )
                 .map((card) => option(card.id, card.name, persona, setPersona))}
             </div>
-            <small className="ab-muted">{platformLabel(platform) + ' · ' + adapter?.name}</small>
+            <small className="ab-muted">{adapter ? adapterLabel(adapter) : platformLabel(platform)}</small>
           </div>
         )}
       </div>
