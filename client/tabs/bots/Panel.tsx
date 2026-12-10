@@ -563,6 +563,22 @@ function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = u
       setBusy(false)
     }
   }
+  // 机器人就是操作者本人的号（微信这类没法单独开号）时走这条：
+  // 扫码登录已经证明所有权，不需要再把验证码发给自己。
+  const bindSelf = async () => {
+    setBusy(true)
+    try {
+      const result = await post('/panel/connect/self-owner', {
+        instance: row.instance,
+        platform: row.platform,
+        botId: row.id,
+      })
+      toast(result.ok ? '已把本机登录账号设为主人' : result.message, result.ok ? 'ok' : 'err')
+      if (result.ok) await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
   const issued = useRef(false)
   useEffect(() => {
     if (auto && !issued.current && !hasOwner) {
@@ -594,9 +610,19 @@ function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = u
           一键复制
         </Btn>
       ) : (
-        <Btn small disabled={busy} onClick={bind}>
-          {activeTicket ? '重新生成验证码' : '生成绑定验证码'}
-        </Btn>
+        <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <Btn small disabled={busy} onClick={bind}>
+            {activeTicket ? '重新生成验证码' : '让好友私聊绑定'}
+          </Btn>
+          <Btn small kind={activeTicket ? 'ghost' : 'primary'} disabled={busy} onClick={bindSelf}>
+            这台就是我的号，直接设为主人
+          </Btn>
+        </div>
+      )}
+      {hasOwner ? null : (
+        <small className="ab-muted">
+          微信/QQ 个人号无法给机器人单独开号时，用右边那个按钮：扫码登录本身即所有权证明。
+        </small>
       )}
     </div>
   )

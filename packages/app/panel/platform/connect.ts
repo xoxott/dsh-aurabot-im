@@ -332,6 +332,31 @@ export function registerConnectionRoutes({
     await mods.sync()
     return { ok: true }
   })
+  // 自助绑定：机器人就是操作者本人的号（微信这种没法单独开号的平台）。
+  // 扫码登录已经证明所有权，不需要再发一次配对码给"自己"。
+  http.route('/panel/connect/self-owner', async (req) => {
+    if (req.method !== 'POST') return fail('请使用 POST')
+    const { instance, platform, botId } = record(await http.readBody(req))
+    const bot = connections().find(
+      (row) =>
+        row.instance === instance &&
+        row.platform === platform &&
+        row.instance !== sandboxAdapterId &&
+        row.id === botId &&
+        row.status === 'online',
+    )
+    if (!bot) return fail('请等待机器人上线后再绑定主人')
+    if (!pairing) return fail('当前宿主不支持绑定主人')
+    if (!bot.selfId) return fail('还没拿到机器人自身账号，请稍后再试')
+    try {
+      if (!pairing.bindSelf(bot.platform, bot.id, bot.selfId))
+        return fail('此机器人已有主人，或该账号不适用自助绑定')
+      return { ok: true, platform: bot.platform, botId: bot.id, userId: bot.selfId }
+    } catch (error) {
+      return fail(error.message)
+    }
+  })
+
   http.route('/panel/connect/owner', async (req) => {
     if (req.method !== 'POST') return fail('请使用 POST')
     const { instance, platform, botId, ownerId, selfId } = record(await http.readBody(req))

@@ -23,6 +23,36 @@ export function createOwnerPairing(
       pending.set(scope(platform, bot, self), entry)
       return entry
     },
+    /**
+     * 把「登录账号本人」设为主人。
+     *
+     * 配对码模式假设机器人有自己的号、主人在另一个号上（QQ 就是这样）。
+     * 但微信做不到单独给机器人一个号——机器人就是用户本人的号，
+     * 而人不可能私聊自己，于是 redeem() 里的 `self === userId` 判断
+     * 把唯一可行的路径堵死了，hasOwner 永远是假，所有入站消息被丢弃。
+     *
+     * 扫码登录本身已经证明"操作者持有这个账号"，这就是所有权。
+     * 所以给一条显式的自助绑定路径：只有在该机器人还没有主人时才允许，
+     * 绑定对象固定为 selfId，不接受外部传入，避免变成提权入口。
+     */
+    bindSelf(platform: string, botId: string, self: string) {
+      if (!self) return false
+      if (bound(platform, botId)) return false
+      const cfg = get()
+      const owner = {
+        platform,
+        botId,
+        userId: self,
+        role: 5,
+        note: '本机登录账号（扫码登录即所有权）',
+      } as const
+      save({
+        ...cfg,
+        owners: [...cfg.owners, owner],
+        inboundAccess: allowNewOwnerChats(cfg.inboundAccess, [owner]),
+      })
+      return true
+    },
     redeem(platform: string, botId: string, self: string, userId: string, code: string) {
       const key = scope(platform, botId, self)
       const entry = pending.get(key)
