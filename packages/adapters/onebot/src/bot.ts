@@ -243,7 +243,10 @@ export class OneBotBot extends Bot {
   }
 
   async getFriendList(): Promise<User[]> {
-    const list = await this.callApi('get_friend_list')
+    // resolve:0 —— 面板只要列表和已知名字，别在这里触发批量取名：
+    // 微信一次只能查 1~2 个联系人，触发补齐会让这个接口卡十几秒。
+    // 名字由网关后台慢慢补（见 wxbot 的 startNameFiller）。
+    const list = await this.callApi('get_friend_list', { resolve: 0 })
     return (Array.isArray(list) ? list : []).map((item) => ({
       id: String(item?.user_id ?? ''),
       name: String(item?.remark || item?.nickname || ''),
@@ -262,7 +265,8 @@ export class OneBotBot extends Bot {
   }
 
   async getGuildList(): Promise<Guild[]> {
-    const list = await this.callApi('get_group_list')
+    // 同上：群名也从缓存取，不在面板请求里触发批量补齐
+    const list = await this.callApi('get_group_list', { resolve: 0 })
     return (Array.isArray(list) ? list : []).map((item) => ({
       id: String(item?.group_id ?? ''),
       name: String(item?.group_name ?? ''),

@@ -6,7 +6,7 @@ import {
   defaultInboundAccess,
 } from '../../../src/chat/inbound/filter/global-access.ts'
 import { isAccountEnabled } from '../../core/ui/bot-account.ts'
-import { useState } from '../../core/ui/react.ts'
+import { useEffect, useState } from '../../core/ui/react.ts'
 import { Btn, Card, Select, Switch } from '../../core/ui/ui.ts'
 import { get } from '../../core/api/api.ts'
 
@@ -44,10 +44,42 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     groups: Contact[]
   })
   const [loading, setLoading] = useState(false)
+  // 规则里实际配了谁：这几个人按需解析昵称，不等后台把 797 个全补完
+  const [resolved, setResolved] = useState({} as Record<string, string>)
   const wanted = listKey === 'privateUsers' || listKey === 'blockedUsers' ? 'friends' : 'groups'
   const candidates: Contact[] = (contacts as Record<string, Contact[]>)[wanted] ?? []
   const nameOf = (value: string) =>
-    [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ?? ''
+    resolved[value] ||
+    [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ||
+    ''
+  // 规则里出现的 ID 逐个解析（最多 20 个），让列表显示昵称而不是一串数字
+  // 规则变化（新增/移除）或首次渲染时，把没有名字的 ID 解析掉
+  const ruleIds = rules.map((r) => r.id).join(',')
+  useEffect(() => {
+    if (!available.length) return
+    const a = selected || available[0]
+    if (a) void resolveRuleNames(a, rules)
+  }, [ruleIds, accountKey])
+
+  async function resolveRuleNames(a: Account | undefined, list: Array<{ id: string; platform?: string; botId?: string }>) {
+    if (!a) return
+    const ids = [...new Set(list.map((r) => r.id))].filter((id) => id && !resolved[id]).slice(0, 20)
+    if (!ids.length) return
+    try {
+      const r = await get(
+        '/permissions/names?platform=' +
+          encodeURIComponent(a.platform) +
+          '&botId=' +
+          encodeURIComponent(a.id) +
+          '&ids=' +
+          encodeURIComponent(ids.join(',')),
+      )
+      if (r?.ok && r.names) setResolved((prev) => ({ ...prev, ...r.names }))
+    } catch {
+      // 解析不到就继续显示 ID
+    }
+  }
+
   async function loadContacts(a: Account) {
     setLoading(true)
     try {
@@ -104,8 +136,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               setAccountKey(value)
               setId('')
               const next = available.find((a) => keyFor(a) === value)
-              if (next) void loadContacts(next)
-              else setContacts({ friends: [], groups: [] })
+              if (next) {
+                void loadContacts(next)
+                void resolveRuleNames(next, rules)
+              } else setContacts({ friends: [], groups: [] })
             }}
           />
         </label>

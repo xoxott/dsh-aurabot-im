@@ -102,6 +102,35 @@ export function registerPermissionRoutes({
       message: `已加入私聊白名单 ${result.changed} 人，跳过 ${result.skipped} 个重复、已存在或主人号码`,
     }
   })
+  // 按需解析指定 ID 的昵称：规则行只有几个人，逐个查一次就够，
+  // 不必等 797 个好友的后台补齐跑完。
+  route('/permissions/names', async (req) => {
+    try {
+      const { platform, botId, ids } = query(req)
+      if (!platform || !botId) return { ok: false, message: '请选择机器人账号' }
+      const bot = bots.get(String(botId), String(platform))
+      if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
+      const wanted = String(ids || '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 20)
+      const names: Record<string, string> = {}
+      for (const id of wanted) {
+        try {
+          const user = await bot.getUser(id)
+          const label = String(user?.name || user?.nick || '').trim()
+          if (label && label !== id) names[id] = label
+        } catch {
+          // 单个失败不影响其它
+        }
+      }
+      return { ok: true, names }
+    } catch (error) {
+      return { ok: false, message: '解析昵称失败：' + (error.message || String(error)) }
+    }
+  })
+
   // 白名单从"填 ID"改成"选人/选群"的数据源：直接用机器人在线的联系人列表。
   route('/permissions/contacts', async (req) => {
     try {
