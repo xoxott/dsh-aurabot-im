@@ -376,20 +376,19 @@ function Select<T>({
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
       }}
     >
+      {!open && (
       <button
         type="button"
         ref={trigger}
-        role={open ? undefined : 'combobox'}
-        tabIndex={open ? -1 : 0}
+        role="combobox"
+        tabIndex={0}
         className="ab-sel-btn"
         data-empty={value == null || value === '' ? true : undefined}
-        onClick={() => (open ? setOpen(false) : openAt())}
+        onClick={() => openAt()}
         onKeyDown={onKey}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listId.current : undefined}
-        aria-activedescendant={open && act >= 0 ? listId.current + '-' + act : undefined}
+        aria-expanded={false}
       >
         {showIdentity && cur?.desc ? (
           <span className="ab-selected-identity">
@@ -413,6 +412,7 @@ function Select<T>({
           <path d="M3 4.5 6 7.5 9 4.5" />
         </svg>
       </button>
+      )}
       {open && (
         <input
           ref={search}
