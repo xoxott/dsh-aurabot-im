@@ -3,6 +3,7 @@ import type { PluginContext } from '../../../../../src/types/plugin/ctx.ts'
 import type { createOneBotConnection } from './connection.ts'
 import type { createWarmup } from './warmup.ts'
 import { FACE_TABLE } from './face/table.ts'
+import { WECHAT_FACE_TABLE } from './face/wechat.ts'
 import { buildFaceIndex } from './face/index.ts'
 
 type Connection = ReturnType<typeof createOneBotConnection>
@@ -185,7 +186,11 @@ export function registerOneBotPanel(
     // 内置 FACE_TABLE 是 QQ 表情。网关不是 QQ（如 wxbot 提供微信）时不要兜底，
     // 否则面板会列出一堆对当前平台无效的表情编号。
     const qqLike = await detectQqLike()
-    let byId = qqLike ? new Map(FACE_TABLE.map((f) => [String(f.id), f.name])) : new Map()
+    // QQ 系网关才用数字编号的 QQ 表情表；其它（wxbot 这类微信网关）
+    // 给微信的文本占位符表情——微信表情就是正文里的 "[微笑]"，直接发文本即可。
+    let byId = qqLike
+      ? new Map(FACE_TABLE.map((f) => [String(f.id), f.name]))
+      : new Map(WECHAT_FACE_TABLE.map((f) => [f.id, f.name]))
     try {
       const r: any = await bot()?.internal('fetch_sys_faces', {}, { timeoutMs: 8000 })
       const built = buildFaceIndex(r?.packs ? r : r?.data)
@@ -197,9 +202,12 @@ export function registerOneBotPanel(
       .map(([id, name]) => ({
         id,
         name,
-        image: 'https://face.viki.moe/png/' + encodeURIComponent(id) + '.png',
+        // QQ 表情有公开图源；微信表情是文本占位符，没有对应 PNG，别硬拼地址
+        image: qqLike ? 'https://face.viki.moe/png/' + encodeURIComponent(id) + '.png' : undefined,
       }))
-      .sort((a, b) => Number(a.id) - Number(b.id))
+      .sort((a, b) =>
+        qqLike ? Number(a.id) - Number(b.id) : Number.isFinite(Number(a.id)) ? -1 : 0,
+      )
     return { ok: true, faces, emojis: REACT_EMOJIS }
   })
   ctx.server.post('/avatar', async (req) => {
