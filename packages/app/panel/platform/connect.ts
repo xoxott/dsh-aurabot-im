@@ -9,11 +9,6 @@ import { accountSessionFile } from './bilibili-session.ts'
 import { writeSession } from '../../../adapters/bilibili/src/session.ts'
 import { biliQrFailureMessage, startBiliQr } from '../../../adapters/bilibili/src/qr.ts'
 import { qqScanSessions } from '../../../adapters/qq/qq-official/src/qr.ts'
-import {
-  checkNapukettoEnv,
-  createNapukettoInstaller,
-  napukettoScanSessions,
-} from '../../../adapters/qq/onebot-v11/src/napuketto.ts'
 import { redact } from '../../../../src/core/support/log/redact.ts'
 import { sandboxAdapterId } from '../../../../src/core/bot/sandbox.ts'
 import { isDeepStrictEqual } from 'node:util'
@@ -32,8 +27,6 @@ type Data = Record<string, unknown>
 interface Options {
   biliScans?: ReturnType<typeof qqScanSessions>
   qqScans?: ReturnType<typeof qqScanSessions>
-  napukettoScans?: ReturnType<typeof napukettoScanSessions>
-  napukettoInstaller?: ReturnType<typeof createNapukettoInstaller>
   pairing?: OwnerPairing
   http: ReturnType<typeof createHttp>
   mods: ReturnType<typeof createModules>
@@ -58,8 +51,6 @@ export function registerConnectionRoutes({
   onReloadError,
   qqScans = qqScanSessions(),
   biliScans = qqScanSessions(startBiliQr, biliQrFailureMessage),
-  napukettoScans = napukettoScanSessions(),
-  napukettoInstaller = createNapukettoInstaller(),
 }: Options) {
   let catalogRevision = -1
   let catalog: ReturnType<typeof mods.adapterCatalog.list> = []
@@ -143,20 +134,6 @@ export function registerConnectionRoutes({
     })
   }
   http.route('/panel/connections', () => ({ ok: true, connections: connections() }))
-  http.route('/panel/qq-napuketto/env', () => ({
-    ok: true,
-    env: checkNapukettoEnv(),
-    install: napukettoInstaller.snapshot(),
-  }))
-  http.route('/panel/qq-napuketto/install', async (req) => {
-    if (req.method !== 'POST') return fail('请使用 POST')
-    void napukettoInstaller.install()
-    return {
-      ok: true,
-      env: checkNapukettoEnv(),
-      install: napukettoInstaller.snapshot(),
-    }
-  })
   const scanRoutes = [
     {
       path: '/panel/qq-official/scan',
@@ -169,12 +146,6 @@ export function registerConnectionRoutes({
       adapterId: 'adapter-bilibili',
       platform: 'bilibili',
       scans: biliScans,
-    },
-    {
-      path: '/panel/qq-napuketto/scan',
-      adapterId: 'adapter-onebot',
-      platform: 'qq',
-      scans: napukettoScans,
     },
   ]
   for (const { path, adapterId, platform, scans } of scanRoutes)
@@ -528,18 +499,6 @@ export function registerConnectionRoutes({
       if (id === 'adapter-bilibili' && 'appId' in credential) {
         input.selfId = credential.appId
         sessionCookie = credential.clientSecret
-      } else if (id === 'adapter-onebot') {
-        const nap = credential as {
-          selfId: string
-          wsUrl: string
-          wsToken: string
-          accountDir: string
-        }
-        input.connectionMode = 'napuketto'
-        input.selfId = nap.selfId
-        input.wsUrl = nap.wsUrl
-        input.wsToken = nap.wsToken
-        input.napukettoAccountDir = nap.accountDir
       } else Object.assign(input, credential)
     }
     if (id === 'adapter-bilibili' && body.newAccount === true) {

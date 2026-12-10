@@ -1,6 +1,15 @@
 import { FACE_TABLE } from './table.ts'
 
-type CreateFacesOptions = Partial<Record<'bot' | 'log', any>>
+type CreateFacesOptions = {
+  bot?: any
+  log?: any
+  /**
+   * 是否使用内置的 QQ 表情表作为兜底。
+   * 网关不是 QQ（例如 wxbot 提供的是微信）时应当关掉——腾讯系表情编号并不通用，
+   * 展示 QQ 的表情只会误导，而且按名字映射成 QQ 编号发出去也没有意义。
+   */
+  builtin?: boolean
+}
 
 export const COMMON_FACES = (() => {
   const out: Record<string, any> = {}
@@ -41,8 +50,9 @@ const COMMON_INDEX = (() => {
   return { byName, byId }
 })()
 
-export function createFaces({ bot, log }: CreateFacesOptions = {}) {
-  let index = COMMON_INDEX
+export function createFaces({ bot, log, builtin = true }: CreateFacesOptions = {}) {
+  const fallback = builtin ? COMMON_INDEX : { byName: new Map(), byId: new Map() }
+  let index = fallback
   let at = 0
   let loading = null
   function refresh() {
@@ -58,8 +68,8 @@ export function createFaces({ bot, log }: CreateFacesOptions = {}) {
         const built = buildFaceIndex(r?.packs ? r : r?.data)
         if (built.byName.size)
           index = {
-            byName: new Map([...COMMON_INDEX.byName, ...built.byName]),
-            byId: new Map([...COMMON_INDEX.byId, ...built.byId]),
+            byName: new Map([...fallback.byName, ...built.byName]),
+            byId: new Map([...fallback.byId, ...built.byId]),
           }
       })
       .catch((error) => log?.debug?.('取 QQ 系统表情目录失败，用内置的常用表情：', error.message))

@@ -162,14 +162,36 @@ export function registerOneBotPanel(
       return { ok: false, message: (error as Error).message }
     }
   })
+  /**
+   * 网关是不是 QQ 系实现。
+   *
+   * OneBot 11 是通用协议，wxbot 这类网关背后是微信，没有 QQ 的表情体系。
+   * 用 get_version_info 的 app_name 判断一次并缓存，用于决定是否启用 QQ 表情兜底表。
+   */
+  let qqLikeCache: boolean | undefined
+  async function detectQqLike(): Promise<boolean> {
+    if (qqLikeCache !== undefined) return qqLikeCache
+    try {
+      const v: any = await bot()?.internal('get_version_info', {}, { timeoutMs: 5000 })
+      const name = String(v?.app_name || v?.appName || '').toLowerCase()
+      qqLikeCache = /qq|napcat|llonebot|lagrange|go-cqhttp|onebot/.test(name)
+    } catch {
+      qqLikeCache = false
+    }
+    return qqLikeCache
+  }
+
   ctx.server.get('/faces', async () => {
-    let byId = new Map(FACE_TABLE.map((f) => [String(f.id), f.name]))
+    // 内置 FACE_TABLE 是 QQ 表情。网关不是 QQ（如 wxbot 提供微信）时不要兜底，
+    // 否则面板会列出一堆对当前平台无效的表情编号。
+    const qqLike = await detectQqLike()
+    let byId = qqLike ? new Map(FACE_TABLE.map((f) => [String(f.id), f.name])) : new Map()
     try {
       const r: any = await bot()?.internal('fetch_sys_faces', {}, { timeoutMs: 8000 })
       const built = buildFaceIndex(r?.packs ? r : r?.data)
       if (built.byId.size) byId = new Map([...byId, ...built.byId])
     } catch (error) {
-      ctx.logger.debug('取系统表情目录失败，只用内置的：', (error as Error).message)
+      ctx.logger.debug('网关未提供系统表情目录：', (error as Error).message)
     }
     const faces = [...byId.entries()]
       .map(([id, name]) => ({

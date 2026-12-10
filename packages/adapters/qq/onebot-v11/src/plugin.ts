@@ -13,14 +13,11 @@ import { inboundOf, isMessageEvent } from './inbound.ts'
 import type { OneBotBot } from './bot.ts'
 import { createWarmup } from './warmup.ts'
 import { registerOneBotPanel } from './panel.ts'
-import { startNapukettoHost, type ManagedNapukettoHost } from './napuketto.ts'
 
 import { Schema } from '../../../../../src/core/config/shape/schema.ts'
 import { registerLegacyTlsHosts } from '../../../../../src/core/net/index.ts'
 
 export interface Config {
-  connectionMode?: 'external' | 'napuketto'
-  napukettoAccountDir?: string
   expandForwards?: boolean
   imageTransport?: 'auto' | 'path' | 'upload'
   wsUrl: string
@@ -38,15 +35,6 @@ export const name = 'adapter-onebot'
 export const usage =
   '手动添加时，填写机器人在该网关上的账号标识和网关的**正向 WebSocket 地址**。网关设置了访问令牌时，请填写相同的令牌。OneBot 11 是通用协议，接 QQ、微信等任何提供该协议的服务端都能用这个适配器。'
 export const config = Schema.object({
-  connectionMode: Schema.union([
-    Schema.const('external').title('外置 OneBot V11 服务（推荐）'),
-    Schema.const('napuketto').title('内置扫码登录（Napuketto 实验性）'),
-  ])
-    .default('external')
-    .title('接入方式')
-    .description(
-      '默认连接已有 OneBot V11 网关（NapCat / LLOneBot / Lagrange 等）；也可使用内置 Napuketto 实验性扫码模式。',
-    ),
   selfId: Schema.string().title('机器人账号').description('填写后会核对网关当前登录的账号。'),
   wsUrl: Schema.string()
     .default('ws://127.0.0.1:3001')
@@ -67,10 +55,6 @@ export const config = Schema.object({
     .default('auto')
     .title('本机图片投递方式')
     .description('自动沿用已有设置，默认先发送路径。网关无法读取本机目录时可选择直接上传。'),
-  napukettoAccountDir: Schema.string()
-    .default('')
-    .hidden()
-    .description('内置 Napuketto 账号目录标识'),
 })
 
 /**
@@ -83,7 +67,6 @@ export function apply(ctx: PluginContext, config: Config) {
   registerLegacyTlsHosts(LEGACY_TLS_HOSTS)
 
   let connection: ReturnType<typeof createOneBotConnection> | undefined
-  let managedHost: ManagedNapukettoHost | undefined
   let activeConfig: Config = config.httpEnabled ? config : { ...config, httpUrl: '', httpToken: '' }
   if (!config.httpEnabled) config = { ...config, httpUrl: '', httpToken: '' }
   const botId = oneBotAccountId(
@@ -96,12 +79,9 @@ export function apply(ctx: PluginContext, config: Config) {
     () => activeConfig,
     () => connection,
     warmup,
-    () => ({
-      mode: activeConfig.connectionMode === 'napuketto' ? 'napuketto' : 'external',
-      qr: managedHost?.latestQr() || '',
-    }),
+    () => ({ mode: 'external' as const, qr: '' }),
   )
-  if (config.connectionMode !== 'napuketto' && !config.wsUrl) return
+  if (!config.wsUrl) return
   ctx.setInterval(() => warmup.probe().catch(() => {}), 2000)
   const spec: AdapterSpec = {
     platform: 'qq',
@@ -122,25 +102,7 @@ export function apply(ctx: PluginContext, config: Config) {
     name,
     async connect(_, runtime) {
       let sn = 0
-      managedHost?.stop()
-      managedHost = undefined
-      if (config.connectionMode === 'napuketto') {
-        managedHost = await startNapukettoHost({
-          selfId: config.selfId,
-          wsUrl: config.wsUrl,
-          wsToken: config.wsToken,
-          accountDir: config.napukettoAccountDir,
-          signal: runtime.signal,
-          log: ctx.logger,
-        })
-        activeConfig = {
-          ...config,
-          wsUrl: managedHost.wsUrl,
-          wsToken: managedHost.wsToken,
-        }
-      } else {
-        activeConfig = config
-      }
+      activeConfig = config
       const ready = Promise.withResolvers<OneBotBot>()
       const conn = createOneBotConnection({
         id: botId,
@@ -227,8 +189,6 @@ export function apply(ctx: PluginContext, config: Config) {
       ctx.provide('voice-source/' + JSON.stringify(['qq', botId]), { open: voiceSource(conn.bot) })
       const cancel = () => {
         conn.client.stop()
-        managedHost?.stop()
-        managedHost = undefined
         ready.reject(new Error('OneBot 连接已停止'))
       }
       runtime.signal?.throwIfAborted()
@@ -245,8 +205,6 @@ export function apply(ctx: PluginContext, config: Config) {
     },
     async disconnect() {
       connection?.client.stop()
-      managedHost?.stop()
-      managedHost = undefined
     },
   }
   const ready = ctx.adapter(spec, config).catch((error) => {

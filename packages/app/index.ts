@@ -17,7 +17,6 @@ import { registerConnectionRoutes } from './panel/platform/connect.ts'
 import { migrateBilibiliSessions } from './panel/platform/bilibili-session.ts'
 import { biliQrFailureMessage, startBiliQr } from '../adapters/bilibili/src/qr.ts'
 import { qqScanSessions } from '../adapters/qq/qq-official/src/qr.ts'
-import { napukettoScanSessions } from '../adapters/qq/onebot-v11/src/napuketto.ts'
 import { faceService } from '../../src/core/message/media/sticker.ts'
 import { connectionRows, registerBootstrap } from './panel/system/bootstrap.ts'
 import { registerNoticeHandling } from './panel/platform/notifications.ts'
@@ -624,7 +623,6 @@ export function apply(ctx) {
   core.modules = mods
   const qqScans = qqScanSessions()
   const biliScans = qqScanSessions(startBiliQr, biliQrFailureMessage)
-  const napukettoScans = napukettoScanSessions()
   const configuredConnections = registerConnectionRoutes({
     pairing,
     http,
@@ -635,7 +633,6 @@ export function apply(ctx) {
     setConfig,
     qqScans,
     biliScans,
-    napukettoScans,
     onReloadError: (error) => log.warn('重试平台连接失败', error.message),
   })
   mods.services.provide('bot-connections', {
@@ -862,7 +859,6 @@ export function apply(ctx) {
       unloaded = true
       qqScans.dispose()
       biliScans.dispose()
-      napukettoScans.dispose()
       backup?.dispose()
       noticeRelay.dispose()
       dangerGuard?.dispose()
