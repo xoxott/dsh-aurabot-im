@@ -147,7 +147,18 @@ export function apply(ctx: PluginContext, config: Config) {
             ready.reject(new Error(conn.wrongAccount ? '网关登录账号不匹配' : 'OneBot 连接已停止'))
         },
         onEvent(event) {
-          if (isMessageEvent(event)) runtime.emitMessage({ ...inboundOf(event), sn: ++sn })
+          if (isMessageEvent(event)) {
+            // 收到消息先留一条 debug：排查"网关推了但没进对话引擎"时，
+            // 能直接看出事件到没到适配器这一层。
+            const inbound = inboundOf(event)
+            const raw = inbound as unknown as Record<string, unknown>
+            ctx.logger.debug(
+              `收到消息 type=${event.message_type ?? ''} ` +
+                `user=${String(raw.userId ?? '')} group=${String(raw.groupId ?? '')} ` +
+                `text=${String(raw.content ?? '').slice(0, 40)}`,
+            )
+            runtime.emitMessage({ ...inbound, sn: ++sn })
+          }
           else {
             const raw = event as {
               post_type?: string
