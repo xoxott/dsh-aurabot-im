@@ -121,7 +121,10 @@ export function registerPermissionRoutes({
       const wxids: Record<string, string> = {}
       for (const id of wanted) {
         try {
-          const user = await bot.getUser(id)
+          // 自己不在自己的联系人表里：getUser(selfId) 查不到，
+          // 改用 getSelf() 拿登录信息（里面带真实 wxid）。
+          const isSelf = id === String(bot.selfId || '')
+          const user = isSelf ? await bot.getSelf() : await bot.getUser(id)
           const label = String(user?.name || user?.nick || '').trim()
           if (label && label !== id) names[id] = label
           // 真实微信号：展示用，前端拿到就能立刻显示（不必等下次拉联系人列表）

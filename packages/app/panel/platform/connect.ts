@@ -133,7 +133,35 @@ export function registerConnectionRoutes({
       }
     })
   }
-  http.route('/panel/connections', () => ({ ok: true, connections: connections() }))
+  /**
+   * 连接成功后把网关上报的真实账号回填到配置的 selfId。
+   *
+   * 之前这个字段一直是空的，界面上"标题写着 wxid_xxx，输入框却空着"，
+   * 而且 expectedAccount 为空时不做账号核对——换号了也察觉不到。
+   * 只在为空时填一次，幂等；有值时绝不覆盖（用户可能故意填了别的）。
+   */
+  function fillSelfId(rows: ReturnType<typeof connections>) {
+    const cfg = getConfig()
+    const patch: Record<string, unknown> = {}
+    for (const row of rows) {
+      if (!row?.selfId || row.instance === sandboxAdapterId) continue
+      const current = record(cfg.ext?.[row.instance])
+      if (String(current.selfId ?? '').trim()) continue
+      patch[row.instance] = { ...current, selfId: String(row.selfId) }
+    }
+    if (!Object.keys(patch).length) return
+    try {
+      setConfig({ ...cfg, ext: { ...cfg.ext, ...patch } as typeof cfg.ext })
+    } catch {
+      // 回填失败不影响展示
+    }
+  }
+
+  http.route('/panel/connections', () => {
+    const rows = connections()
+    fillSelfId(rows)
+    return { ok: true, connections: rows }
+  })
   const scanRoutes = [
     {
       path: '/panel/qq-official/scan',
