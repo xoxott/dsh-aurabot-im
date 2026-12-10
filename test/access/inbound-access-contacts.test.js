@@ -1,0 +1,28 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+// 只做源码约束：CI 没有 DOM，用静态断言守住关键行为。
+const source = readFileSync(
+  new URL('../../client/tabs/access/InboundAccess.tsx', import.meta.url),
+  'utf8',
+)
+
+test('白名单 UI：从 /permissions/contacts 读取好友与群', () => {
+  assert.match(source, /\/permissions\/contacts/, '应调用联系人接口')
+  assert.match(source, /loadContacts/, '选择机器人后应主动加载联系人')
+})
+
+test('白名单 UI：目标输入有候选列表，可显示名字', () => {
+  assert.match(source, /<datalist/, 'ID 输入应带候选列表')
+  assert.match(source, /已选：/, '选中后应显示名称')
+  assert.match(source, /nameOf\(rule\.id\)/, '规则行应优先显示名字而不是裸 ID')
+})
+
+test('白名单 UI：机器人下拉改用可搜索的 Select', () => {
+  assert.match(source, /<Select/, '应使用统一的下拉组件')
+  // 机器人下拉不再用原生 select（长名字会被截断）；
+  // 配置范围那个短列表保留原生 select 无所谓。
+  assert.doesNotMatch(source, /<option value="">所有账号<\/option>/, '机器人下拉不再用原生 option')
+  assert.match(source, /所有账号（不限机器人）/, '空选项要说明含义')
+})

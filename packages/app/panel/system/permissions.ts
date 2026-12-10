@@ -102,6 +102,29 @@ export function registerPermissionRoutes({
       message: `已加入私聊白名单 ${result.changed} 人，跳过 ${result.skipped} 个重复、已存在或主人号码`,
     }
   })
+  // 白名单从"填 ID"改成"选人/选群"的数据源：直接用机器人在线的联系人列表。
+  route('/permissions/contacts', async (req) => {
+    try {
+      const { platform, botId } = query(req)
+      if (!platform || !botId) return { ok: false, message: '请选择机器人账号' }
+      const bot = bots.get(String(botId), String(platform))
+      if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
+      const [friends, guilds] = await Promise.all([
+        bot.getFriendList().catch(() => []),
+        bot.getGuildList().catch(() => []),
+      ])
+      return {
+        ok: true,
+        platform: bot.platform,
+        botId: bot.id,
+        friends: friends.map((u) => ({ id: u.id, name: u.name || u.nick || u.id })),
+        groups: guilds.map((g) => ({ id: g.id, name: g.name || g.id })),
+      }
+    } catch (error) {
+      return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }
+    }
+  })
+
   route('/permissions/friends', async (req) => {
     try {
       const { platform, botId } = query(req)

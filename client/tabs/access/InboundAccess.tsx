@@ -7,7 +7,8 @@ import {
 } from '../../../src/chat/inbound/filter/global-access.ts'
 import { isAccountEnabled } from '../../core/ui/bot-account.ts'
 import { useState } from '../../core/ui/react.ts'
-import { Btn, Card, Switch } from '../../core/ui/ui.ts'
+import { Btn, Card, Select, Switch } from '../../core/ui/ui.ts'
+import { get } from '../../core/api/api.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
 interface Account {
@@ -24,7 +25,12 @@ const lists: { key: ListKey; title: string; target: string }[] = [
   { key: 'blockedUsers', title: '用户黑名单', target: '用户 ID' },
 ]
 
-function RuleList({ rules, setRules, accounts, platform, target }) {
+interface Contact {
+  id: string
+  name: string
+}
+
+function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   const [accountKey, setAccountKey] = useState('')
   const available: Account[] = accounts.filter((a) => platform === '*' || a.platform === platform)
   const keyFor = (a: Account) => JSON.stringify([a.platform, a.id])
@@ -32,6 +38,32 @@ function RuleList({ rules, setRules, accounts, platform, target }) {
   const rulePlatform = selected?.platform ?? platform
   const botId = selected?.id ?? ''
   const [id, setId] = useState('')
+  // 好友/群列表：白名单不该让人填裸 ID，直接从机器人那里取名字
+  const [contacts, setContacts] = useState({ friends: [], groups: [] } as {
+    friends: Contact[]
+    groups: Contact[]
+  })
+  const [loading, setLoading] = useState(false)
+  const wanted = listKey === 'privateUsers' || listKey === 'blockedUsers' ? 'friends' : 'groups'
+  const candidates: Contact[] = (contacts as Record<string, Contact[]>)[wanted] ?? []
+  const nameOf = (value: string) =>
+    [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ?? ''
+  async function loadContacts(a: Account) {
+    setLoading(true)
+    try {
+      const r = await get(
+        '/permissions/contacts?platform=' +
+          encodeURIComponent(a.platform) +
+          '&botId=' +
+          encodeURIComponent(a.id),
+      )
+      if (r?.ok) setContacts({ friends: r.friends ?? [], groups: r.groups ?? [] })
+    } catch {
+      // 取不到就退回手动填 ID，不阻塞
+    } finally {
+      setLoading(false)
+    }
+  }
   const value = id.trim()
   const duplicate = rules.some(
     (rule) => rule.platform === rulePlatform && (rule.botId || '') === botId && rule.id === value,
@@ -55,20 +87,27 @@ function RuleList({ rules, setRules, accounts, platform, target }) {
       >
         <label>
           机器人
-          <select
-            className="ab-input"
-            aria-label="机器人"
+          <Select
+            ariaLabel="机器人"
+            width={260}
             value={accountKey}
-            onChange={(e) => setAccountKey(e.target.value)}
-            data-empty={(accountKey ?? '') === '' || undefined}
-          >
-            <option value="">所有账号</option>
-            {available.map((a) => (
-              <option key={keyFor(a)} value={keyFor(a)}>
-                {[a.nickname, a.platform, a.appId || a.selfId || a.id].filter(Boolean).join(' · ')}
-              </option>
-            ))}
-          </select>
+            placeholder="所有账号"
+            options={[
+              { value: '', label: '所有账号（不限机器人）' },
+              ...available.map((a) => ({
+                value: keyFor(a),
+                label: a.nickname || a.appId || a.selfId || a.id,
+                desc: [a.platform, a.appId || a.selfId || a.id].filter(Boolean).join(' · '),
+              })),
+            ]}
+            onChange={(value) => {
+              setAccountKey(value)
+              setId('')
+              const next = available.find((a) => keyFor(a) === value)
+              if (next) void loadContacts(next)
+              else setContacts({ friends: [], groups: [] })
+            }}
+          />
         </label>
         <label>
           {target}
@@ -77,9 +116,23 @@ function RuleList({ rules, setRules, accounts, platform, target }) {
             value={id}
             maxLength={256}
             required
+            list="ab-inbound-candidates"
+            placeholder={
+              loading
+                ? '正在读取好友与群…'
+                : candidates.length
+                  ? '输入名字搜索，或直接填 ID'
+                  : '先选择机器人即可按名字选'
+            }
             onChange={(e) => setId(e.target.value)}
             data-empty={(id ?? '') === '' || undefined}
           />
+          <datalist id="ab-inbound-candidates">
+            {candidates.map((c) => (
+              <option key={c.id} value={c.id} label={c.name} />
+            ))}
+          </datalist>
+          {value && nameOf(value) ? <small className="ab-muted">已选：{nameOf(value)}</small> : null}
         </label>
         <button type="submit" className="ab-btn" disabled={!add}>
           添加
@@ -90,7 +143,8 @@ function RuleList({ rules, setRules, accounts, platform, target }) {
           (platform === '*' || rule.platform === platform) && (
             <div key={JSON.stringify(rule)} className="ab-list-row">
               <div className="ab-list-main">
-                <b>{rule.id}</b>
+                <b>{nameOf(rule.id) || rule.id}</b>
+                {nameOf(rule.id) ? <small className="ab-muted">{rule.id}</small> : null}
                 <small>
                   {[
                     rule.platform === '*' ? '所有平台' : rule.platform,
@@ -286,6 +340,7 @@ export function InboundAccessPage({ st, draft, setDraft, blacklist }) {
               accounts={accounts}
               platform={platform}
               target={target}
+              listKey={key}
             />
           </Card>
         ))}
