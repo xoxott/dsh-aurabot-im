@@ -105,26 +105,6 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
     if (!local || address !== '0.0.0.0' || stripHostPort(req.headers?.host) !== local) return false
     return ctx.get?.('connection')?.admit(req)?.peer?.principal?.kind === 'owner'
   }
-  const ADMIN_EXEMPT_PREFIXES = [prefix + '/ext/', prefix + '/asset/', prefix + '/open/']
-  const panelBlocked = (req, res, force = false) => {
-    let path = ''
-    try {
-      path = new URL(req.url, 'http://x').pathname
-    } catch {
-      return false
-    }
-    if (!path.startsWith(prefix + '/') && path !== prefix) return false
-    if (!force && ADMIN_EXEMPT_PREFIXES.some((p) => path.startsWith(p))) return false
-    if (requestIsLocal(req) || lanOwner(req)) return false
-    log.warn(`管理接口拒绝远端访问：${path}`)
-    send(res, 403, {
-      ok: false,
-      message: isLoopbackAddr(getConfig()?.consoleNetwork?.host || '127.0.0.1')
-        ? '管理接口只允许本机访问'
-        : '局域网管理需要使用已登录的 DSH 控制台',
-    })
-    return true
-  }
   const normalizeHost = (raw) =>
     String(raw || '')
       .trim()
@@ -140,11 +120,49 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
 
   const hostAllowedForAdmin = (hostRaw) => localHost(stripHostPort(hostRaw))
 
+  /**
+   * 请求是否来自已登录 DSH 的 owner。
+   *
+   * Host 白名单只是「本机/局域网」的启发式：部署在反代后面时 Host 是公网域名，
+   * 但请求其实来自反代（socket 是回环），白名单照样过不了。
+   * 而 DSH 会话本身已经完成过认证，identity 比 Host 更可靠——
+   * 只要宿主确认这次请求是 owner，就应当放行管理接口，不再拿 Host 二次刁难。
+   * 未登录 / 非 owner 的请求仍然会被这里挡掉（admit 返回非 owner）。
+   */
+  const dsOwner = (req) => {
+    try {
+      return ctx.get?.('connection')?.admit(req)?.peer?.principal?.kind === 'owner'
+    } catch {
+      return false
+    }
+  }
+
+  const ADMIN_EXEMPT_PREFIXES = [prefix + '/ext/', prefix + '/asset/', prefix + '/open/']
+  const panelBlocked = (req, res, force = false) => {
+    let path = ''
+    try {
+      path = new URL(req.url, 'http://x').pathname
+    } catch {
+      return false
+    }
+    if (!path.startsWith(prefix + '/') && path !== prefix) return false
+    if (!force && ADMIN_EXEMPT_PREFIXES.some((p) => path.startsWith(p))) return false
+    if (requestIsLocal(req) || lanOwner(req) || dsOwner(req)) return false
+    log.warn(`管理接口拒绝远端访问：${path}`)
+    send(res, 403, {
+      ok: false,
+      message: isLoopbackAddr(getConfig()?.consoleNetwork?.host || '127.0.0.1')
+        ? '管理接口只允许本机访问'
+        : '局域网管理需要使用已登录的 DSH 控制台',
+    })
+    return true
+  }
+
   const adminHostBlocked = (req, res) => {
     const hostHeader = String(req.headers?.host || '')
-    if (hostAllowedForAdmin(hostHeader) || lanOwner(req)) return false
+    if (hostAllowedForAdmin(hostHeader) || lanOwner(req) || dsOwner(req)) return false
     log.warn(`管理接口拒绝异常 Host：${hostHeader}`)
-    send(res, 403, { ok: false, message: '管理接口只接受本机回环或 localhost' })
+    send(res, 403, { ok: false, message: '管理接口只接受本机回环、localhost 或已登录的 DSH 管理员' })
     return true
   }
 
