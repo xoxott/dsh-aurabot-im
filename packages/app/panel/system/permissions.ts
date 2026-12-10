@@ -150,15 +150,20 @@ export function registerPermissionRoutes({
         botId: bot.id,
         // name 已经是"备注优先、其次昵称"（适配器里算的），这里再分开给出，
         // 方便界面对"还没有名字"的条目做区分标注。
+        // name 是"备注优先、其次昵称"的最终显示名；
+        // remark/nick 分开给出，界面上可以同时展示。
         friends: friends.map((u) => ({
           id: u.id,
           name: displayName(u.name, u.nick, u.id),
+          // 适配器里 name = remark || nickname，所以 name≠nick 时 name 就是备注
+          remark: u.name && u.name !== u.nick ? u.name : '',
           nick: u.nick || '',
           resolved: Boolean(u.name || u.nick),
         })),
         groups: guilds.map((g) => ({
           id: g.id,
           name: g.name || g.id,
+          remark: '',
           nick: g.name || '',
           resolved: Boolean(g.name && g.name !== g.id && !g.name.includes('@chatroom')),
         })),

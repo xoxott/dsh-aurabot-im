@@ -6,14 +6,12 @@ test('显示名：有正常备注就显示备注', () => {
   assert.equal(displayName('FYY', '范圆圆', '1'), 'FYY')
 })
 
-test('显示名：备注被 emoji 污染成问号时回退昵称', () => {
-  // 微信把备注里的 emoji 换成 '?'（原始字节 0x3f）
-  assert.equal(displayName('?YQXMZ?', '༺氧气小盟主༻', '1'), '༺氧气小盟主༻')
-  assert.equal(displayName('?DSYRX?', '💞独守一人心💘', '1'), '💞独守一人心💘')
-})
-
-test('显示名：备注含替换符也回退', () => {
-  assert.equal(displayName('A\uFFFD', '小明', '1'), '小明')
+test('显示名：备注里有问号也照原样显示（不再猜"被 emoji 污染"）', () => {
+  // 曾经的误解：以为问号是 emoji 被服务端替换，就加了回退启发式。
+  // 实际是字段映射错——字段 3/4 是昵称拼音，真备注在字段 10。
+  // 字段修正后备注就是原始内容，不该再被覆盖。
+  assert.equal(displayName('?YQXMZ?', '༺氧气小盟主༻', '1'), '?YQXMZ?')
+  assert.equal(displayName('A\uFFFD', '小明', '1'), 'A\uFFFD')
 })
 
 test('显示名：都没有就用 ID', () => {

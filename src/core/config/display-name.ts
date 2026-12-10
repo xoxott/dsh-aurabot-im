@@ -1,11 +1,11 @@
 /**
  * 联系人的显示名。
  *
- * 规则：备注优先；但备注"坏了"就用昵称。
+ * 规则：备注优先，其次昵称，最后 ID。
  *
- * 为什么需要这条：微信的备注字段不支持 emoji，服务端会把 emoji 换成 `?`
- * （实测原始字节就是 0x3f）。例如某联系人备注是 `?YQXMZ?`，
- * 而昵称是「༺氧气小盟主༻」——直接显示备注会变成一串看着像乱码的东西。
+ * 曾经的误解：以为备注里的问号是 emoji 被服务端替换。
+ * 实际是字段映射错了——字段 3/4 是昵称的拼音首字母与全拼，
+ * 真正的备注在字段 10。字段修正后备注就是原始内容，不需要任何猜测。
  */
 export function displayName(
   remark: string | undefined,
@@ -14,7 +14,5 @@ export function displayName(
 ): string {
   const r = String(remark || '').trim()
   const n = String(nick || '').trim()
-  if (r && !/[?\ufffd]/.test(r)) return r
-  if (n) return n
-  return r || id
+  return r || n || id
 }

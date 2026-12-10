@@ -28,6 +28,10 @@ const lists: { key: ListKey; title: string; target: string }[] = [
 interface Contact {
   id: string
   name: string
+  /** 备注（用户设的），可能为空 */
+  remark?: string
+  /** 微信昵称 */
+  nick?: string
   /** 名字是否已解析出来（false 时只能显示 ID） */
   resolved?: boolean
 }
@@ -56,6 +60,9 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     resolved[value] ||
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ||
     ''
+  /** 该联系人的微信昵称（用于在备注旁边同时展示） */
+  const nickOf = (value: string) =>
+    [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.nick || ''
   // 规则里出现的 ID 逐个解析（最多 20 个），让列表显示昵称而不是一串数字
   // 规则变化（新增/移除）或首次渲染时，把没有名字的 ID 解析掉
   const ruleIds = rules.map((r) => r.id).join(',')
@@ -169,10 +176,15 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             }
             options={candidates.map((c) => ({
               value: c.id,
-              // 有备注显示备注、没有就显示昵称（后端 name 已按这个优先级算好）；
-              // 都还没解析出来时明确标注，避免一串数字被误认为群或其他对象
+              // 主标题：备注优先，没有备注用昵称
               label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
-              desc: c.resolved === false ? undefined : c.id,
+              // 副标题：同时把昵称和 ID 都露出来，避免"备注把昵称盖住"
+              desc:
+                c.resolved === false
+                  ? undefined
+                  : [c.remark && c.nick && c.remark !== c.nick ? c.nick : '', c.id]
+                      .filter(Boolean)
+                      .join(' · ') || undefined,
             }))}
             customOption={(text) => {
               const raw = text.trim()
@@ -194,7 +206,16 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             <div key={JSON.stringify(rule)} className="ab-list-row">
               <div className="ab-list-main">
                 <b>{nameOf(rule.id) || rule.id}</b>
-                {nameOf(rule.id) ? <small className="ab-muted">{rule.id}</small> : null}
+                {nameOf(rule.id) ? (
+                  <small className="ab-muted">
+                    {[
+                      nickOf(rule.id) && nickOf(rule.id) !== nameOf(rule.id) ? nickOf(rule.id) : '',
+                      rule.id,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                ) : null}
                 <small>
                   {[
                     rule.platform === '*' ? '所有平台' : rule.platform,
