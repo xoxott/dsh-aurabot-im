@@ -100,22 +100,37 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
   }
 
   /**
-   * 向宿主要 Peer。admit() 的契约是接收 { headers, method, url, socket }，
-   * 返回 { peer } 或 { rejection }；它内部会做 Host/Origin 校验，
-   * 并在 DSH 启动时声明过 --trusted-host 的情况下接受非回环 Host。
-   * 早期这里直接传了整个 req，形状不对，所以从来没拿到过 peer。
+   * 向宿主要 Peer：判断这次请求是不是已登录的 DSH owner。
+   *
+   * 注意宿主约束：connection.admit() 内部会用到 connection.authentication，
+   * Cordis 要求调用方先在 inject 里声明该依赖，否则直接抛
+   *   cannot get property "connection.authentication" without inject
+   * 所以在 apply 阶段申请一个注入作用域，把可用的 admit 捕获下来；
+   * 宿主没有提供该服务时保持 null，退回到原来的 Host 白名单判定。
    */
+  let admitWithinScope = null
+  try {
+    ctx.inject?.(['connection.authentication'], (child) => {
+      admitWithinScope = (req) => {
+        const connection = child.get?.('connection')
+        if (!connection?.admit) return undefined
+        const admission = connection.admit({
+          headers: req?.headers ?? {},
+          method: req?.method,
+          url: req?.url,
+          socket: { destroyed: Boolean(req?.socket?.destroyed) },
+        })
+        return admission && 'peer' in admission ? admission.peer : undefined
+      }
+    })
+  } catch {
+    admitWithinScope = null
+  }
+
   const admitPeer = (req) => {
+    if (!admitWithinScope) return undefined
     try {
-      const connection = ctx.get?.('connection')
-      if (!connection?.admit) return undefined
-      const admission = connection.admit({
-        headers: req?.headers ?? {},
-        method: req?.method,
-        url: req?.url,
-        socket: { destroyed: Boolean(req?.socket?.destroyed) },
-      })
-      return admission && 'peer' in admission ? admission.peer : undefined
+      return admitWithinScope(req)
     } catch {
       return undefined
     }
