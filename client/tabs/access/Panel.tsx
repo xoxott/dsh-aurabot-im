@@ -81,12 +81,46 @@ function PrivatePermissions({ st, toast, reload }) {
   const [friendAccount, setFriendAccount] = useState('')
   const [loadingFriends, setLoadingFriends] = useState(false)
   const friendRequest = useRef(0)
-  const accounts = (st.connections || [])
-    .filter((row) => row.status === 'online' && row.id)
-    .map((row) => ({
+  // 机器人账号同样解析成"昵称/微信号"，光看 787192042 认不出是谁
+  const [accountNames, setAccountNames] = useState({} as Record<string, { name?: string; wxid?: string }>)
+  const onlineAccounts = (st.connections || []).filter((row) => row.status === 'online' && row.id)
+  const accountKey = onlineAccounts.map((row) => row.platform + '/' + row.id + '/' + (row.selfId || '')).join(',')
+  useEffect(() => {
+    let alive = true
+    const missing = onlineAccounts.filter((row) => row.selfId && !accountNames[row.selfId])
+    if (!missing.length) return
+    ;(async () => {
+      const patch: Record<string, { name?: string; wxid?: string }> = {}
+      for (const row of missing) {
+        try {
+          const r = await get(
+            `/permissions/names?platform=${encodeURIComponent(row.platform)}&botId=${encodeURIComponent(row.id)}&ids=${encodeURIComponent(row.selfId)}`,
+          )
+          if (r?.ok) {
+            const name = r.names?.[row.selfId]
+            const wxid = r.wxids?.[row.selfId]
+            const alias = r.aliases?.[row.selfId]
+            if (name || wxid || alias) patch[row.selfId] = { name, wxid: alias || wxid }
+          }
+        } catch {
+          // 解析不到就用 selfId 兜底
+        }
+      }
+      if (alive && Object.keys(patch).length) setAccountNames((prev) => ({ ...prev, ...patch }))
+    })()
+    return () => {
+      alive = false
+    }
+  }, [accountKey])
+  const accounts = onlineAccounts.map((row) => {
+    const hit = accountNames[row.selfId] || {}
+    const label = hit.name || hit.wxid || row.appId || row.selfId || row.id
+    return {
       value: JSON.stringify([row.platform, row.id]),
-      label: row.platform + ' · ' + (row.appId || row.selfId || row.id),
-    }))
+      label,
+      desc: row.platform,
+    }
+  })
   const selectedAccount = accounts.some((row) => row.value === friendAccount)
     ? friendAccount
     : accounts.length === 1
