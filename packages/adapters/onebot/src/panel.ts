@@ -3,7 +3,7 @@ import type { PluginContext } from '../../../../src/types/plugin/ctx.ts'
 import type { createOneBotConnection } from './connection.ts'
 import type { createWarmup } from './warmup.ts'
 import { FACE_TABLE } from './face/table.ts'
-import { WECHAT_FACE_TABLE } from './face/wechat.ts'
+import { WECHAT_FACE_TABLE, WECHAT_FACE_SPRITE } from './face/wechat.ts'
 import { buildFaceIndex } from './face/index.ts'
 
 type Connection = ReturnType<typeof createOneBotConnection>
@@ -198,17 +198,25 @@ export function registerOneBotPanel(
     } catch (error) {
       ctx.logger.debug('网关未提供系统表情目录：', (error as Error).message)
     }
+    // 微信表情没有单张图源，但有一份公开的精灵图（11 列、60px 单元、2px 间隙）。
+    // 给前端 sprite 信息，用 background-position 裁切显示，比显示 [炸弹] 这种文本直观。
+    const wechatIndex = new Map(WECHAT_FACE_TABLE.map((f) => [f.id, f.index]))
     const faces = [...byId.entries()]
-      .map(([id, name]) => ({
-        id,
-        name,
-        // QQ 表情有公开图源；微信表情是文本占位符，没有对应 PNG，别硬拼地址
-        image: qqLike ? 'https://face.viki.moe/png/' + encodeURIComponent(id) + '.png' : undefined,
-      }))
+      .map(([id, name]) => {
+        if (qqLike)
+          return { id, name, image: 'https://face.viki.moe/png/' + encodeURIComponent(id) + '.png' }
+        const index = wechatIndex.get(id)
+        return {
+          id,
+          name,
+          image: undefined,
+          ...(index === undefined ? {} : { sprite: { index } }),
+        }
+      })
       .sort((a, b) =>
         qqLike ? Number(a.id) - Number(b.id) : Number.isFinite(Number(a.id)) ? -1 : 0,
       )
-    return { ok: true, faces, emojis: REACT_EMOJIS }
+    return { ok: true, faces, emojis: REACT_EMOJIS, sprite: qqLike ? undefined : WECHAT_FACE_SPRITE }
   })
   ctx.server.post('/avatar', async (req) => {
     const target = bot()

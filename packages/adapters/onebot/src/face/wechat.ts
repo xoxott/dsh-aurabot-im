@@ -134,3 +134,18 @@ export function isWechatFaceToken(text: string): boolean {
   if (!s.startsWith('[') || !s.endsWith(']')) return false
   return (WECHAT_FACE_NAMES as readonly string[]).includes(s.slice(1, -1))
 }
+
+/**
+ * 微信经典表情的精灵图。
+ *
+ * 官方没有单张图源的公开地址（试过 res.wx.qq.com 的几个路径都 404），
+ * 但社区仓库 justFKit/wechat-emoticons 提供了一张完整的精灵图：
+ * 11 列、单元 60px、间隙 2px（即步长 62px），顺序与本表一致。
+ * 前端按 index 用 background-position 裁切。
+ */
+export const WECHAT_FACE_SPRITE = {
+    url: 'https://cdn.jsdelivr.net/gh/justFKit/wechat-emoticons@master/wechat-emoticons.png',
+    cell: 60,
+    pitch: 62,
+    columns: 11,
+} as const

@@ -493,6 +493,8 @@ function FaceMapCard({ sources = [] }) {
   const all = [
     ...faces.map((x) => ({
       image: x.image,
+      // 微信表情没有单张图源，用精灵图 + background-position 裁切
+      sprite: x.sprite as { index: number } | undefined,
       kind: 'face',
       name: String(x.name),
       id: String(x.id),
@@ -592,7 +594,22 @@ function FaceMapCard({ sources = [] }) {
               }}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                {x.kind === 'face' && x.image ? (
+                {x.kind === 'face' && x.sprite && data?.sprite ? (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      flex: '0 0 auto',
+                      width: 18,
+                      height: 18,
+                      borderRadius: 3,
+                      backgroundImage: `url(${data.sprite.url})`,
+                      // 精灵图：单元 60px、间隙 2px、11 列；缩放到 18px 显示
+                      backgroundSize: `${data.sprite.pitch * data.sprite.columns * (18 / data.sprite.cell)}px auto`,
+                      backgroundPosition: `${-((x.sprite.index % data.sprite.columns) * data.sprite.pitch) * (18 / data.sprite.cell)}px ${-(Math.floor(x.sprite.index / data.sprite.columns) * data.sprite.pitch) * (18 / data.sprite.cell)}px`,
+                      backgroundRepeat: 'no-repeat',
+                    }}
+                  />
+                ) : x.kind === 'face' && x.image ? (
                   <img
                     src={x.image}
                     alt=""
