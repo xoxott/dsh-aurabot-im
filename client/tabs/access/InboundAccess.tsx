@@ -27,6 +27,8 @@ const lists: { key: ListKey; title: string; target: string }[] = [
 
 interface Contact {
   id: string
+  /** 真实微信号（wxid_xxx），展示用；id 是 OneBot 的哈希数字 */
+  wxid?: string
   name: string
   /** 备注（用户设的），可能为空 */
   remark?: string
@@ -63,6 +65,11 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   /** 该联系人的微信昵称（用于在备注旁边同时展示） */
   const nickOf = (value: string) =>
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.nick || ''
+  /** 真实微信号；查不到时退回数字 id（不能凭空编） */
+  const wxidOf = (value: string) => {
+    const hit = [...contacts.friends, ...contacts.groups].find((c) => c.id === value)
+    return hit?.wxid || value
+  }
   // 规则里出现的 ID 逐个解析（最多 20 个），让列表显示昵称而不是一串数字
   // 规则变化（新增/移除）或首次渲染时，把没有名字的 ID 解析掉
   const ruleIds = rules.map((r) => r.id).join(',')
@@ -182,7 +189,7 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               desc:
                 c.resolved === false
                   ? undefined
-                  : [c.remark && c.nick && c.remark !== c.nick ? c.nick : '', c.id]
+                  : [c.remark && c.nick && c.remark !== c.nick ? c.nick : '', c.wxid || c.id]
                       .filter(Boolean)
                       .join(' · ') || undefined,
             }))}
@@ -205,17 +212,15 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           (platform === '*' || rule.platform === platform) && (
             <div key={JSON.stringify(rule)} className="ab-list-row">
               <div className="ab-list-main">
-                <b>{nameOf(rule.id) || rule.id}</b>
-                {nameOf(rule.id) ? (
-                  <small className="ab-muted">
-                    {[
-                      nickOf(rule.id) && nickOf(rule.id) !== nameOf(rule.id) ? nickOf(rule.id) : '',
-                      rule.id,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                ) : null}
+                <b>{nameOf(rule.id) || wxidOf(rule.id)}</b>
+                <small className="ab-muted">
+                  {[
+                    nickOf(rule.id) && nickOf(rule.id) !== nameOf(rule.id) ? nickOf(rule.id) : '',
+                    wxidOf(rule.id),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
                 <small>
                   {[
                     rule.platform === '*' ? '所有平台' : rule.platform,

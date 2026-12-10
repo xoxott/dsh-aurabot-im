@@ -154,6 +154,8 @@ export function registerPermissionRoutes({
         // remark/nick 分开给出，界面上可以同时展示。
         friends: friends.map((u) => ({
           id: u.id,
+          // 真实微信号在适配器的 raw 里（OneBot user_id 是哈希后的数字，不适合展示）
+          wxid: String((u.raw as { wxid?: unknown } | undefined)?.wxid ?? ''),
           name: displayName(u.name, u.nick, u.id),
           // 适配器里 name = remark || nickname，所以 name≠nick 时 name 就是备注
           remark: u.name && u.name !== u.nick ? u.name : '',
@@ -162,6 +164,7 @@ export function registerPermissionRoutes({
         })),
         groups: guilds.map((g) => ({
           id: g.id,
+          wxid: String((g.raw as { wxid?: unknown } | undefined)?.wxid ?? ''),
           name: g.name || g.id,
           remark: '',
           nick: g.name || '',
