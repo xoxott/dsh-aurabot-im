@@ -147,7 +147,10 @@ export function registerConnectionRoutes({
       if (!row?.selfId || row.instance === sandboxAdapterId) continue
       const current = record(cfg.ext?.[row.instance])
       if (String(current.selfId ?? '').trim()) continue
-      patch[row.instance] = { ...current, selfId: String(row.selfId) }
+      // 优先写微信号（人看得懂），拿不到才退回数字 selfId；
+      // 适配器核对时三种写法都认。
+      const friendly = String((row as { wxid?: string }).wxid || '').trim()
+      patch[row.instance] = { ...current, selfId: friendly || String(row.selfId) }
     }
     if (!Object.keys(patch).length) return
     try {

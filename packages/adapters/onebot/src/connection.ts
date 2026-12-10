@@ -123,8 +123,14 @@ export function createOneBotConnection(options: ConnectionOptions) {
     }
     if (current !== generation) return
     const uin = String(info?.user_id ?? '')
+    // 配置里填的可能是数字 user_id，也可能是更好认的微信号/昵称，
+    // 三种都认，避免用户被迫填一串数字。
+    const wxid = String((info as { wxid?: unknown } | undefined)?.wxid ?? '')
+    const nick = String(info?.nickname ?? '')
+    const matches = (value: string) =>
+      value === uin || (Boolean(wxid) && value === wxid) || (Boolean(nick) && value === nick)
     const expected = options.expectedAccount() ?? boundAccount
-    if (!uin || (expected !== undefined && uin !== expected)) {
+    if (!uin || (expected !== undefined && !matches(String(expected)))) {
       wrongAccount = uin
       client.stop()
       return
