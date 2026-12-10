@@ -118,16 +118,20 @@ export function registerPermissionRoutes({
         .filter(Boolean)
         .slice(0, 20)
       const names: Record<string, string> = {}
+      const wxids: Record<string, string> = {}
       for (const id of wanted) {
         try {
           const user = await bot.getUser(id)
           const label = String(user?.name || user?.nick || '').trim()
           if (label && label !== id) names[id] = label
+          // 真实微信号：展示用，前端拿到就能立刻显示（不必等下次拉联系人列表）
+          const wxid = String((user?.raw as { wxid?: unknown } | undefined)?.wxid ?? '')
+          if (wxid) wxids[id] = wxid
         } catch {
           // 单个失败不影响其它
         }
       }
-      return { ok: true, names }
+      return { ok: true, names, wxids }
     } catch (error) {
       return { ok: false, message: '解析昵称失败：' + (error.message || String(error)) }
     }

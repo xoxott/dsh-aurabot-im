@@ -25,6 +25,32 @@ const lists: { key: ListKey; title: string; target: string }[] = [
   { key: 'blockedUsers', title: '用户黑名单', target: '用户 ID' },
 ]
 
+/**
+ * 白名单条目 id → { 名字, wxid } 的本地缓存。
+ *
+ * 这些数据在"添加/查看"时就已经拿到了，没必要每次切换机器人重新查一次——
+ * 不缓存就会出现"先显示数字 ID、几百毫秒后回显名字"的闪烁。
+ */
+const NAME_CACHE_KEY = 'aurabot:whitelist-names'
+function readNameCache(): { names: Record<string, string>; wxids: Record<string, string> } {
+  try {
+    const raw = JSON.parse(localStorage.getItem(NAME_CACHE_KEY) || '{}')
+    return {
+      names: (raw && raw.names) || {},
+      wxids: (raw && raw.wxids) || {},
+    }
+  } catch {
+    return { names: {}, wxids: {} }
+  }
+}
+function writeNameCache(names: Record<string, string>, wxids: Record<string, string>): void {
+  try {
+    localStorage.setItem(NAME_CACHE_KEY, JSON.stringify({ names, wxids }))
+  } catch {
+    // 存不下就算了，最多下次再查一遍
+  }
+}
+
 interface Contact {
   id: string
   /** 真实微信号（wxid_xxx），展示用；id 是 OneBot 的哈希数字 */
@@ -52,8 +78,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     groups: Contact[]
   })
   const [loading, setLoading] = useState(false)
-  // 规则里实际配了谁：这几个人按需解析昵称，不等后台把 797 个全补完
-  const [resolved, setResolved] = useState({} as Record<string, string>)
+  // 规则里实际配了谁：这几个人按需解析昵称，不等后台把 797 个全补完。
+  // 同时把结果存到 localStorage——否则每次切机器人都会先闪一串数字再回显。
+  const [resolved, setResolved] = useState(() => readNameCache().names)
+  const [wxids, setWxids] = useState(() => readNameCache().wxids)
   const wantsFriends = listKey === 'privateUsers' || listKey === 'blockedUsers'
   const wanted = wantsFriends ? 'friends' : 'groups'
   const candidates: Contact[] = (contacts as Record<string, Contact[]>)[wanted] ?? []
@@ -65,8 +93,9 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   /** 该联系人的微信昵称（用于在备注旁边同时展示） */
   const nickOf = (value: string) =>
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.nick || ''
-  /** 真实微信号；查不到时退回数字 id（不能凭空编） */
+  /** 真实微信号；先查缓存，再查联系人，最后退回数字 id（不能凭空编） */
   const wxidOf = (value: string) => {
+    if (wxids[value]) return wxids[value]!
     const hit = [...contacts.friends, ...contacts.groups].find((c) => c.id === value)
     return hit?.wxid || value
   }
@@ -92,7 +121,22 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           '&ids=' +
           encodeURIComponent(ids.join(',')),
       )
-      if (r?.ok && r.names) setResolved((prev) => ({ ...prev, ...r.names }))
+      if (r?.ok) {
+        if (r.names && Object.keys(r.names).length) {
+          setResolved((prev) => {
+            const next = { ...prev, ...r.names }
+            writeNameCache(next, wxids)
+            return next
+          })
+        }
+        if (r.wxids && Object.keys(r.wxids).length) {
+          setWxids((prev) => {
+            const next = { ...prev, ...r.wxids }
+            writeNameCache(resolved, next)
+            return next
+          })
+        }
+      }
     } catch {
       // 解析不到就继续显示 ID
     }
