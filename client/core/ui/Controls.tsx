@@ -221,7 +221,8 @@ function Select<T>({
   compact?: boolean
   showIdentity?: boolean
   onOpen?: () => void
-  customOption?: (text: string) => Choice<T>
+  /** 返回 null 表示"这次不提供自定义项"（例如输入的是名字而不是 ID） */
+  customOption?: (text: string) => Choice<T> | null
 }) {
   const [open, setOpen] = useState(false)
   const [act, setAct] = useState(-1)
@@ -236,10 +237,11 @@ function Select<T>({
       (text) => text != null && String(text).toLocaleLowerCase().includes(term),
     )
   const choices = needle ? options.filter((o) => matches(o, needle)) : options
-  const filtered =
+  const extra =
     customOption && needle && !options.some((o) => String(o.value) === query.trim())
-      ? [...choices, customOption(query.trim())]
-      : choices
+      ? customOption(query.trim())
+      : null
+  const filtered = extra && String(extra.value) !== '' ? [...choices, extra] : choices
   const trigger = useRef(null)
   const search = useRef(null)
   const cur = options.find((o) => o.value === value)

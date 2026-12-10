@@ -257,9 +257,17 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             }))}
             customOption={(text) => {
               const raw = text.trim()
-              return raw && raw.length <= 256 && !/[\p{Cc}]/u.test(raw)
-                ? { value: raw, label: raw, desc: '手动输入的 ID' }
-                : { value: '', label: '输入无效' }
+              if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw))
+                return { value: '', label: '输入无效' }
+              // 只把"看起来像 ID"的内容当成手动输入。
+              // 用户输入的是名字（例如"温"）时不该冒出"手动输入的 ID"这一项，
+              // 命中已有联系人时也不该再给一条重复的。
+              const looksLikeId = /^[A-Za-z0-9_.@#:-]{2,}$/.test(raw)
+              const known = candidates.some(
+                (c) => c.id === raw || c.wxid === raw || c.name === raw,
+              )
+              if (!looksLikeId || known) return null
+              return { value: raw, label: raw, desc: '手动输入的 ID' }
             }}
             onChange={(next) => setId(String(next))}
           />
