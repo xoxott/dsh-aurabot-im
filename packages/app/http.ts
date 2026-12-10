@@ -177,7 +177,22 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
   const adminHostBlocked = (req, res) => {
     const hostHeader = String(req.headers?.host || '')
     if (hostAllowedForAdmin(hostHeader) || lanOwner(req) || dsOwner(req)) return false
-    log.warn(`管理接口拒绝异常 Host：${hostHeader}`)
+    // 排障用：把「为什么没拿到 owner」的关键信息打出来，否则只会看到一句 403
+    let diag = 'no-connection-service'
+    try {
+      const connection = ctx.get?.('connection')
+      if (connection?.admit) {
+        const a = connection.admit(req)
+        diag = a && 'peer' in a
+          ? `peer principal=${a.peer?.principal?.kind}`
+          : `rejection=${a?.rejection}`
+      } else {
+        diag = `connection keys=${connection ? Object.keys(connection).slice(0, 8).join(',') : 'undefined'}`
+      }
+    } catch (error) {
+      diag = `admit threw: ${error && error.message}`
+    }
+    log.warn(`管理接口拒绝异常 Host：${hostHeader} | ${diag}`)
     send(res, 403, { ok: false, message: '管理接口只接受本机回环、localhost 或已登录的 DSH 管理员' })
     return true
   }
