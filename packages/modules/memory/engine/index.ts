@@ -621,6 +621,15 @@ export function createMemoryStore({
       if (discard.size) s.items = s.items.filter((m) => !discard.has(m))
     }
     save(s)
+    // 只要产生了关于某个人的记忆，就给他建一条档案（哪怕暂时只有名字）。
+    // 这样"有互动就建档"，而不是等用户打开记忆页才补。
+    const subject = String(item.about || '')
+    if (isChatId(subject)) {
+      const known = s.profiles?.[subject]
+      const label = String(item.aboutName || '').trim()
+      if (!known || !known.name || String(known.name) === subject)
+        setPersonName(subject, label || String(known?.name || ''))
+    }
     return s.items.includes(item)
       ? { ok: true, message: '✓', id: item.id }
       : { ok: false, message: '这个来源的记忆已满' }

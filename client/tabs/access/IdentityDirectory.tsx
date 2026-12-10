@@ -205,7 +205,7 @@ export function IdentityDirectoryPage() {
           className="ab-identity-row"
           key={JSON.stringify([row.platform, row.botId, row.kind, row.id])}
         >
-          <b>{row.alias || row.name || row.id}</b>
+          <b>{row.name || row.alias || row.id}</b>
           <small>{row.platform + ' · ' + (row.botId || '所有实例')}</small>
           <small>{kinds[row.kind] + ' · ' + row.id}</small>
           <Btn small onClick={() => setEditor({ existing: true, value: row })}>

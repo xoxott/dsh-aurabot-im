@@ -54,7 +54,8 @@ const PERSON_FIELDS = [
   ['text', '小档案'],
 ]
 
-const personName = (p) => p.alias || p.name || p.qq
+// 显示优先级：备注/昵称 → 微信号 → userId（微信号只是便于辨认，不该盖住真名）
+const personName = (p) => p.name || p.alias || p.qq
 
 const memoryDate = (at) => {
   if (!at) return '时间未知'
