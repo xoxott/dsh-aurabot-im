@@ -256,6 +256,8 @@ function Select<T>({
   React.useLayoutEffect(() => {
     if (!open || !pop.current) return
     const menu = pop.current
+    // 先藏起来再定位，避免第一帧出现在默认位置、随后跳到正确位置（看起来像闪一下）
+    menu.style.visibility = 'hidden'
     menu.showPopover()
     search.current?.focus({ preventScroll: true })
     const position = () => {
@@ -275,6 +277,7 @@ function Select<T>({
     const observer = new ResizeObserver(position)
     observer.observe(menu)
     position()
+    menu.style.visibility = ''
     const reposition = (e) => {
       if (!menu.contains(e.target)) position()
     }
