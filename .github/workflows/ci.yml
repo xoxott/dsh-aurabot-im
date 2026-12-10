@@ -16,9 +16,14 @@ concurrency:
 
 jobs:
   test:
-    name: check · build · test
+    name: test (shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false          # 一个分片红不代表其它分片没用，全跑完再判断
+      matrix:
+        shard: [1, 2, 3, 4]
+        total: [4]
     steps:
       - uses: actions/checkout@v4
 
@@ -31,14 +36,25 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
 
-      - name: 类型检查
-        run: pnpm run check
-
+      # 每个分片都要构建：测试会加载 lib/ 与 client/dist/
       - name: 构建
         run: pnpm run build
 
-      - name: 测试
-        run: pnpm test
+      - name: 测试（第 ${{ matrix.shard }} 片，共 ${{ matrix.total }} 片）
+        run: pnpm test --test-shard=${{ matrix.shard }}/${{ matrix.total }}
+
+  check:
+    name: 类型检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
 
   core-purity:
     name: 核心与平台无关性门禁
