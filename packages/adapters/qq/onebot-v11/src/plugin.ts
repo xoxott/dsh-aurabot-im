@@ -13,6 +13,7 @@ import { inboundOf, isMessageEvent } from './inbound.ts'
 import type { OneBotBot } from './bot.ts'
 import { createWarmup } from './warmup.ts'
 import { registerOneBotPanel } from './panel.ts'
+import { registerMomentsTools } from './moments-tools.ts'
 
 import { Schema } from '../../../../../src/core/config/shape/schema.ts'
 import { registerLegacyTlsHosts } from '../../../../../src/core/net/index.ts'
@@ -81,6 +82,18 @@ export function apply(ctx: PluginContext, config: Config) {
     warmup,
     () => ({ mode: 'external' as const, qr: '' }),
   )
+  // 朋友圈工具：目标只对本适配器的机器人开放。call 走 connection 的 internal，
+  // 连接还没建立时返回空数组也能让模型知道"暂时不能用"。
+  registerMomentsTools(ctx, {
+    botIds: () => [botId],
+    enabled: () => Boolean(connection),
+    call: (action, params) => {
+      const bot = connection?.bot
+      if (!bot) throw new Error('OneBot 网关还没连上，暂时读不了朋友圈')
+      return Promise.resolve(bot.internal(action, params, { timeoutMs: 30000 }))
+    },
+    log: ctx.logger,
+  })
   if (!config.wsUrl) return
   ctx.setInterval(() => warmup.probe().catch(() => {}), 2000)
   const spec: AdapterSpec = {
