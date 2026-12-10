@@ -242,7 +242,10 @@ export async function apply(ctx, config) {
   ): Promise<void> {
     const bots = ctx.bots
     if (!bots || !Array.isArray(list) || !list.length) return
-    const targets = list.filter((p) => p && p.qq && !p.name && !p.alias).slice(0, 30)
+    // 注意：记忆库会把 name 兜底填成 userId，所以 name === qq 也要当成"没名字"
+    const missing = (p: Record<string, any>) =>
+      !String(p?.alias || '').trim() && (!String(p?.name || '').trim() || String(p.name) === String(p.qq))
+    const targets = list.filter((p) => p && p.qq && missing(p)).slice(0, 30)
     if (!targets.length) return
     const platform = typeof ref === 'object' && ref ? ref.platform : undefined
     const botId = typeof ref === 'object' && ref ? ref.botId : undefined
@@ -254,7 +257,7 @@ export async function apply(ctx, config) {
     }>) {
       if (typeof bot?.getUser !== 'function') continue
       for (const person of targets) {
-        if (person.name) continue
+        if (!missing(person) && String(person.name || '') !== String(person.qq)) continue
         try {
           const user = await bot.getUser(String(person.qq))
           const nick = String(user?.nick || '').trim()
