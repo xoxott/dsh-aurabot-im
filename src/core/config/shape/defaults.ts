@@ -380,7 +380,8 @@ export const DEFAULTS = {
     instantCommands: true,
     groupMemory: true,
     searchRrf: true,
-    profileOnlyAcquainted: true,
+    // 只要有互动就建档（不再要求已经是熟人）
+    profileOnlyAcquainted: false,
     profileFieldChars: 40,
     profilePeople: 2,
     profileChars: 240,
