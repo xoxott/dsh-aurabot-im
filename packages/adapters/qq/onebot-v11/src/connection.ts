@@ -46,6 +46,7 @@ export function createOneBotConnection(options: ConnectionOptions) {
       if (state === 'connected') {
         void verify(current).catch((error) => options.log.warn('处理登录事件失败', error))
       } else {
+        stopHealthPoll()
         const wasVerified = verified
         verified = false
         login = { uin: '', nickname: '', at: login.at }
@@ -68,6 +69,46 @@ export function createOneBotConnection(options: ConnectionOptions) {
         ? client.call(action, params, opts)
         : Promise.resolve({ ok: false, simulated: true }),
   })
+
+  /**
+   * 网关健康轮询。
+   *
+   * OneBot 的 WS 通着不等于「账号可用」：wxbot 这类网关在微信会话被登出后
+   * 仍会保持 WS 服务，只是所有动作都会失败。只按 WS 状态判断在线，
+   * 面板会一直显示「在线」，排查时极具误导。
+   * 这里周期性问一次 get_status，online=false 就标记离线（支持恢复）。
+   */
+  let healthTimer: ReturnType<typeof setInterval> | undefined
+
+  function stopHealthPoll() {
+    if (healthTimer) clearInterval(healthTimer)
+    healthTimer = undefined
+  }
+
+  function startHealthPoll(current: number) {
+    stopHealthPoll()
+    healthTimer = setInterval(() => {
+      if (current !== generation) return stopHealthPoll()
+      void (async () => {
+        try {
+          const st = await client.call('get_status', {}, { timeoutMs: 8_000 })
+          if (current !== generation) return
+          // 网关没实现 get_status 时 properties 里不会带 online，按在线处理
+          if (st && typeof st === 'object' && 'online' in st && st.online === false) {
+            const reason = typeof st.state === 'string' ? st.state : 'offline'
+            options.log.warn('网关报告账号不可用：' + reason)
+            stopHealthPoll()
+            bot.markOffline('网关账号' + reason)
+            options.onOffline(bot, 'offline')
+          }
+        } catch {
+          // 轮询失败不立刻判死：可能只是一次超时，交给 WS 生命周期处理
+        }
+      })()
+    }, 30_000)
+    // 不要因为这个定时器让进程退不出去
+    healthTimer.unref?.()
+  }
 
   async function verify(current: number) {
     let info: { user_id?: string | number; nickname?: string }
@@ -94,6 +135,7 @@ export function createOneBotConnection(options: ConnectionOptions) {
     verified = true
     bot.setSelfId(uin, info.nickname)
     bot.markOnline()
+    startHealthPoll(current)
     void bot.discoverNativeActions().catch((error) => options.log.debug(String(error)))
     options.onOnline(bot)
     for (const event of pending.splice(0)) {
