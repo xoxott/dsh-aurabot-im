@@ -86,12 +86,24 @@ export class AdapterRegistry {
     let entry: Entry | undefined
     let closed = false
     const deliver = (action: (bot: BotLike) => void) => {
-      if (closed || signal.aborted) return
-      if (!entry) {
-        if (pending.length < 100) pending.push(action)
+      if (closed || signal.aborted) {
+        this.deps.log?.(`[丢弃] 适配器已关闭（${platform}）`)
         return
       }
-      if (this.entries.get(botKey(platform, entry.bot.id)) === entry) action(entry.bot)
+      if (!entry) {
+        if (pending.length < 100) pending.push(action)
+        else this.deps.log?.(`[丢弃] 待处理事件超过 100 条（${platform}）`)
+        return
+      }
+      // 这里曾经是静默丢弃：entry 不在 entries 里就直接 return，
+      // 结果是"网关推了、适配器也收到了，但对话引擎完全没反应"，极难排查。
+      if (this.entries.get(botKey(platform, entry.bot.id)) !== entry) {
+        this.deps.log?.(
+          `[丢弃] 适配器 ${platform}/${entry.bot.id} 不在注册表中（可能正在切换）`,
+        )
+        return
+      }
+      action(entry.bot)
     }
     let lastLogin: Login | undefined
     let metadata: Pick<Login, 'sn' | 'features' | 'adapter'> = {}
