@@ -28,3 +28,64 @@ test('适配器自身的 platform 已改为 onebot', async () => {
   const bot = new OneBotBot({ id: 'x', selfId: '1', isConnected: () => false })
   assert.equal(bot.platform, 'onebot')
 })
+
+test('迁移：入站白名单/黑名单/整机放行也迁到 onebot，官方 QQ 适配器不动', () => {
+  const c = normalize({
+    inboundAccess: {
+      privateUsers: [
+        { platform: 'qq', botId: 'adapter-onebot', id: '10001' },
+        { platform: 'qq', botId: 'adapter-qq-official', id: '10002' },
+      ],
+      groups: [{ platform: 'qq', botId: 'adapter-onebot', id: '777' }],
+      blockedUsers: [{ platform: 'qq', botId: 'adapter-onebot', id: '10003' }],
+      blockedGroups: [{ platform: 'qq', botId: 'adapter-onebot', id: '888' }],
+      allBots: [{ platform: 'qq', botId: 'adapter-onebot' }],
+      platformLimits: [{ platform: 'qq', limitPrivate: false, limitGroups: true }],
+      blacklistEnabled: true,
+      limitPrivate: false,
+      limitGroups: false,
+    },
+  })
+  const access = c.inboundAccess
+  assert.equal(
+    access.privateUsers.find((row) => row.id === '10001').platform,
+    'onebot',
+    '白名单要跟着平台改名，否则老用户升级后被挡',
+  )
+  assert.equal(access.privateUsers.find((row) => row.id === '10002').platform, 'qq')
+  assert.equal(access.groups[0].platform, 'onebot')
+  assert.equal(access.blockedUsers[0].platform, 'onebot')
+  assert.equal(access.blockedGroups[0].platform, 'onebot')
+  assert.equal(access.allBots[0].platform, 'onebot')
+  assert.ok(
+    access.platformLimits.some((row) => row.platform === 'onebot' && row.limitPrivate === false),
+    '平台级开关要复制一份给 onebot，官方 QQ 的那份保留',
+  )
+  assert.ok(access.platformLimits.some((row) => row.platform === 'qq'))
+})
+
+test('迁移：老房间键换成 onebot，其它平台与普通字符串不动', async () => {
+  const { canonicalBotScope, canonicalRoomRef, canonicalRoomRefs } = await import(
+    '../../src/core/store/migrations/onebot-scope.ts'
+  )
+  assert.equal(canonicalBotScope('qq/adapter-onebot'), 'onebot/adapter-onebot')
+  assert.equal(canonicalBotScope('qq/adapter-qq-official'), 'qq/adapter-qq-official')
+  assert.equal(
+    canonicalRoomRef('private:123#qq/adapter-onebot'),
+    'private:123#onebot/adapter-onebot',
+  )
+  assert.equal(
+    canonicalRoomRef('group:777#qq/adapter-qq-official'),
+    'group:777#qq/adapter-qq-official',
+  )
+  assert.equal(canonicalRoomRef('就是一段普通文本'), '就是一段普通文本')
+  const state = {
+    items: [{ chatId: 'private:123#qq/adapter-onebot', text: '喜欢茶' }],
+    chats: { 'group:777#qq/adapter-onebot': { vibe: '热闹' } },
+    _note: 1,
+  }
+  const next = canonicalRoomRefs(state)
+  assert.equal(next.items[0].chatId, 'private:123#onebot/adapter-onebot')
+  assert.ok(next.chats['group:777#onebot/adapter-onebot'], '把房间键当 key 的结构也要改')
+  assert.equal(next._note, 1, '非房间键的键/值保持不变')
+})

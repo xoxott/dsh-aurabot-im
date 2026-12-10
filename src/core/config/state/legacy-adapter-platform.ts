@@ -34,4 +34,23 @@ export function migrateLegacyAdapterPlatforms(cfg: any): void {
       delete overrides[key]
     }
   }
+  // 入站白名单/黑名单同样按 platform + botId 匹配（见 global-access 的 inScope）。
+  // 漏迁的话升级后白名单用户会被当陌生人挡掉。
+  const access = cfg?.inboundAccess
+  if (access && typeof access === 'object') {
+    for (const key of ['privateUsers', 'groups', 'blockedUsers', 'blockedGroups', 'allBots']) {
+      const rows = access[key]
+      if (Array.isArray(rows)) rows.forEach(migrateRow)
+    }
+    // platformLimits 只按平台记，没有 botId：不能直接把 'qq' 改掉
+    // （官方 QQ 适配器还在用 'qq'），复制一份给 onebot。
+    const limits = access.platformLimits
+    if (Array.isArray(limits)) {
+      for (const row of limits) {
+        if (!row || row.platform !== 'qq') continue
+        if (!limits.some((other: any) => other?.platform === 'onebot'))
+          limits.push({ ...row, platform: 'onebot' })
+      }
+    }
+  }
 }

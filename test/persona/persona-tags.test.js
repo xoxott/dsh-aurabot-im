@@ -33,7 +33,7 @@ function fixture(t, output = { facts: [] }) {
     cleanupDir(dir)
   })
   const cfg = normalize({
-    owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(owner) }],
+    owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(owner) }],
     model: { provider: 'p', model: 'm' },
     memory: { keepChatlogDays: 7 },
   })
@@ -69,7 +69,7 @@ test('标签校验、主人保护、旧画像和筛选数据', (t) => {
     JSON.stringify({
       items: [],
       profiles: { [a]: { text: '旧画像' }, [b]: { text: '另一个人' } },
-      insights: { [`private:${a}#qq/adapter-onebot`]: [{ text: '耐心' }] },
+      insights: { [`private:${a}#onebot/adapter-onebot`]: [{ text: '耐心' }] },
       relations: [{ subjQq: a, subj: '甲', objQq: b, obj: '乙', pred: '是朋友' }],
     }),
   )
@@ -84,7 +84,7 @@ test('标签校验、主人保护、旧画像和筛选数据', (t) => {
   assert.equal(memory.savePersonaPerson(owner, { tags: ['讨厌'] }).ok, false)
   assert.equal(memory.savePersonaPerson(a, { tags: ['喜欢', '朋友'] }).ok, true)
   rows.push({
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
     uid: a,
     who: '甲',
     text: '你好',
@@ -96,11 +96,11 @@ test('标签校验、主人保护、旧画像和筛选数据', (t) => {
   assert.equal(p.hasRelations, true)
   assert.equal(p.hasInsights, true)
   assert.match(
-    memory.contextFor({ kind: 'private', userId: a, chatId: `private:${a}#qq/adapter-onebot` }, ''),
+    memory.contextFor({ kind: 'private', userId: a, chatId: `private:${a}#onebot/adapter-onebot` }, ''),
     /你挺喜欢TA.*朋友/,
   )
   assert.match(
-    memory.lookupPerson({ kind: 'private', userId: a, chatId: `private:${a}#qq/adapter-onebot` }, a)
+    memory.lookupPerson({ kind: 'private', userId: a, chatId: `private:${a}#onebot/adapter-onebot` }, a)
       .message,
     /标签：喜欢、朋友/,
   )
@@ -120,7 +120,7 @@ test('提炼只接受本人或主人来源，手动标签优先', async (t) => {
   memory.savePersonaPerson(a, { tags: ['朋友'] })
   for (const uid of [a, b, owner])
     rows.push({
-      chatId: 'group:777#qq/adapter-onebot',
+      chatId: 'group:777#onebot/adapter-onebot',
       uid,
       who: uid,
       text: '聊天',
@@ -143,7 +143,7 @@ test('模型形成喜恶并替换原来的喜恶，其他标签保留', async (t
     JSON.stringify({ items: [], profiles: { [a]: { tags: ['喜欢', '朋友'] } } }),
   )
   rows.push({
-    chatId: 'group:777#qq/adapter-onebot',
+    chatId: 'group:777#onebot/adapter-onebot',
     uid: a,
     who: '甲',
     text: '你好',
@@ -154,7 +154,7 @@ test('模型形成喜恶并替换原来的喜恶，其他标签保留', async (t
   assert.deepEqual(memory.personTags(a), ['朋友', '讨厌'])
   assert.equal(memory.dislikes(a), true)
   assert.match(
-    memory.contextFor({ kind: 'private', userId: a, chatId: `private:${a}#qq/adapter-onebot` }, ''),
+    memory.contextFor({ kind: 'private', userId: a, chatId: `private:${a}#onebot/adapter-onebot` }, ''),
     /你讨厌TA，不想搭理，要说也很短很冷/,
   )
 })
@@ -163,7 +163,7 @@ test('讨厌者静默仍记流水；概率为零和主人不拦', async (t) => {
   const { cfg } = fixture(t)
   cfg.enabled = true
   cfg.inboundAccess.privateUsers.push(
-    ...[a, owner].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+    ...[a, owner].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
   )
   t.mock.timers.enable({ apis: ['setTimeout'] })
   cfg.memory.dislikeSilence = 1
@@ -216,7 +216,7 @@ test('讨厌者静默仍记流水；概率为零和主人不拦', async (t) => {
 test('群聊合批中混入其他人时不拦', async (t) => {
   const { cfg } = fixture(t)
   cfg.enabled = true
-  cfg.inboundAccess.groups = [{ platform: 'qq', botId: 'adapter-onebot', id: '777' }]
+  cfg.inboundAccess.groups = [{ platform: 'onebot', botId: 'adapter-onebot', id: '777' }]
   cfg.memory.dislikeSilence = 1
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const fake = createFakeDsh({ brain: async () => '好' })
@@ -262,12 +262,12 @@ test('目的引擎跳过讨厌的人', async (t) => {
   cfg.enabled = true
   cfg.speakUp.allow = [a]
   cfg.ext.purpose = { enabled: true, initialDelayMinutes: 1 }
-  t.after(setOwnerBots(() => [{ platform: 'qq', id: 'adapter-onebot', status: 'online' }]))
+  t.after(setOwnerBots(() => [{ platform: 'onebot', id: 'adapter-onebot', status: 'online' }]))
   const p = createPurpose({
     getConfig: () => cfg,
     hub: {},
     log,
-    isMuted: (id) => id === `private:${owner}#qq/adapter-onebot`,
+    isMuted: (id) => id === `private:${owner}#onebot/adapter-onebot`,
     memory: () => ({ dislikes: (qq) => qq === a }),
   })
   await p.tick()

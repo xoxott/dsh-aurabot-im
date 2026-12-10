@@ -2,6 +2,7 @@ import type { Database } from 'minato'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { importLegacyTables } from './migrations/sqlite.ts'
+import { canonicalRoomRefs, legacyBotScope } from './migrations/onebot-scope.ts'
 
 type Payload = Record<string, any>
 declare module 'minato' {
@@ -25,6 +26,28 @@ export async function openMessageLog(db: Database, scope: string, legacyDir: str
     { primary: ['scope', 'day'] },
   )
   await db.prepared()
+
+  // 平台标识 qq → onebot 之前，流水是按 qq/adapter-onebot 存的。
+  // 新 scope 还是空的话，把老 scope 的行拷过来，顺便把行里的房间键换成新值。
+  const legacy = legacyBotScope(scope)
+  if (legacy) {
+    const [existing] = await db.get('chat_journal', { scope }, { limit: 1, fields: ['id'] })
+    if (!existing) {
+      const rows = await db.get('chat_journal', { scope: legacy })
+      if (rows.length)
+        await db.withTransaction(async (tx) => {
+          for (const row of rows) {
+            await tx.create('chat_journal', {
+              scope,
+              day: row.day,
+              at: row.at,
+              payload: canonicalRoomRefs(row.payload),
+            })
+            await tx.upsert('chat_journal_day_import', [{ scope, day: row.day }])
+          }
+        })
+    }
+  }
 
   await importLegacyTables(
     db,

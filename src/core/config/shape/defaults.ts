@@ -380,8 +380,9 @@ export const DEFAULTS = {
     instantCommands: true,
     groupMemory: true,
     searchRrf: true,
-    // 只要有互动就建档（不再要求已经是熟人）
-    profileOnlyAcquainted: false,
+    // 只给"熟人"建档：主人 / 好友 / 白名单 / 私聊、@、回复过的人。
+    // 关掉会连路过群友、被第三人提到的人也建，人物墙会被塞满。
+    profileOnlyAcquainted: true,
     profileFieldChars: 40,
     profilePeople: 2,
     profileChars: 240,

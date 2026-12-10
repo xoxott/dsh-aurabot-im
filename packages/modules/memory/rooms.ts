@@ -1,6 +1,7 @@
 import type { Database } from 'minato'
 import { bindDatabaseStore } from '../../../src/core/store/database-binding.ts'
 import { importLegacyTables } from '../../../src/core/store/migrations/sqlite.ts'
+import { canonicalRoomRef } from '../../../src/core/store/migrations/onebot-scope.ts'
 import { createHash } from 'node:crypto'
 import { tokenize } from './engine/query/query.ts'
 import type { TurnTool } from '../../../src/core/llm/tool-turn.ts'
@@ -37,6 +38,15 @@ export function roomMemory(
     await importLegacyTables(db, file(), 'room-facts', {
       facts: (row, tx) => tx.create('room_fact', row),
     })
+    // 平台改名之前存下的群公共事实，room 还是 #qq/adapter-onebot 的旧键。
+    // 复刻一份到新键，老行留着不删（按新键查不到它，也不会重复）。
+    const rows = await db.get('room_fact', {})
+    const stale = rows.filter((row) => canonicalRoomRef(row.room) !== String(row.room))
+    if (stale.length)
+      await db.withTransaction(async (tx) => {
+        for (const row of stale)
+          await tx.upsert('room_fact', [{ ...row, room: canonicalRoomRef(row.room) }])
+      })
     return db
   })
   async function recall(w: Where, query: string, limit: number) {

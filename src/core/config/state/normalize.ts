@@ -690,6 +690,8 @@ export function normalize(raw: RawConfig | null | undefined): AurabotConfig {
   // 每次保存/加载都被强行改回去——用户改了看起来没生效，也无法长期关闭。
   if (typeof c.inboundAccess.limitGroups !== 'boolean') c.inboundAccess.limitGroups = true
   if (typeof c.inboundAccess.limitPrivate !== 'boolean') c.inboundAccess.limitPrivate = true
+  // inboundAccess 是在这里才补齐/重建的，所以平台迁移要再跑一次（幂等）。
+  migrateLegacyAdapterPlatforms(c)
   const oldMembers = normalizeMemberFilter(raw?.memberFilter)
   if (oldMembers.enabled) {
     for (const row of oldMembers.rules) {

@@ -26,11 +26,11 @@ const day = () => {
 const privateChat = (qq) => ({
   kind: 'private',
   userId: qq,
-  chatId: `private:${qq}#qq/adapter-onebot`,
+  chatId: `private:${qq}#onebot/adapter-onebot`,
 })
 const row = (uid, extra = {}) => ({
   t: Date.now() - 600_000,
-  chatId: 'group:777#qq/adapter-onebot',
+  chatId: 'group:777#onebot/adapter-onebot',
   uid,
   who: uid === A ? '阿甲' : '阿乙',
   text: '我喜欢画画',
@@ -50,10 +50,10 @@ function fixture(t, initial = { items: [] }) {
   writeFileSync(join(dir, 'memories.json'), JSON.stringify(initial))
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'qq', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', userId: String(OWNER) }],
     inboundAccess: {
-      groups: ['777'].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
-      privateUsers: [A, B].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+      groups: ['777'].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+      privateUsers: [A, B].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
     },
     model: { provider: 'p', model: 'm' },
     memory: {
@@ -86,7 +86,7 @@ function fixture(t, initial = { items: [] }) {
       for (const r of rows)
         if (
           !r.forgottenAt &&
-          (r.chatId === `private:${qq}#qq/adapter-onebot` || (r.who !== 'bot' && r.uid === qq))
+          (r.chatId === `private:${qq}#onebot/adapter-onebot` || (r.who !== 'bot' && r.uid === qq))
         ) {
           r.forgottenAt = Date.now()
           marked++
@@ -141,7 +141,7 @@ function oldState() {
         text: '阿甲下周有面试',
         about: A,
         speaker: A,
-        chatId: `private:${A}#qq/adapter-onebot`,
+        chatId: `private:${A}#onebot/adapter-onebot`,
         at: now,
         tier: 3,
         related: ['b'],
@@ -189,18 +189,18 @@ function oldState() {
         id: 'ga',
         kind: 'gist',
         about: A,
-        chatId: `private:${A}#qq/adapter-onebot`,
+        chatId: `private:${A}#onebot/adapter-onebot`,
         text: '聊面试',
       },
       { id: 'gb', kind: 'gist', about: B, text: '聊画画' },
     ],
-    gistParts: { yesterday: { 'group:777#qq/adapter-onebot': { parts: ['阿甲聊过面试'] } } },
+    gistParts: { yesterday: { 'group:777#onebot/adapter-onebot': { parts: ['阿甲聊过面试'] } } },
   }
 }
 
 test('删除一个人清理整套记忆及引用，别人的事实只提名字仍保留', async (t) => {
   const f = fixture(t, oldState())
-  f.rows.push(row(A), row(B), row(A, { chatId: `private:${A}#qq/adapter-onebot` }))
+  f.rows.push(row(A), row(B), row(A, { chatId: `private:${A}#onebot/adapter-onebot` }))
   assert.equal((await f.memory.deletePerson(A)).ok, true)
   const s = f.state()
   for (const key of ['profiles', 'dirtyProfiles']) assert.equal(s[key]?.[A], undefined, key)
@@ -331,7 +331,7 @@ test('不再记住保留旧数据但不提炼、不注入、不召回、不生�
 
 test('不再记住在提炼途中开启也会撤销在途结果', async (t) => {
   const f = fixture(t)
-  f.rows.push(row(A, { chatId: `private:${A}#qq/adapter-onebot` }))
+  f.rows.push(row(A, { chatId: `private:${A}#onebot/adapter-onebot` }))
   f.model.beforeExtract = () => f.memory.setNoMemory(A, true)
   await f.memory.consolidate({ includeToday: true })
   assert.equal(f.state().items.length, 0)
@@ -353,7 +353,7 @@ test('撤销恢复后续提炼；讨厌标签与不再记住分别设置', async
   await f.memory.setNoMemory(A, false)
   assert.equal(f.memory.remembers(A), true)
   assert.equal(f.memory.dislikes(A), true)
-  f.rows.push(row(A, { chatId: `private:${A}#qq/adapter-onebot` }))
+  f.rows.push(row(A, { chatId: `private:${A}#onebot/adapter-onebot` }))
   await f.memory.consolidate({ includeToday: true })
   assert.ok(f.state().items.some((m) => m.about === A))
   assert.equal(f.state().profiles[A].alias, '画友')
@@ -403,12 +403,12 @@ for (const evidence of ['at', 'reply', 'replied', 'friend', 'allow', 'private'])
     const f = fixture(t)
     if (evidence === 'friend') f.friends.add(A)
     if (evidence === 'allow')
-      f.cfg.inboundAccess.privateUsers = [{ platform: 'qq', botId: 'adapter-onebot', id: A }]
+      f.cfg.inboundAccess.privateUsers = [{ platform: 'onebot', botId: 'adapter-onebot', id: A }]
     f.rows.push(
       row(
         A,
         evidence === 'private'
-          ? { chatId: `private:${A}#qq/adapter-onebot` }
+          ? { chatId: `private:${A}#onebot/adapter-onebot` }
           : ['at', 'reply'].includes(evidence)
             ? { interaction: [A] }
             : {},
@@ -432,7 +432,7 @@ test('profileOnlyAcquainted 默认开、可关闭，老画像和无互动字段�
   const f = fixture(t, { items: [], profiles: { [B]: { text: '老朋友画像' } } })
   assert.equal(f.memory.remembers(B), true)
   assert.match(f.memory.contextFor(privateChat(B), ''), /老朋友画像/)
-  f.rows.push(row(B, { chatId: `private:${B}#qq/adapter-onebot`, uid: undefined }))
+  f.rows.push(row(B, { chatId: `private:${B}#onebot/adapter-onebot`, uid: undefined }))
   assert.equal(f.memory.isAcquainted(B), true)
   f.rows.push(row(A))
   f.cfg.memory.profileOnlyAcquainted = false
@@ -465,7 +465,7 @@ test('真实 hub 在静默路径也记录 @ 和回复证据，QQ 好友使用同
   const f = fixture(t)
   const fake = createFakeDsh({ brain: async () => '好' })
   f.cfg.stickers.enabled = false
-  f.cfg.inboundAccess.groups.push({ platform: 'qq', botId: 'adapter-onebot', id: '777' })
+  f.cfg.inboundAccess.groups.push({ platform: 'onebot', botId: 'adapter-onebot', id: '777' })
   const db = await testDatabase(t)
   const hub = createHub({
     services: (name) => (name === 'database' ? db : undefined),
@@ -517,7 +517,7 @@ test('真实 hub 在静默路径也记录 @ 和回复证据，QQ 好友使用同
   assert.equal(memory.isAcquainted('30000004'), false)
   assert.equal(memory.isAcquainted(B), true)
   await hub.capture(() =>
-    hub.deliver('group:777#qq/adapter-onebot', '你好呀', {
+    hub.deliver('group:777#onebot/adapter-onebot', '你好呀', {
       autoReply: { uid: '30000005', mid: '501' },
     }),
   )
@@ -576,7 +576,7 @@ test('面板路由复用人物删除与不再记住接口；前端保留筛选�
     {},
   )
   const remember = toolFactory({
-    chat: { kind: 'group', userId: A, chatId: 'group:777#qq/adapter-onebot' },
+    chat: { kind: 'group', userId: A, chatId: 'group:777#onebot/adapter-onebot' },
     sessionId: '',
   }).find((tool) => tool.name === 'aura-tool-remember')
   assert.equal(

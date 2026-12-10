@@ -623,8 +623,9 @@ export function createMemoryStore({
     save(s)
     // 只要产生了关于某个人的记忆，就给他建一条档案（哪怕暂时只有名字）。
     // 这样"有互动就建档"，而不是等用户打开记忆页才补。
+    // 但还是得守着建档门槛：路过群友、被第三人提到的人不该因为一条记忆就进人物墙。
     const subject = String(item.about || '')
-    if (isChatId(subject)) {
+    if (isChatId(subject) && canProfile(subject)) {
       const known = s.profiles?.[subject]
       const label = String(item.aboutName || '').trim()
       if (!known || !known.name || String(known.name) === subject)

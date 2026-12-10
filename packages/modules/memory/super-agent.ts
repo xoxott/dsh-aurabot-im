@@ -1,6 +1,11 @@
 import type { Database } from 'minato'
 import { bindDatabaseStore } from '../../../src/core/store/database-binding.ts'
 import { importLegacyTables } from '../../../src/core/store/migrations/sqlite.ts'
+import {
+  canonicalPlatform,
+  legacyBotId,
+  legacyPlatform,
+} from '../../../src/core/store/migrations/onebot-scope.ts'
 import type { SendEvent } from '../../../src/core/bot/send-events.ts'
 import { roomOf } from '../../../src/core/bot/room.ts'
 import {
@@ -62,6 +67,17 @@ export function createSuperAgent(
     await importLegacyTables(db, file(), 'memory-group-replies', {
       replies: (row, tx) => tx.create('memory_group_reply', row),
     })
+    // 平台标识 qq → onebot：旧的群回复记录还挂在 'qq' 下，复刻一份到 'onebot'，
+    // 否则升级后跨群共享记忆读不到历史。
+    const legacy = await db.get('memory_group_reply', {
+      platform: legacyPlatform,
+      bot: legacyBotId,
+    })
+    if (legacy.length)
+      await db.withTransaction(async (tx) => {
+        for (const row of legacy)
+          await tx.upsert('memory_group_reply', [{ ...row, platform: canonicalPlatform }])
+      })
     return { db, sweep: 0 }
   })
   const enabled = (cfg: SharingPolicy) =>

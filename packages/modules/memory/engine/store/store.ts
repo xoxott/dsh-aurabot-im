@@ -7,6 +7,10 @@ import {
   readLegacyMemory,
   validateMemory,
 } from '../../../../../src/core/store/migrations/persona-memory.ts'
+import {
+  canonicalBotScope,
+  canonicalRoomRefs,
+} from '../../../../../src/core/store/migrations/onebot-scope.ts'
 
 declare module 'minato' {
   interface Tables {
@@ -55,6 +59,22 @@ async function openScopedMemories(
     if (restoring) unlinkSync(restore)
   }
   const data = new Map((await db.get(table, {})).map((row) => [row.scope, row]))
+  // 平台标识 qq → onebot 之前存下的 scope（qq/adapter-onebot）在这里搬到新 scope，
+  // 否则升级后按新 scope 打开就是空库，老记忆看起来全丢了。
+  for (const [scope, row] of [...data]) {
+    const next = canonicalBotScope(scope)
+    if (next === scope) continue
+    if (!data.has(next)) {
+      const state = canonicalRoomRefs(row.state)
+      const migrated = { scope: next, version: (row.version || 0) + 1, state }
+      await db.withTransaction(async (tx) => {
+        await tx.upsert(table, [migrated])
+        await tx.remove(table, { scope })
+      })
+      data.set(next, migrated)
+    }
+    data.delete(scope)
+  }
   function open(scope: string) {
     type Draft = { state: MemoryState; version: number; changed: boolean }
     const drafts = new AsyncLocalStorage<Draft>()
