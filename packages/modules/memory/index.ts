@@ -246,7 +246,9 @@ export async function apply(ctx, config) {
     // 注意：记忆库会把 name 兜底填成 userId，所以 name === qq 也要当成"没名字"
     const missing = (p: Record<string, any>) =>
       !String(p?.alias || '').trim() && (!String(p?.name || '').trim() || String(p.name) === String(p.qq))
-    const targets = list.filter((p) => p && p.qq && missing(p)).slice(0, 30)
+    // 注意：这里要解析"所有人"，不只是缺名字的。
+    // 判断"是不是公众号"需要 wxid，而有名字的人之前被跳过了，导致过滤不生效。
+    const targets = list.filter((p) => p && p.qq).slice(0, 30)
     if (!targets.length) return done
     const platform = typeof ref === 'object' && ref ? ref.platform : undefined
     const botId = typeof ref === 'object' && ref ? ref.botId : undefined
@@ -258,14 +260,17 @@ export async function apply(ctx, config) {
     }>) {
       if (typeof bot?.getUser !== 'function') continue
       for (const person of targets) {
-        if (!missing(person) && String(person.name || '') !== String(person.qq)) continue
+        const needName = missing(person) || String(person.name || '') === String(person.qq)
+        if (person.wxid && !needName) continue
         try {
           const user = await bot.getUser(String(person.qq))
           const nick = String(user?.nick || '').trim()
           const label = String(user?.name || '').trim()
           const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias || '').trim()
-          if (label) person.name = label
-          else if (nick) person.name = nick
+          if (needName) {
+            if (label) person.name = label
+            else if (nick) person.name = nick
+          }
           if (alias) person.alias = alias
           const wxid = String(
             (user?.raw as { wxid?: unknown } | undefined)?.wxid || '',
