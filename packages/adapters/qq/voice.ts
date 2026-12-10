@@ -7,7 +7,7 @@ import type { PluginContext } from '../../../src/types/plugin/ctx.ts'
 
 export async function qqVoiceData(ctx: PluginContext, source: string): Promise<string> {
   const silk = ctx.silk
-  if (!silk) throw Error('请启用「Silk 注册」服务后发送 QQ 语音')
+  if (!silk) throw Error('请启用「Silk 注册」服务后再发送语音')
   let file = source
   let temp: string | undefined
   try {
