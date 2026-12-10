@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PANEL_ID = 'dsh-aurabot-qq'
+const PANEL_ID = 'dsh-aurabot-im'
 
 function wrap(code) {
   return `window.__ModuleLoader__.load({

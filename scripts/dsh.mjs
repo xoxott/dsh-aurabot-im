@@ -61,7 +61,7 @@ async function hostArgs(bin) {
         userLayer: false,
       })
     : undefined
-  const installed = profile?.layers.find((layer) => layer.packageName === 'dsh-aurabot-qq')
+  const installed = profile?.layers.find((layer) => layer.packageName === 'dsh-aurabot-im')
   const base = pathToFileURL(root + '/').href
   const patches = [
     { id: 'hmr', disabled: false, config: { base, root: ['src', 'packages', 'dev.mjs'] } },

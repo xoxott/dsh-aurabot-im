@@ -82,6 +82,25 @@ jobs:
           fi
           echo "✅ 核心层与平台无关"
 
+      # 插件自报身份（cordis.patch.yml 的 name、面板 id、开发启动器的 layer 匹配）
+      # 必须是本仓库的包名，否则 DSH 加载时会去找不存在的包。
+      - name: 自报包名一致
+        run: |
+          set -euo pipefail
+          want=$(node -p "require('./package.json').name")
+          bad=0
+          got=$(grep -E "^\s+name: (dsh-aurabot|@aurabot)" cordis.patch.yml | head -1 | sed 's/.*name: //')
+          if [ "$got" != "$want" ] && [ "$got" != "./dev.mjs" ]; then
+            echo "::error::cordis.patch.yml 的插件名 ($got) 与 package.json ($want) 不一致"; bad=1
+          fi
+          for f in scripts/bundle-client.mjs scripts/dsh.mjs; do
+            if grep -qE "dsh-aurabot-qq|dsh-aurabot-im" "$f"; then
+              n=$(grep -oE "dsh-aurabot-[a-z]+" "$f" | sort -u | tr '\n' ' ')
+              [ "$n" = "$want " ] || { echo "::error::$f 里的包名 ($n) 与 $want 不一致"; bad=1; }
+            fi
+          done
+          [ "$bad" -eq 0 ] && echo "✅ 自报包名一致：$want"
+
       - name: 适配器都是独立包
         run: |
           set -euo pipefail

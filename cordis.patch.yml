@@ -13,13 +13,13 @@
 - insert:
     # 发布态：走 index.mjs -> lib/（编译产物）
     - id: aurabot
-      name: dsh-aurabot-qq
+      name: dsh-aurabot-im
       # 本机开发（AURABOT_DEV=1）时让位给下面的 aurabot-dev
       disabled: !!js process.env.AURABOT_DEV === '1'
 # 开发态：dev.mjs 静态 re-export packages/app/index.ts，Node 原生剥离类型直接跑 .ts。
     # 没有编译产物参与，dsh-hmr 跟的就是源码本身，改哪个 .ts 立刻热重载。
     # 市场安装的包不会带这个环境变量，这一项永远 disabled。
-    # 必须写成路径式入口（./dev.mjs），不能写 `dsh-aurabot-qq/dev`：
+    # 必须写成路径式入口（./dev.mjs），不能写 `dsh-aurabot-im/dev`：
     # DSH 的客户端扫描只认「精确包名」或路径式入口，子路径 specifier 会被直接跳过，
     # 结果是服务端热加载正常、但网页半边永远不进启动清单（侧栏没有 Aurabot 入口）。
     - id: aurabot-dev
