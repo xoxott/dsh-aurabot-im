@@ -48,7 +48,9 @@ if (argv[0] === '--test') {
     '--import',
     './scripts/ts-resolution.mjs',
     '--test',
-    ...(hasTargets ? extra : ['test/**/*.test.js', ...extra]),
+    // 注意：node --test 只认位置参数之前的长选项，把 --test-shard 放到
+    // glob 后面会被当成测试文件路径忽略，四个分片就会各跑一遍全量。
+    ...(hasTargets ? extra : [...extra, 'test/**/*.test.js']),
   ]
   process.exit(runNode(runtime, testArgs))
 }
