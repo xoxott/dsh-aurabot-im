@@ -229,6 +229,47 @@ export async function apply(ctx, config) {
     if (platform && botId) return { platform, botId }
     return undefined
   }
+
+  /**
+   * 给记忆里的人物补上名字。
+   *
+   * 记忆库只存 userId（面板上显示成一串数字），名字要问适配器。
+   * 展示优先级和别处保持一致：备注/昵称 → 微信号 → userId。
+   */
+  async function fillPersonNames(
+    list: Array<Record<string, any>>,
+    ref: BotRef | undefined,
+  ): Promise<void> {
+    const bots = ctx.bots
+    if (!bots || !Array.isArray(list) || !list.length) return
+    const targets = list.filter((p) => p && p.qq && !p.name && !p.alias).slice(0, 30)
+    if (!targets.length) return
+    const platform = typeof ref === 'object' && ref ? ref.platform : undefined
+    const botId = typeof ref === 'object' && ref ? ref.botId : undefined
+    const candidates = platform && botId
+      ? [bots.get(botId, platform)].filter(Boolean)
+      : (bots.list?.() || [])
+    for (const bot of candidates.slice(0, 2) as Array<{
+      getUser?: (id: string) => Promise<any>
+    }>) {
+      if (typeof bot?.getUser !== 'function') continue
+      for (const person of targets) {
+        if (person.name) continue
+        try {
+          const user = await bot.getUser(String(person.qq))
+          const nick = String(user?.nick || '').trim()
+          const label = String(user?.name || '').trim()
+          const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias || '').trim()
+          if (label) person.name = label
+          else if (nick) person.name = nick
+          if (alias) person.alias = alias
+        } catch {
+          // 查不到就保持原样（显示 userId）
+        }
+      }
+    }
+  }
+
   const listBots = () => {
     const seen = new Map<string, { platform: string; botId: string }>()
     for (const bot of ctx.bots?.list?.() || []) {
@@ -688,10 +729,12 @@ export async function apply(ctx, config) {
     const b = await http.body(req)
     return storeFor(botFromReq(req, b)).restore(b.id)
   })
-  ctx.server.get('/persona/overview', async (req) => ({
-    ok: true,
-    list: storeFor(botFromReq(req)).personaOverview(),
-  }))
+  ctx.server.get('/persona/overview', async (req) => {
+    const ref = botFromReq(req)
+    const list = storeFor(ref).personaOverview()
+    await fillPersonNames(list, ref)
+    return { ok: true, list }
+  })
   ctx.server.post('/persona/person/affinity', async (req) => {
     const b = await http.body(req)
     const target = storeFor(botFromReq(req, b))
