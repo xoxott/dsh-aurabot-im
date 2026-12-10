@@ -518,7 +518,7 @@ test(
       }
       assert.equal(agent, originalAgent, '两次重载都应复用同一群会话')
       assert.ok(agent.contexts.has('aurabot-context'))
-      assert.ok(agent.denied.has('aura-tool-aurabot_qq_send'))
+      assert.ok(agent.denied.has('aura-tool-aurabot_send'))
       const currentTool = agent.tools.get('aura-tool-chat_whitelist')
       assert.ok(currentTool)
       assert.notEqual(currentTool, previousTool, '必须绑定本次加载的工具')

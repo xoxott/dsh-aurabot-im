@@ -382,15 +382,15 @@ test('联动：开放接口要密钥，只能发给白名单，能调模块', as
   assert.equal(api.getConfig().bridge.token, token)
 })
 
-test('联动：别的 DSH 插件能 ctx.get(aurabot)；打开后 DSH 会话有全局工具，她自己的 QQ 会话屏蔽掉', async () => {
+test('联动：别的 DSH 插件能 ctx.get(aurabot)；打开后 DSH 会话有全局工具，她自己的 IM 会话屏蔽掉', async () => {
   const svc = fake.ctx.get('aurabot')
   assert.ok(svc && typeof svc.send === 'function')
   assert.equal(svc.use('echo').shout('a'), 'A')
   assert.equal(fake.ctx.globalTools.size, 0, '默认不挂全局工具')
   await fake.call('/save', { bridge: { dshTools: true } })
-  assert.ok(fake.ctx.globalTools.has('aura-tool-aurabot_qq_send'))
+  assert.ok(fake.ctx.globalTools.has('aura-tool-aurabot_send'))
   const r = await fake.ctx.globalTools
-    .get('aura-tool-aurabot_qq_send')
+    .get('aura-tool-aurabot_send')
     .execute({ text: '<message>从 DSH 发的</message>' })
   assert.equal(r.ok, true)
   await until(() => sentTo(OWNER).includes('从 DSH 发的'))
@@ -399,7 +399,7 @@ test('联动：别的 DSH 插件能 ctx.get(aurabot)；打开后 DSH 会话有�
   const agent = [...fake.agents.values()].find((a) =>
     String(a.preset).startsWith('aurabot-private'),
   )
-  await until(() => agent.denied.has('aura-tool-aurabot_qq_send'))
+  await until(() => agent.denied.has('aura-tool-aurabot_send'))
   await fake.call('/save', { bridge: { dshTools: false } })
   assert.equal(fake.ctx.globalTools.size, 0)
 })
