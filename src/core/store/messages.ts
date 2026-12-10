@@ -27,7 +27,7 @@ export async function openMessageLog(db: Database, scope: string, legacyDir: str
   )
   await db.prepared()
 
-  // 平台标识 qq → onebot 之前，流水是按 qq/adapter-onebot 存的。
+  // 平台标识改名之前，流水是按旧 scope（旧平台/adapter-onebot）存的。
   // 新 scope 还是空的话，把老 scope 的行拷过来，顺便把行里的房间键换成新值。
   const legacy = legacyBotScope(scope)
   if (legacy) {

@@ -10,14 +10,18 @@
  *
  * 与 LEGACY_SATORI_TARGETS 同一类：只服务旧配置迁移，新平台无需在此登记。
  */
+export const LEGACY_ADAPTER_PLATFORM = 'qq'
+export const LEGACY_ADAPTER_BOT_ID = 'adapter-onebot'
+export const CANONICAL_ADAPTER_PLATFORM = 'onebot'
+
 const LEGACY_PLATFORM_FOR_ADAPTER: Record<string, string> = {
-  'adapter-onebot': 'onebot',
+  [LEGACY_ADAPTER_BOT_ID]: CANONICAL_ADAPTER_PLATFORM,
 }
 
 function migrateRow(row: any): void {
   if (!row || typeof row !== 'object') return
   const target = LEGACY_PLATFORM_FOR_ADAPTER[String(row.botId || '')]
-  if (target && row.platform === 'qq') row.platform = target
+  if (target && row.platform === LEGACY_ADAPTER_PLATFORM) row.platform = target
 }
 
 export function migrateLegacyAdapterPlatforms(cfg: any): void {

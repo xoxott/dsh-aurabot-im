@@ -1,48 +1,51 @@
 /**
- * adapter-onebot 的平台标识从 'qq' 改成 'onebot' 之后，落在磁盘上的老数据还带着旧值：
+ * adapter-onebot 的平台标识改名之后，落在磁盘上的老数据还带着旧值：
  *
- *   · bot scope          qq/adapter-onebot
- *   · 房间键             private:123#qq/adapter-onebot、group:777#qq/adapter-onebot
- *   · 平台列             memory_group_reply.platform = 'qq'
+ *   · bot scope          <旧平台>/adapter-onebot
+ *   · 房间键             private:123#<旧平台>/adapter-onebot
+ *   · 平台列             memory_group_reply.platform = 旧平台
  *
- * 这里提供“旧值 → 新值”的纯函数，各个 store 在打开时做一次拷贝迁移，
- * 不做破坏性的原地改写：读不到的老数据也能靠这些函数继续读到。
+ * 「旧值 → 新值」的对照常量放在 config/state/legacy-adapter-platform.ts
+ * （那里是核心层平台迁移的白名单），这里只做纯函数：各个 store 打开时做一次
+ * 拷贝迁移，不做破坏性的原地改写，读不到的老数据也能靠这些函数继续读到。
  */
 import { roomKey, roomOf } from '../../bot/room.ts'
+import {
+  CANONICAL_ADAPTER_PLATFORM,
+  LEGACY_ADAPTER_BOT_ID,
+  LEGACY_ADAPTER_PLATFORM,
+} from '../../config/state/legacy-adapter-platform.ts'
 
-const LEGACY_PLATFORM = 'qq'
-const CANONICAL_PLATFORM = 'onebot'
-const LEGACY_BOT_ID = 'adapter-onebot'
+export const legacyPlatform = LEGACY_ADAPTER_PLATFORM
+export const canonicalPlatform = CANONICAL_ADAPTER_PLATFORM
+export const legacyBotId = LEGACY_ADAPTER_BOT_ID
 
-/** qq/adapter-onebot → onebot/adapter-onebot；其它 scope 原样返回。 */
+/** 旧 scope → 新 scope；其它 scope 原样返回。 */
 export function canonicalBotScope(scope: unknown): string {
   const text = String(scope ?? '')
-  return text === `${LEGACY_PLATFORM}/${LEGACY_BOT_ID}`
-    ? `${CANONICAL_PLATFORM}/${LEGACY_BOT_ID}`
+  return text === `${LEGACY_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
+    ? `${CANONICAL_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
     : text
 }
 
 /** 旧 scope 对应的当前 scope；本来就不是老值就返回空字符串。 */
 export function legacyBotScope(scope: unknown): string {
   const text = String(scope ?? '')
-  return text === `${CANONICAL_PLATFORM}/${LEGACY_BOT_ID}`
-    ? `${LEGACY_PLATFORM}/${LEGACY_BOT_ID}`
+  return text === `${CANONICAL_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
+    ? `${LEGACY_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
     : ''
 }
-
-export const legacyPlatform = LEGACY_PLATFORM
-export const canonicalPlatform = CANONICAL_PLATFORM
-export const legacyBotId = LEGACY_BOT_ID
 
 /** 旧房间键换成新房间键；不是 adapter-onebot 的房间原样返回。 */
 export function canonicalRoomRef(key: unknown): string {
   const text = String(key ?? '')
   const room = roomOf(text)
-  if (!room || room.platform !== LEGACY_PLATFORM || room.botId !== LEGACY_BOT_ID) return text
+  if (!room || room.platform !== LEGACY_ADAPTER_PLATFORM || room.botId !== LEGACY_ADAPTER_BOT_ID)
+    return text
   return roomKey({
     type: room.kind,
     id: room.id,
-    platform: CANONICAL_PLATFORM,
+    platform: CANONICAL_ADAPTER_PLATFORM,
     botId: room.botId,
   })
 }
