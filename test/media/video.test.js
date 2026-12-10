@@ -58,7 +58,7 @@ function setup({
     sendMessage: sendTo,
   }
   const target = { platform: 'sandbox', botId: 'one', type: 'private', id: '7' }
-  const chat = { chatId: 'private:7#onebot/adapter-onebot', userId: '7', kind: 'private' }
+  const chat = { chatId: 'private:7#qq/adapter-onebot', userId: '7', kind: 'private' }
   const config = {
     enabled: true,
     video: {

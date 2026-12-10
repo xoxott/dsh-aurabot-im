@@ -28,8 +28,8 @@ const b64 = PNG.toString('base64')
 const log = { info() {}, warn() {}, debug() {}, error() {} }
 const OWNER = '10000001',
   BOT = '20000002'
-const privateChat = { kind: 'private', chatId: `private:${OWNER}#onebot/adapter-onebot`, userId: OWNER }
-const groupChat = { kind: 'group', chatId: 'group:123#onebot/adapter-onebot', groupId: '123' }
+const privateChat = { kind: 'private', chatId: `private:${OWNER}#qq/adapter-onebot`, userId: OWNER }
+const groupChat = { kind: 'group', chatId: 'group:123#qq/adapter-onebot', groupId: '123' }
 const unsupported = { message: '这个生图服务不支持参考图' }
 const config = (extra = {}) =>
   normalize({
@@ -277,8 +277,8 @@ function mediaHub(t) {
     titleFilter: { enabled: false },
     stickers: { collect: false },
     inboundAccess: {
-      privateUsers: ['10000002'].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
-      groups: ['123'].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+      privateUsers: ['10000002'].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+      groups: ['123'].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
     },
   })
   const hub = createHub({ dsh: {}, getConfig: () => cfg, log, onebot: {}, stickers: {} })
@@ -304,7 +304,7 @@ test('last 复用 hub 最近图片：群 / 私聊隔离，取当前聊天最新�
   assert.deepEqual(await resolveDrawImage('last', { hub, chat: privateChat }), PNG)
   assert.deepEqual(await resolveDrawImage('对方最近发的图', { hub, chat: groupChat }), OTHER)
   await assert.rejects(
-    resolveDrawImage('last', { hub, chat: { chatId: 'group:999#onebot/adapter-onebot' } }),
+    resolveDrawImage('last', { hub, chat: { chatId: 'group:999#qq/adapter-onebot' } }),
     /没有收到图片/,
   )
 })
@@ -349,7 +349,7 @@ test('quote 复用 hub 引用解析缓存，按聊天隔离，支持私聊并保
     titleFilter: { enabled: false },
     stickers: { collect: false },
     inboundAccess: {
-      groups: ['123', '456'].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+      groups: ['123', '456'].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
     },
   })
   const hub = createHub({
@@ -397,7 +397,7 @@ test('quote 复用 hub 引用解析缓存，按聊天隔离，支持私聊并保
   assert.equal(gets, 2)
   assert.deepEqual(await hub.referenceImage(groupChat, 'quote'), PNG)
   assert.deepEqual(
-    await hub.referenceImage({ chatId: 'group:456#onebot/adapter-onebot' }, 'quote'),
+    await hub.referenceImage({ chatId: 'group:456#qq/adapter-onebot' }, 'quote'),
     OTHER,
   )
   await assert.rejects(hub.referenceImage(privateChat, 'quote'), /没有可用的引用图片/)
@@ -462,7 +462,7 @@ function drawTool(cfg, overrides = {}) {
   })
   return {
     tool: build({
-      target: { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: privateChat.userId },
+      target: { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: privateChat.userId },
       chat: privateChat,
       sessionId: 'img-test',
     }),
@@ -670,7 +670,7 @@ test('msg 随原缓存恢复；旧格式缓存仍支持 last，不凭空补编�
     owners: [{ platform: 'qq', userId: String(OWNER) }],
     enabled: false,
     inboundAccess: {
-      groups: ['123'].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+      groups: ['123'].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
     },
   })
   const restored = createHub({ dsh: {}, getConfig: () => cfg, log, onebot: {}, stickers: {} })

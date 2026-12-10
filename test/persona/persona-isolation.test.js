@@ -45,7 +45,7 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
         privateUsers: [OWNER, FRIEND].map((id) => ({
           platform: 'qq',
@@ -136,7 +136,7 @@ test('全新安装：启动时把当前人格认领为根目录人格', () => {
 let rootSession
 test('根目录人格的会话和流水仍在老路径，标题使用平台前缀', async () => {
   await say(OWNER, '你好呀')
-  const entry = sessionsOf(dataDir)[`private:${OWNER}#onebot/adapter-onebot`]
+  const entry = sessionsOf(dataDir)[`private:${OWNER}#qq/adapter-onebot`]
   assert.ok(entry?.sessionId)
   assert.equal(entry.title, 'qq · 主人私聊')
   rootSession = entry.sessionId
@@ -148,7 +148,7 @@ let xiaoxingSession
 test('切到小星：新开会话，会话表和流水在 persona-data/xiaoxing，标题带人格名', async () => {
   await use('xiaoxing')
   await say(OWNER, '小星在吗')
-  const entry = sessionsOf(xiaoxingDir())[`private:${OWNER}#onebot/adapter-onebot`]
+  const entry = sessionsOf(xiaoxingDir())[`private:${OWNER}#qq/adapter-onebot`]
   assert.ok(entry?.sessionId)
   assert.notEqual(entry.sessionId, rootSession)
   assert.match(entry.title, /小星/)
@@ -185,9 +185,9 @@ test('记忆按机器人（platform + botId）隔离：不同机器人互不可�
 test('切回大肥鱼继续原来的会话', async () => {
   await use('dafeiyu')
   await say(OWNER, '回来啦')
-  assert.equal(sessionsOf(dataDir)[`private:${OWNER}#onebot/adapter-onebot`].sessionId, rootSession)
+  assert.equal(sessionsOf(dataDir)[`private:${OWNER}#qq/adapter-onebot`].sessionId, rootSession)
   assert.equal(
-    sessionsOf(xiaoxingDir())[`private:${OWNER}#onebot/adapter-onebot`].sessionId,
+    sessionsOf(xiaoxingDir())[`private:${OWNER}#qq/adapter-onebot`].sessionId,
     xiaoxingSession,
   )
 })
@@ -336,7 +336,7 @@ test('重新开始所有 QQ 会话：所有人格的会话表都清空', async (
   await use('xiaoxing')
   const missing = await fake.call('/sessions/reset', {})
   assert.equal(missing.json().ok, false)
-  const r = await fake.call('/sessions/reset', { platform: 'onebot', botId: 'adapter-onebot' })
+  const r = await fake.call('/sessions/reset', { platform: 'qq', botId: 'adapter-onebot' })
   assert.equal(r.json().ok, true, r.raw())
   assert.deepEqual(sessionsOf(xiaoxingDir()), {})
   assert.deepEqual(

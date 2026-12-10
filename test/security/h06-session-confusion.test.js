@@ -37,10 +37,10 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
-        groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: G555 }],
+        privateUsers: [OWNER, GUEST].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
+        groups: [{ platform: 'qq', botId: 'adapter-onebot', id: G555 }],
       },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: {
@@ -112,10 +112,10 @@ test('H06-a：resetChat 归档旧会话后，旧一轮的回复不得投递到 Q
 
   mock.push(priv(GUEST, 'H06-HANG 旧一轮'))
   await globalThis.__h06.hangWaitStarted(1)
-  const oldSid = sidOf(`private:${GUEST}#onebot/adapter-onebot`)
+  const oldSid = sidOf(`private:${GUEST}#qq/adapter-onebot`)
   assert.ok(oldSid, '旧会话应已创建')
 
-  assert.equal(api.hub.resetChat(`private:${GUEST}#onebot/adapter-onebot`), true, 'resetChat 应成功')
+  assert.equal(api.hub.resetChat(`private:${GUEST}#qq/adapter-onebot`), true, 'resetChat 应成功')
 
   globalThis.__h06.hangRelease()
   await until(() => fake.turns.some((t) => t.sessionId === oldSid), 21000)
@@ -124,7 +124,7 @@ test('H06-a：resetChat 归档旧会话后，旧一轮的回复不得投递到 Q
   assert.ok(!sends.some((s) => s.includes('H06-旧回复')), '旧一轮的回复不能在归档后发到 QQ')
 
   assert.notEqual(
-    sidOf(`private:${GUEST}#onebot/adapter-onebot`),
+    sidOf(`private:${GUEST}#qq/adapter-onebot`),
     oldSid,
     '旧会话映射已删，新消息要开新会话',
   )
@@ -135,7 +135,7 @@ test('H06-a：resetChat 归档旧会话后，旧一轮的回复不得投递到 Q
       fake.turns.some((t) => t.sessionId !== oldSid && String(t.userText).includes('新一轮你好')),
     21000,
   )
-  const newSid = sidOf(`private:${GUEST}#onebot/adapter-onebot`)
+  const newSid = sidOf(`private:${GUEST}#qq/adapter-onebot`)
   assert.notEqual(newSid, oldSid, '新消息必须用新会话')
   await until(() => sentTexts().some((s) => s.includes('H06-新回复')), 21000)
 })
@@ -143,7 +143,7 @@ test('H06-a：resetChat 归档旧会话后，旧一轮的回复不得投递到 Q
 test('H06-b：主人私聊与白名单私聊会话互不串，跨聊天活跃不能给这个会话升权', async () => {
   mock.push(priv(GUEST, 'H06-HANG guest hang'))
   await globalThis.__h06.hangWaitStarted(2)
-  const guestSid = sidOf(`private:${GUEST}#onebot/adapter-onebot`)
+  const guestSid = sidOf(`private:${GUEST}#qq/adapter-onebot`)
   assert.ok(guestSid, '白名单会话应已创建')
   assert.equal(api.hub.turnHasOwner(guestSid), false, '白名单私聊挂起期间不因主人身份升权')
   assert.equal(
@@ -155,16 +155,16 @@ test('H06-b：主人私聊与白名单私聊会话互不串，跨聊天活跃不
   const sentBeforeOwner = mock.sent('send_private_msg').length
   mock.push(priv(OWNER, 'H06 主人在自己私聊说话'))
   await until(() => mock.sent('send_private_msg').length > sentBeforeOwner, 21000)
-  const ownerSid = sidOf(`private:${OWNER}#onebot/adapter-onebot`)
+  const ownerSid = sidOf(`private:${OWNER}#qq/adapter-onebot`)
   assert.ok(ownerSid && ownerSid !== guestSid, '主人私聊和白名单私聊必须是两个会话')
   assert.equal(
     api.hub.chatOfSession(ownerSid),
-    `private:${OWNER}#onebot/adapter-onebot`,
+    `private:${OWNER}#qq/adapter-onebot`,
     '主人会话映射正确',
   )
   assert.equal(
     api.hub.chatOfSession(guestSid),
-    `private:${GUEST}#onebot/adapter-onebot`,
+    `private:${GUEST}#qq/adapter-onebot`,
     '白名单会话映射正确',
   )
   assert.equal(
@@ -187,7 +187,7 @@ test('H06-c：directOwner（面板直接打字）当轮有效，轮次结束必�
   const sentBeforeC = mock.sent('send_private_msg').length
   mock.push(priv(GUEST, 'H06 第一轮'))
   await until(() => mock.sent('send_private_msg').length > sentBeforeC, 21000)
-  const sid = sidOf(`private:${GUEST}#onebot/adapter-onebot`)
+  const sid = sidOf(`private:${GUEST}#qq/adapter-onebot`)
 
   const agent = fake.agents.get(sid)
   assert.ok(agent, '会话 agent 应存在')

@@ -16,7 +16,7 @@ const log = { info() {}, warn() {}, debug() {} }
 const privateChat = (qq) => ({
   kind: 'private',
   userId: qq,
-  chatId: `private:${qq}#onebot/adapter-onebot`,
+  chatId: `private:${qq}#qq/adapter-onebot`,
 })
 
 function setup(t, answer = () => '[]') {
@@ -70,7 +70,7 @@ test('印象结晶：被想起够多次的到期印象留成永久记忆，没�
       {
         id: 'often',
         kind: 'gist',
-        chatId: `private:${OWNER}#onebot/adapter-onebot`,
+        chatId: `private:${OWNER}#qq/adapter-onebot`,
         about: OWNER,
         scope: '',
         level: 2,
@@ -82,7 +82,7 @@ test('印象结晶：被想起够多次的到期印象留成永久记忆，没�
       {
         id: 'cold',
         kind: 'gist',
-        chatId: `private:${OWNER}#onebot/adapter-onebot`,
+        chatId: `private:${OWNER}#qq/adapter-onebot`,
         about: OWNER,
         scope: '',
         level: 2,
@@ -94,7 +94,7 @@ test('印象结晶：被想起够多次的到期印象留成永久记忆，没�
       {
         id: 'fresh',
         kind: 'gist',
-        chatId: `private:${OWNER}#onebot/adapter-onebot`,
+        chatId: `private:${OWNER}#qq/adapter-onebot`,
         about: OWNER,
         scope: '',
         level: 2,
@@ -112,7 +112,7 @@ test('印象结晶：被想起够多次的到期印象留成永久记忆，没�
   assert.ok(kept, '被反复想起的印象要结晶成记忆')
   assert.equal(kept.tier, 0, '结晶出的是永久档')
   assert.equal(kept.source, 'gist')
-  assert.equal(kept.chatId, `private:${OWNER}#onebot/adapter-onebot`)
+  assert.equal(kept.chatId, `private:${OWNER}#qq/adapter-onebot`)
   assert.ok(!items.some((m) => m.text === '聊过一次围棋'), '没人想的印象不结晶')
   assert.deepEqual(
     s.state().gists.map((g) => g.id),
@@ -132,7 +132,7 @@ test('印象结晶：关掉梗概功能时不结晶也不清印象，行为不�
       {
         id: 'often',
         kind: 'gist',
-        chatId: `private:${OWNER}#onebot/adapter-onebot`,
+        chatId: `private:${OWNER}#qq/adapter-onebot`,
         about: OWNER,
         scope: '',
         level: 2,

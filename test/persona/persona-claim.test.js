@@ -60,7 +60,7 @@ before(async () => {
     join(dataDir, 'chatlog', '2026-01-01.jsonl'),
     JSON.stringify({
       t: 1,
-      chatId: `private:${OWNER}#onebot/adapter-onebot`,
+      chatId: `private:${OWNER}#qq/adapter-onebot`,
       who: '主人',
       text: '老聊天',
     }),
@@ -71,9 +71,9 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+        privateUsers: [OWNER].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
       },
       persona: { current: 'xiaoxing' },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
@@ -141,7 +141,7 @@ test('没认领时不自动认领，面板能看到待认领', async () => {
 let pendingSession
 test('待认领期间和老版本一样：当前人格也用根目录', async () => {
   await say('还是老样子吗')
-  const entry = sessionsOf(dataDir)[`private:${OWNER}#onebot/adapter-onebot`]
+  const entry = sessionsOf(dataDir)[`private:${OWNER}#qq/adapter-onebot`]
   assert.ok(entry?.sessionId)
   assert.equal(entry.title, 'qq · 主人私聊', '使用平台名')
   pendingSession = entry.sessionId
@@ -165,11 +165,11 @@ test('认领给大肥鱼后：小星换用自己的目录，根目录数据归�
   )
   await say('小星来了')
   assert.notEqual(
-    sessionsOf(xiaoxingDir())[`private:${OWNER}#onebot/adapter-onebot`].sessionId,
+    sessionsOf(xiaoxingDir())[`private:${OWNER}#qq/adapter-onebot`].sessionId,
     pendingSession,
   )
   assert.equal(
-    sessionsOf(dataDir)[`private:${OWNER}#onebot/adapter-onebot`].sessionId,
+    sessionsOf(dataDir)[`private:${OWNER}#qq/adapter-onebot`].sessionId,
     pendingSession,
     '根目录会话留给大肥鱼',
   )

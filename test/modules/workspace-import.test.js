@@ -42,7 +42,7 @@ test('任意目录的文件可导入并发送工作区副本，同名不覆盖',
     }),
   })
   assert.throws(() => outbound.checkSendableFile(cfg, original), /允许发送的目录/)
-  await outbound.sendFile('private:1#onebot/adapter-onebot', second, 'snippet.mp4')
+  await outbound.sendFile('private:1#qq/adapter-onebot', second, 'snippet.mp4')
   assert.equal(fileURLToPath(messages[0][0].attrs.url), second)
   assert.equal(messages[0][0].attrs.name, 'snippet.mp4')
   await assert.rejects(importWorkspaceFile(cfg, 'snippet.mp4'), /绝对路径/)

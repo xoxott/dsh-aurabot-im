@@ -19,13 +19,13 @@ function searchBuilder() {
       '2032-03-01',
       [
         {
-          chatId: 'group:fictional-a#onebot/adapter-onebot',
+          chatId: 'group:fictional-a#qq/adapter-onebot',
           who: '虚构群友',
           text: '共同暗号：本群的旧记录',
           t: Date.parse('2032-03-01T10:00:00Z'),
         },
         {
-          chatId: 'private:fictional-b#onebot/adapter-onebot',
+          chatId: 'private:fictional-b#qq/adapter-onebot',
           who: '虚构朋友',
           text: '共同暗号：仅私聊的记录',
           t: Date.parse('2032-03-01T11:00:00Z'),
@@ -36,13 +36,13 @@ function searchBuilder() {
       '2032-03-02',
       [
         {
-          chatId: 'group:fictional-a#onebot/adapter-onebot',
+          chatId: 'group:fictional-a#qq/adapter-onebot',
           who: '虚构群友',
           text: '共同暗号：本群的新记录',
           t: Date.parse('2032-03-02T10:00:00Z'),
         },
         {
-          chatId: 'group:fictional-b#onebot/adapter-onebot',
+          chatId: 'group:fictional-b#qq/adapter-onebot',
           who: '虚构群友',
           text: '共同暗号：其他群的记录',
           t: Date.parse('2032-03-02T11:00:00Z'),
@@ -57,7 +57,7 @@ function searchBuilder() {
     chatLogDays: () => [...logs.keys()],
     chatLogOf: (day) => logs.get(day) || [],
   }
-  const account = { platform: 'onebot', botId: 'adapter-onebot' }
+  const account = { platform: 'qq', botId: 'adapter-onebot' }
   const config = {
     owners: [{ ...account, userId: 'fictional-owner' }],
     memory: { sharing: 'owner' },
@@ -84,7 +84,7 @@ test('聊天流水：full 可以指定私聊、其他群，也可以搜索全部
     {
       kind: 'private',
       userId: 'fictional-owner',
-      chatId: 'private:fictional-owner#onebot/adapter-onebot',
+      chatId: 'private:fictional-owner#qq/adapter-onebot',
     },
     'full',
   )
@@ -115,7 +115,7 @@ test('聊天流水：群聊传入其他聊天也只能搜索当前群，不能�
   const builder = searchBuilder()
   const tool = searchTool(
     builder,
-    { kind: 'group', groupId: 'fictional-a', chatId: 'group:fictional-a#onebot/adapter-onebot' },
+    { kind: 'group', groupId: 'fictional-a', chatId: 'group:fictional-a#qq/adapter-onebot' },
     'social',
   )
 
@@ -151,7 +151,7 @@ test('聊天流水：date 定点只搜那一天，格式不对会拒绝，没有
     {
       kind: 'private',
       userId: 'fictional-owner',
-      chatId: 'private:fictional-owner#onebot/adapter-onebot',
+      chatId: 'private:fictional-owner#qq/adapter-onebot',
     },
     'full',
   )
@@ -192,7 +192,7 @@ test('常驻记忆：超过 900 字截断并加省略号，恰好 900 字保留�
   const chat = {
     kind: 'private',
     userId: 'fictional-person',
-    chatId: 'private:fictional-person#onebot/adapter-onebot',
+    chatId: 'private:fictional-person#qq/adapter-onebot',
   }
   const key = chat.chatId
   mem.setProfile(chat.userId, '档'.repeat(190))
@@ -447,11 +447,11 @@ test('@ 了别人时不算叫她，但只在开关打开时生效（#143）', as
   assert.match(String(off.reason), /叫到了/)
 })
 
-const privateChat = { kind: 'private', userId: '7', chatId: 'private:7#onebot/adapter-onebot' }
-const currentGroup = { kind: 'group', groupId: '100', chatId: 'group:100#onebot/adapter-onebot' }
+const privateChat = { kind: 'private', userId: '7', chatId: 'private:7#qq/adapter-onebot' }
+const currentGroup = { kind: 'group', groupId: '100', chatId: 'group:100#qq/adapter-onebot' }
 
 function historyTool({ mode = 'groups', chat = currentGroup, rows = [] } = {}) {
-  const scope = { platform: 'onebot', botId: 'adapter-onebot' }
+  const scope = { platform: 'qq', botId: 'adapter-onebot' }
   const config = {
     files: { enabled: false },
     memory: { sharing: mode },
@@ -463,7 +463,7 @@ function historyTool({ mode = 'groups', chat = currentGroup, rows = [] } = {}) {
     },
   }
   const record = (id, mid) => ({
-    chatId: `group:${id}#onebot/adapter-onebot`,
+    chatId: `group:${id}#qq/adapter-onebot`,
     mid,
     text: `群 ${id} 的记录`,
     who: '群友',
@@ -528,7 +528,7 @@ test('主人私聊可读同人格同账号最近一天内的群流水', async ()
 })
 
 test('非主人私聊无法读取其他群的流水', async () => {
-  const chat = { kind: 'private', userId: '8', chatId: 'private:8#onebot/adapter-onebot' }
+  const chat = { kind: 'private', userId: '8', chatId: 'private:8#qq/adapter-onebot' }
   assert.equal((await historyTool({ chat }).tool.execute({ group: '200' })).ok, false)
 })
 

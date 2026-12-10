@@ -99,7 +99,7 @@ function setup(t, beforeCall) {
     else process.env.AURABOT_DATA_DIR = previous
     cleanupDir(dir)
   })
-  const chat = { kind: 'group', chatId: 'group:30000003#onebot/adapter-onebot', groupId: '30000003' }
+  const chat = { kind: 'group', chatId: 'group:30000003#qq/adapter-onebot', groupId: '30000003' }
   return {
     hub,
     fake,

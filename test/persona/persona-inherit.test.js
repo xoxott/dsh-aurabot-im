@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createFakeDsh } from '../helpers/fake-dsh.js'
 
 const OWNER = '10000001'
-const BOT_A = { platform: 'onebot', botId: 'adapter-onebot' }
+const BOT_A = { platform: 'qq', botId: 'adapter-onebot' }
 const BOT_B = { platform: 'qq', botId: 'bot-xiaoxing' }
 const KEY_A = JSON.stringify([BOT_A.platform, BOT_A.botId])
 const KEY_B = JSON.stringify([BOT_B.platform, BOT_B.botId])
@@ -54,9 +54,9 @@ before(async () => {
     JSON.stringify({
       enabled: true,
       setupDone: true,
-      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
-        privateUsers: [OWNER].map((id) => ({ platform: 'onebot', botId: 'adapter-onebot', id })),
+        privateUsers: [OWNER].map((id) => ({ platform: 'qq', botId: 'adapter-onebot', id })),
       },
       modules: { 'adapter-onebot': { enabled: true, instanceBotIds: ['adapter-onebot'] } },
       ext: { 'adapter-onebot': { httpUrl: 'http://127.0.0.1:9', wsUrl: 'ws://127.0.0.1:9' } },

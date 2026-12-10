@@ -75,7 +75,7 @@ test('收尾标点后的逗号收掉，正常逗号不动', () => {
 
 test('语音条和文字气泡都不再带「。，」', async (t) => {
   const s = setup(t)
-  await s.hub.deliver('private:1#onebot/adapter-onebot', '算你快。，行吧|||第二句！，')
+  await s.hub.deliver('private:1#qq/adapter-onebot', '算你快。，行吧|||第二句！，')
   const texts = s.calls.flatMap((c) =>
     (c.params.message || []).filter((x) => x.type === 'text').map((x) => x.data.text),
   )
@@ -106,7 +106,7 @@ test('~~~ 与未闭合代码围栏也按字面量保护', () => {
 
 test('wantVoice 含代码块时不转语音，代码字面量保留', async (t) => {
   const s = setup(t, { synthFails: true })
-  await s.hub.deliver('private:1#onebot/adapter-onebot', '看示例：\n```js\nx。，\n```|||后面', {
+  await s.hub.deliver('private:1#qq/adapter-onebot', '看示例：\n```js\nx。，\n```|||后面', {
     wantVoice: true,
   })
   const texts = s.calls.flatMap((c) =>
@@ -121,7 +121,7 @@ test('wantVoice 含代码块时不转语音，代码字面量保留', async (t) 
 
 test('wantVoice 派生的语音文本也收「。，」，合成失败回退文字不漏', async (t) => {
   const s = setup(t, { synthFails: true })
-  await s.hub.deliver('private:1#onebot/adapter-onebot', '第一句。|||第二句。', { wantVoice: true })
+  await s.hub.deliver('private:1#qq/adapter-onebot', '第一句。|||第二句。', { wantVoice: true })
   const texts = s.calls.flatMap((c) =>
     (c.params.message || []).filter((x) => x.type === 'text').map((x) => x.data.text),
   )
@@ -138,7 +138,7 @@ test('模块经 items 钩子原地改写已有文字也收「。，」', async (
       },
     },
   })
-  await s.hub.deliver('private:1#onebot/adapter-onebot', '正常一句')
+  await s.hub.deliver('private:1#qq/adapter-onebot', '正常一句')
   const texts = s.calls.flatMap((c) =>
     (c.params.message || []).filter((x) => x.type === 'text').map((x) => x.data.text),
   )
@@ -149,7 +149,7 @@ test('模块经 items 钩子追加的文字也收「。，」', async (t) => {
   const s = setup(t, {
     hooks: { items: (items) => [...items, { kind: 'text', value: '模块补一句。，' }] },
   })
-  await s.hub.deliver('private:1#onebot/adapter-onebot', '正常一句')
+  await s.hub.deliver('private:1#qq/adapter-onebot', '正常一句')
   const texts = s.calls.flatMap((c) =>
     (c.params.message || []).filter((x) => x.type === 'text').map((x) => x.data.text),
   )
@@ -159,7 +159,7 @@ test('模块经 items 钩子追加的文字也收「。，」', async (t) => {
 
 test('语音后面接配文时先等一拍再发文字', async (t) => {
   const s = setup(t)
-  await s.hub.deliver('private:1#onebot/adapter-onebot', '<voice>晚安。，</voice>|||配文一句', {
+  await s.hub.deliver('private:1#qq/adapter-onebot', '<voice>晚安。，</voice>|||配文一句', {
     voice: false,
   })
   assert.deepEqual(types(s), ['record', 'text'])

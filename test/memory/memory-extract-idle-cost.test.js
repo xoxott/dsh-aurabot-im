@@ -35,7 +35,7 @@ test('空闲提炼不再按批重扫所有天的聊天流水', async (t) => {
       day,
       Array.from({ length: 100 }, (_, j) => ({
         t: now - 3600_000 - (6 - i) * 86400_000 + j * 1000,
-        chatId: 'private:1#onebot/adapter-onebot',
+        chatId: 'private:1#qq/adapter-onebot',
         who: 'user',
         uid: '1',
         text: `第${i}天第${j}条聊天流水，随便聊聊今天发生的事。`,

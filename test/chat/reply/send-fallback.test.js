@@ -79,7 +79,7 @@ for (const [name, make] of [
 ]) {
   test(`语音${name}：只发一次并向调用方报告失败`, async (t) => {
     const s = setup(t, make())
-    const result = await s.hub.deliver('private:1#onebot/adapter-onebot', '<voice>你好</voice>')
+    const result = await s.hub.deliver('private:1#qq/adapter-onebot', '<voice>你好</voice>')
     assert.equal(s.calls.length, 1)
     assert.equal(s.calls[0].params.message[0].type, 'record')
     assert.equal(result.failed, 1)
@@ -88,7 +88,7 @@ for (const [name, make] of [
   })
   test(`本机文件${name}：不改用 base64 重发`, async (t) => {
     const s = setup(t, make())
-    await assert.rejects(s.hub.sendFile('private:1#onebot/adapter-onebot', s.file), /发文件失败/)
+    await assert.rejects(s.hub.sendFile('private:1#qq/adapter-onebot', s.file), /发文件失败/)
     assert.equal(s.calls.length, 1)
     assert.equal(s.calls[0].params.message[0].data.file, pathToFileURL(s.file).href)
     assert.ok(s.logs.some((line) => line.includes('不再重发')))
@@ -101,7 +101,7 @@ for (const [name, make] of [
 ]) {
   test(`语音${name}：改发文字并报告成功`, async (t) => {
     const s = setup(t, make())
-    const result = await s.hub.deliver('private:1#onebot/adapter-onebot', '<voice>你好</voice>')
+    const result = await s.hub.deliver('private:1#qq/adapter-onebot', '<voice>你好</voice>')
     assert.deepEqual(
       s.calls.map((c) => c.params.message[0].type),
       ['record', 'text'],
@@ -110,7 +110,7 @@ for (const [name, make] of [
   })
   test(`文件${name}：改用 base64`, async (t) => {
     const s = setup(t, make())
-    await s.hub.sendFile('private:1#onebot/adapter-onebot', s.file)
+    await s.hub.sendFile('private:1#qq/adapter-onebot', s.file)
     assert.equal(s.calls.length, 2)
     assert.equal(s.calls[0].params.message[0].data.file, pathToFileURL(s.file).href)
     assert.match(s.calls[1].params.message[0].data.file, /^base64:\/\//)
@@ -140,7 +140,7 @@ test('语音合成失败时仍然回落到文字', async (t) => {
     },
   })
   t.after(() => hub.dispose())
-  const result = await hub.deliver('private:1#onebot/adapter-onebot', '<voice>你好</voice>')
+  const result = await hub.deliver('private:1#qq/adapter-onebot', '<voice>你好</voice>')
   assert.equal(sent.length, 1)
   assert.equal(sent[0].message[0].type, 'text')
   assert.equal(result.failed, 0)
@@ -155,7 +155,7 @@ test('语音传不上去：网关报 highway 失败（带 timeout 字样）也�
       message: 'highway upload transport failed: highway response read timeout (peer idle)',
     }),
   )
-  const result = await s.hub.deliver('private:1#onebot/adapter-onebot', '<voice>你好</voice>')
+  const result = await s.hub.deliver('private:1#qq/adapter-onebot', '<voice>你好</voice>')
   assert.equal(s.calls[0].params.message[0].type, 'record')
   assert.equal(s.calls[0].opts?.timeoutMs, 120000)
   assert.equal(s.calls.at(-1).params.message.at(-1).type, 'text')
@@ -167,10 +167,10 @@ test('群里回复写本机图片：允许目录外的不发，数据目录里�
   const outside = join(tmpdir(), 'aurabot-secret.png')
   writeFileSync(outside, '图')
   t.after(() => rmSync(outside, { force: true }))
-  await s.hub.deliver('group:9#onebot/adapter-onebot', `![图](${outside})`)
+  await s.hub.deliver('group:9#qq/adapter-onebot', `![图](${outside})`)
   assert.equal(s.calls.length, 0)
   assert.ok(s.logs.some((line) => line.includes('不在允许的目录里')))
-  await s.hub.deliver('group:9#onebot/adapter-onebot', `![图](${s.file})`)
+  await s.hub.deliver('group:9#qq/adapter-onebot', `![图](${s.file})`)
   assert.equal(s.calls.length, 1)
 })
 
@@ -181,7 +181,7 @@ test('结构化回复中的嵌套附件也必须位于允许目录内', async (t
   writeFileSync(outside, 'outside workspace')
   t.after(() => rmSync(outside, { force: true }))
   await s.hub.deliver(
-    'group:9#onebot/adapter-onebot',
+    'group:9#qq/adapter-onebot',
     '<message><file src="' + parent + '"><img src="' + outside.href + '"/></file></message>',
     { modelReply: true },
   )
@@ -195,7 +195,7 @@ test('结构化回复中的嵌套附件也必须位于允许目录内', async (t
 
 test('本地图片先按路径直发，网关认了就不读盘转 base64', async (t) => {
   const s = setup(t, null)
-  const r = await s.hub.sendImage('private:1#onebot/adapter-onebot', s.file)
+  const r = await s.hub.sendImage('private:1#qq/adapter-onebot', s.file)
   assert.equal(s.calls.length, 1)
   assert.equal(s.calls[0].params.message[0].type, 'image')
   assert.equal(s.calls[0].params.message[0].data.file, pathToFileURL(s.file).href)
@@ -204,13 +204,13 @@ test('本地图片先按路径直发，网关认了就不读盘转 base64', asyn
 
 test('file:// 开头的本地图片也一样按路径直发', async (t) => {
   const s = setup(t, null)
-  await s.hub.sendImage('private:1#onebot/adapter-onebot', pathToFileURL(s.file).href)
+  await s.hub.sendImage('private:1#qq/adapter-onebot', pathToFileURL(s.file).href)
   assert.equal(s.calls[0].params.message[0].data.file, pathToFileURL(s.file).href)
 })
 
 test('路径直发被明确拒绝：改用 base64 再发一次', async (t) => {
   const s = setup(t, refused())
-  await s.hub.sendImage('private:1#onebot/adapter-onebot', s.file)
+  await s.hub.sendImage('private:1#qq/adapter-onebot', s.file)
   assert.equal(s.calls.length, 2)
   assert.equal(s.calls[0].params.message[0].data.file, pathToFileURL(s.file).href)
   assert.match(s.calls[1].params.message[0].data.file, /^base64:\/\//)
@@ -223,7 +223,7 @@ for (const [name, make] of [
 ]) {
   test(`图片路径直发${name}：不改成 base64 重发`, async (t) => {
     const s = setup(t, make())
-    const r = await s.hub.sendImage('private:1#onebot/adapter-onebot', s.file)
+    const r = await s.hub.sendImage('private:1#qq/adapter-onebot', s.file)
     assert.equal(s.calls.length, 1)
     assert.equal(r, null)
     assert.ok(s.logs.some((line) => line.includes('不再重发')))
@@ -233,7 +233,7 @@ for (const [name, make] of [
 test('调用方要求 strict 时，不确定的失败会抛错（上层才好停下，别发第二份）', async (t) => {
   const s = setup(t, timeout())
   await assert.rejects(
-    s.hub.sendImage('private:1#onebot/adapter-onebot', s.file, undefined, undefined, { strict: true }),
+    s.hub.sendImage('private:1#qq/adapter-onebot', s.file, undefined, undefined, { strict: true }),
     /可能已经发出去了/,
   )
   assert.equal(s.calls.length, 1)
@@ -241,14 +241,14 @@ test('调用方要求 strict 时，不确定的失败会抛错（上层才好停
 
 test('关掉 imageByPath 就一直走 base64', async (t) => {
   const s = setup(t, null, { files: { enabled: true, imageByPath: false } })
-  await s.hub.sendImage('private:1#onebot/adapter-onebot', s.file)
+  await s.hub.sendImage('private:1#qq/adapter-onebot', s.file)
   assert.equal(s.calls.length, 1)
   assert.match(s.calls[0].params.message[0].data.file, /^base64:\/\//)
 })
 
 test('群里回 [沉默]：退出话题，不发东西，日志记下她不想说', async (t) => {
   const s = setup(t, null)
-  await s.hub.deliver('group:9#onebot/adapter-onebot', '[沉默]')
+  await s.hub.deliver('group:9#qq/adapter-onebot', '[沉默]')
   assert.equal(s.calls.length, 0)
   assert.ok(s.logs.some((line) => line.includes('她选择不说话')))
 })

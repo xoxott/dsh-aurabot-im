@@ -19,7 +19,7 @@ test('确定没发出去的消息入队，连上后补发并删除', async () =>
   let now = 1_000_000
   const q = make({ now: () => now })
   assert.equal(
-    q.add({ message: text('hi'), chatId: 'private:1#onebot/adapter-onebot', note: '回复' }).ok,
+    q.add({ message: text('hi'), chatId: 'private:1#qq/adapter-onebot', note: '回复' }).ok,
     true,
   )
   assert.equal(q.status().count, 1)
@@ -48,12 +48,12 @@ test('确定没发出去的消息入队，连上后补发并删除', async () =>
   )
   assert.equal(ok.sent, 1)
   assert.equal(q.status().count, 0)
-  assert.deepEqual(deliveries, [['private:1#onebot/adapter-onebot', 9]])
+  assert.deepEqual(deliveries, [['private:1#qq/adapter-onebot', 9]])
 })
 
 test('超时/不确定的发送直接丢弃，避免重复', async () => {
   const q = make()
-  q.add({ message: text('x'), chatId: 'private:1#onebot/adapter-onebot', note: '可能已发出' })
+  q.add({ message: text('x'), chatId: 'private:1#qq/adapter-onebot', note: '可能已发出' })
   const r = await q.flush(async () => {
     throw Object.assign(new Error('超时'), { uncertain: true })
   })
@@ -66,7 +66,7 @@ test('过期消息不补发', async () => {
   const q = make({ now: () => now })
   q.add({
     message: text('x'),
-    chatId: 'group:1#onebot/adapter-onebot',
+    chatId: 'group:1#qq/adapter-onebot',
     kind: 'proactive',
     note: '过期',
   })
@@ -82,15 +82,15 @@ test('队列落盘可恢复，媒体和空消息不入队', () => {
   const dir = mkdtempSync(join(tmpdir(), 'aurabot-outbox-file-'))
   const file = join(dir, 'outbox', 'queue.json')
   const q = createOutbox({ log, file })
-  assert.equal(q.add({ message: [], chatId: 'group:1#onebot/adapter-onebot' }).ok, false)
+  assert.equal(q.add({ message: [], chatId: 'group:1#qq/adapter-onebot' }).ok, false)
   assert.equal(
     q.add({
       message: [{ type: 'image', attrs: { url: 'x' } }],
-      chatId: 'group:1#onebot/adapter-onebot',
+      chatId: 'group:1#qq/adapter-onebot',
     }).ok,
     false,
   )
-  q.add({ message: text('a'), chatId: 'group:1#onebot/adapter-onebot' })
+  q.add({ message: text('a'), chatId: 'group:1#qq/adapter-onebot' })
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).length, 1)
   assert.equal(createOutbox({ log, file }).status().count, 1)
 })
@@ -98,8 +98,8 @@ test('队列落盘可恢复，媒体和空消息不入队', () => {
 test('模式改变后旧 AI 群回复不补发；模块消息仍补发', async () => {
   const q = make(),
     calls = []
-  q.add({ message: text('结果'), chatId: 'group:30000003#onebot/adapter-onebot', incomingReply: true })
-  q.add({ message: text('结果'), chatId: 'group:30000003#onebot/adapter-onebot' })
+  q.add({ message: text('结果'), chatId: 'group:30000003#qq/adapter-onebot', incomingReply: true })
+  q.add({ message: text('结果'), chatId: 'group:30000003#qq/adapter-onebot' })
   const result = await q.flush(
     async (item) => calls.push(item),
     (item) => !item.incomingReply,
@@ -112,7 +112,7 @@ test('模式改变后旧 AI 群回复不补发；模块消息仍补发', async (
 test('主动发言带来路，补发回调能看到原消息', async () => {
   const q = make()
   const message = text('刚看到一只猫')
-  q.add({ message, chatId: 'private:1#onebot/adapter-onebot', proactive: 'purpose' })
+  q.add({ message, chatId: 'private:1#qq/adapter-onebot', proactive: 'purpose' })
   const flushed = []
   await q.flush(
     async () => ({ message_id: 7 }),
@@ -121,7 +121,7 @@ test('主动发言带来路，补发回调能看到原消息', async () => {
   )
   assert.equal(flushed[0].proactive, 'purpose')
   assert.deepEqual(flushed[0].message, message)
-  q.add({ message, chatId: 'private:1#onebot/adapter-onebot' })
+  q.add({ message, chatId: 'private:1#qq/adapter-onebot' })
   await q.flush(
     async () => ({ message_id: 8 }),
     () => true,

@@ -16,9 +16,9 @@ import { startMockOneBot } from '../helpers/mock-onebot.js'
 
 const BOT = '20000002',
   OWNER = '10000001',
-  CHAT = `private:${OWNER}#onebot/adapter-onebot`
-const OTHER_CHAT = 'private:10000003#onebot/adapter-onebot',
-  GROUP = 'group:30000004#onebot/adapter-onebot'
+  CHAT = `private:${OWNER}#qq/adapter-onebot`
+const OTHER_CHAT = 'private:10000003#qq/adapter-onebot',
+  GROUP = 'group:30000004#qq/adapter-onebot'
 const PERSONA = 'dafeiyu',
   OTHER_PERSONA = 'beta-other'
 
@@ -63,7 +63,7 @@ async function setup(t, { connect = false, safeMode = false } = {}) {
       enabled: connect,
       setupDone: true,
       safeMode,
-      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
       persona: { current: PERSONA, dataOwner: PERSONA },
       ext: {
         'adapter-onebot': {

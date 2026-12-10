@@ -60,7 +60,7 @@ test('主人会话工具修改可持久化、面板能读、旧草稿不能覆�
   const ownerChat = {
     kind: 'private',
     userId: OWNER,
-    chatId: `private:${OWNER}#onebot/adapter-onebot`,
+    chatId: `private:${OWNER}#qq/adapter-onebot`,
     nickname: '主人',
     groupId: '',
   }
@@ -86,7 +86,7 @@ test('主人会话工具修改可持久化、面板能读、旧草稿不能覆�
   assert.deepEqual(app.getConfig().chatRooms, current.chatRooms)
   assert.equal(fake.turns.at(-1).toolCalls[0].result.ok, false)
   const { createMutes } = await import('../../src/chat/policy/mutes.ts')
-  createMutes().set(`group:${G}#onebot/adapter-onebot`, 0)
+  createMutes().set(`group:${G}#qq/adapter-onebot`, 0)
   const pausedFile = readFileSync(dataDir('mutes.json'), 'utf8')
   const read = (
     await fake.call('/modules/tool', {

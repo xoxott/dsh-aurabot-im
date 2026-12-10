@@ -51,7 +51,7 @@ function setup() {
     },
   }
   const line = {
-    chatId: 'group:9#onebot/adapter-onebot',
+    chatId: 'group:9#qq/adapter-onebot',
     who: '小明',
     text: '今天吃了白米饭',
     t: Date.now(),

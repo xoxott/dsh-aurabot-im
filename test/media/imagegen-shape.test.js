@@ -181,8 +181,8 @@ test('draw_image 的构图可选，传到生成器；原主人权限在取图前
     }),
   })
   const tool = build({
-    target: { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: '10001' },
-    chat: { kind: 'private', chatId: 'private:10001#onebot/adapter-onebot', userId: '10001' },
+    target: { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: '10001' },
+    chat: { kind: 'private', chatId: 'private:10001#qq/adapter-onebot', userId: '10001' },
     sessionId: 'shape-test',
   })
   assert.ok(!tool.parameters.required.includes('shape'))
@@ -197,7 +197,7 @@ test('draw_image 的构图可选，传到生成器；原主人权限在取图前
   owner = false
   assert.equal((await tool.execute({ prompt: '猫', shape: 'wide' })).ok, false)
   assert.equal(seen.length, 1)
-  c.inboundAccess.privateUsers = [{ platform: 'onebot', botId: 'adapter-onebot', id: '10001' }]
+  c.inboundAccess.privateUsers = [{ platform: 'qq', botId: 'adapter-onebot', id: '10001' }]
   c.capabilityAllow.image = ['10001']
   assert.equal(
     context({
@@ -208,8 +208,8 @@ test('draw_image 的构图可选，传到生成器；原主人权限在取图前
   )
   assert.match(
     context({
-      target: { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: '10001' },
-      chat: { kind: 'private', chatId: 'private:10001#onebot/adapter-onebot', userId: '10001' },
+      target: { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: '10001' },
+      chat: { kind: 'private', chatId: 'private:10001#qq/adapter-onebot', userId: '10001' },
     }),
     /已经获得主人的画图授权/,
   )
@@ -218,8 +218,8 @@ test('draw_image 的构图可选，传到生成器；原主人权限在取图前
   c.capabilityAllow.image = []
   assert.equal(
     context({
-      target: { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: '10001' },
-      chat: { kind: 'private', chatId: 'private:10001#onebot/adapter-onebot', userId: '10001' },
+      target: { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: '10001' },
+      chat: { kind: 'private', chatId: 'private:10001#qq/adapter-onebot', userId: '10001' },
     }),
     '',
   )
@@ -274,8 +274,8 @@ test('draw_image 的 size 参数暴露 2K/4K，传给生成器', async () => {
     }),
   })
   const tool = build({
-    target: { platform: 'onebot', botId: 'adapter-onebot', type: 'private', id: '10001' },
-    chat: { kind: 'private', chatId: 'private:10001#onebot/adapter-onebot', userId: '10001' },
+    target: { platform: 'qq', botId: 'adapter-onebot', type: 'private', id: '10001' },
+    chat: { kind: 'private', chatId: 'private:10001#qq/adapter-onebot', userId: '10001' },
     sessionId: 'size-test',
   })
   assert.ok(tool.parameters.properties.size.enum.includes('2048x2048'))

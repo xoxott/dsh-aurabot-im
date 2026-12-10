@@ -26,7 +26,7 @@ async function setup(t) {
   })
   const builders = []
   const mem = await installMemory(t, { cfg, log, tool: (builder) => builders.push(builder) })
-  const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#onebot/adapter-onebot` }
+  const chat = { kind: 'private', userId: OWNER, chatId: `private:${OWNER}#qq/adapter-onebot` }
   const tool = builders
     .flatMap((b) => b({ chat, level: 'full', sessionId: 's1' }))
     .find((x) => x.name === 'aura-tool-recall_memory')
@@ -45,7 +45,7 @@ test('recall_memory：period 定点翻出已过期的记忆，不填保持原行
     text: '主人约了那天一起看樱花',
     about: OWNER,
     source: 'tool',
-    chatId: `private:${OWNER}#onebot/adapter-onebot`,
+    chatId: `private:${OWNER}#qq/adapter-onebot`,
     validFrom: dayStr(40),
     validUntil: dayStr(10),
     importance: 0.6,

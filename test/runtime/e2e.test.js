@@ -272,7 +272,7 @@ before(async () => {
       enabled: true,
       setupDone: true,
       chat: { triggers: { poke: true } },
-      owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
+      owners: [{ platform: 'qq', botId: 'adapter-onebot', userId: String(OWNER) }],
       inboundAccess: {
         limitGroups: true,
         limitPrivate: true,
@@ -282,7 +282,7 @@ before(async () => {
           botId: 'adapter-onebot',
           id,
         })),
-        privateUsers: [{ platform: 'onebot', botId: 'adapter-onebot', id: OWNER }],
+        privateUsers: [{ platform: 'qq', botId: 'adapter-onebot', id: OWNER }],
       },
       ext: {
         'adapter-onebot': {
@@ -416,7 +416,7 @@ test('主人私聊处理中改口：新请求得到回复，已过时的结果�
   privateTaskStarted = false
   mock.push(priv(OWNER, text('跑个慢任务。')))
   await until(() => privateTaskStarted, 20000)
-  const sid = api.hub.sessions()[`private:${OWNER}#onebot/adapter-onebot`].sessionId
+  const sid = api.hub.sessions()[`private:${OWNER}#qq/adapter-onebot`].sessionId
   const agent = fake.agents.get(sid)
   assert.ok(agent)
   const steerCount = agent.steered.length
@@ -473,7 +473,7 @@ test('系统会话超时会及时返回，晚到的回复不会发到 QQ', async
 
 test('不在白名单的私聊：不理', async () => {
   const id = '123456'
-  const key = `private:${id}#onebot/adapter-onebot`
+  const key = `private:${id}#qq/adapter-onebot`
   const start = fake.turns.length
   mock.push(priv(id, text('白名单外的独立请求。')))
 
@@ -488,7 +488,7 @@ test('群聊：没叫她不回；@她必回（群聊 preset，只有主人那一
   const sent = sentTo('group', '555').length
   mock.push(grp('555', '777', text('今天天气不错。')))
   await sleep(16000)
-  const sid = api.hub.sessions()['group:555#onebot/adapter-onebot']?.sessionId
+  const sid = api.hub.sessions()['group:555#qq/adapter-onebot']?.sessionId
   assert.ok(
     !fake.turns
       .slice(before)
@@ -583,7 +583,7 @@ test('平台封禁会同时拦截群消息与戳一戳，其他成员照常回�
 })
 
 test('管理员用聊天工具暂停群聊，管理员再次发言时恢复', async (t) => {
-  const room = 'group:555#onebot/adapter-onebot'
+  const room = 'group:555#qq/adapter-onebot'
   const mutes = api.modules.services.get('mutes')
   t.after(() => mutes.clear(room))
   const at = (t) => [{ type: 'at', data: { qq: BOT } }, ...text(t)]
@@ -621,7 +621,7 @@ test('群聊一段一回：好几个人连着 @ 她，她看完整段只回一�
     assert.ok(mine[0].userText.includes(w), w)
   assert.match(mine[0].userText, /刚才新说的（4 条）.*看完这一段再回/)
 
-  const sid = api.hub.sessions()['group:558#onebot/adapter-onebot'].sessionId
+  const sid = api.hub.sessions()['group:558#qq/adapter-onebot'].sessionId
   assert.doesNotMatch(api.hub.lastTextOf(sid), /挨个回|引用回复/)
   assert.match(api.hub.lastTextOf(sid), /第一个人说话/)
   assert.deepEqual(api.hub.speakersOf(sid).sort(), ['701', '702', '703', '704'])
@@ -652,7 +652,7 @@ test('群聊：她还在回上一段时新来的消息先攒着，回完再一�
 })
 
 test('群聊被引用：引用她的消息后，回复引用并 @ 对方', async () => {
-  const outgoing = await api.hub.sendText('group:555#onebot/adapter-onebot', '前一条测试消息')
+  const outgoing = await api.hub.sendText('group:555#qq/adapter-onebot', '前一条测试消息')
   const sentId = String(outgoing.message_id)
   const target = grp('555', '779', [{ type: 'reply', data: { id: sentId } }, ...text('谢谢你')])
   const n = sentTo('group', '555').length
@@ -1235,12 +1235,12 @@ test('面板接口：token 用量（今日 / 昨日 / 近 7 天 / 近 30 天 + �
 })
 
 test('用量归属：聊天里让她刷 B 站，处理工具结果那次调用算「刷 B 站」而不是「聊天」', async () => {
-  let sid = api.hub.sessions()['private:10000001#onebot/adapter-onebot']?.sessionId
+  let sid = api.hub.sessions()['private:10000001#qq/adapter-onebot']?.sessionId
   if (!sid) {
     const n = fake.turns.length
     mock.push(priv(OWNER, text('建个会话测用量归属')))
     await until(() => fake.turns.length > n)
-    sid = api.hub.sessions()['private:10000001#onebot/adapter-onebot']?.sessionId
+    sid = api.hub.sessions()['private:10000001#qq/adapter-onebot']?.sessionId
   }
   assert.ok(sid, '主人私聊会话已建好')
   const sess = { id: sid, title: '测试会话' }
@@ -1521,7 +1521,7 @@ test('日志里没有令牌原文', async () => {
 test('重新开始：归档会话，下一条消息开新会话', async () => {
   const before = Object.keys((await fake.call('/state')).json().sessions).length
   assert.ok(before > 0)
-  const r = (await fake.call('/sessions/reset', { platform: 'onebot', botId: 'adapter-onebot' })).json()
+  const r = (await fake.call('/sessions/reset', { platform: 'qq', botId: 'adapter-onebot' })).json()
   assert.equal(r.ok, true)
   assert.equal(Object.keys((await fake.call('/state')).json().sessions).length, 0)
 })
@@ -1830,7 +1830,7 @@ test('每日整理：往日的临时流水整理后清空，今天的保留', as
   for (const [i, text] of ['你好', '我喜欢吃辣', '周末一起打游戏吧', '好呀'].entries()) {
     await store.append('2026-01-01', {
       t: i,
-      chatId: `private:${OWNER}#onebot/adapter-onebot`,
+      chatId: `private:${OWNER}#qq/adapter-onebot`,
       who: i % 2 ? 'bot' : 'xiaoming',
       text,
     })
@@ -2017,16 +2017,16 @@ test('#52 发文件：面板关掉「发文件」后，她就没这个工具了'
 })
 
 test('#58 在 DSH 会话窗口里直接打字：这一轮按主人说的算（重开会话后也一样）', async () => {
-  await fake.call('/sessions/reset', { platform: 'onebot', botId: 'adapter-onebot' })
+  await fake.call('/sessions/reset', { platform: 'qq', botId: 'adapter-onebot' })
 
   const n = fake.turns.length
   mock.push(priv(OWNER, text('在吗')))
   await until(() => {
-    const id = api.hub.sessions()[`private:${OWNER}#onebot/adapter-onebot`]?.sessionId
+    const id = api.hub.sessions()[`private:${OWNER}#qq/adapter-onebot`]?.sessionId
     return id && fake.turns.slice(n).some((turn) => turn.sessionId === id)
   })
 
-  const sid = api.hub.sessions()[`private:${OWNER}#onebot/adapter-onebot`]?.sessionId
+  const sid = api.hub.sessions()[`private:${OWNER}#qq/adapter-onebot`]?.sessionId
   assert.ok(sid, '新会话建出来了')
 
   api.hub.onSessionEvent(
@@ -2223,12 +2223,12 @@ test('来源章标明说话人：主人 owner，别人 guest，后台任务 none
 })
 
 test('DSH 要授权时合并成一条通知到主人 QQ（整个 DSH，不只 Aurabot 工作区）（#136）', async () => {
-  let sid = api.hub.sessions()['private:10000001#onebot/adapter-onebot']?.sessionId
+  let sid = api.hub.sessions()['private:10000001#qq/adapter-onebot']?.sessionId
   if (!sid) {
     const n = fake.turns.length
     mock.push(priv(OWNER, text('建审批测试会话')))
     await until(() => fake.turns.length > n)
-    sid = api.hub.sessions()['private:10000001#onebot/adapter-onebot']?.sessionId
+    sid = api.hub.sessions()['private:10000001#qq/adapter-onebot']?.sessionId
   }
   assert.ok(sid, '主人私聊会话已建好')
   await sleep(300)

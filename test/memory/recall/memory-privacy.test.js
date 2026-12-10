@@ -17,10 +17,10 @@ const GUEST = '10000111'
 const OTHER = '20000222'
 const G555 = '555'
 const G556 = '556'
-const OWNER_CHAT = `private:${OWNER}#onebot/adapter-onebot`
-const GUEST_CHAT = `private:${GUEST}#onebot/adapter-onebot`
-const G555_CHAT = `group:${G555}#onebot/adapter-onebot`
-const G556_CHAT = `group:${G556}#onebot/adapter-onebot`
+const OWNER_CHAT = `private:${OWNER}#qq/adapter-onebot`
+const GUEST_CHAT = `private:${GUEST}#qq/adapter-onebot`
+const G555_CHAT = `group:${G555}#qq/adapter-onebot`
+const G556_CHAT = `group:${G556}#qq/adapter-onebot`
 const log = { info() {}, warn() {}, debug() {} }
 
 function freshStore(tag, memory = {}) {
@@ -29,9 +29,9 @@ function freshStore(tag, memory = {}) {
   process.env.AURABOT_DATA_DIR = dir
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'onebot', userId: String(OWNER), botId: 'adapter-onebot' }],
+    owners: [{ platform: 'qq', userId: String(OWNER), botId: 'adapter-onebot' }],
     persona: { current: 'dafeiyu' },
-    inboundAccess: { groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: G555 }] },
+    inboundAccess: { groups: [{ platform: 'qq', botId: 'adapter-onebot', id: G555 }] },
     ownerName: '主人',
     memory: { enabled: true, recallCount: 20, ...memory },
   })
@@ -78,7 +78,7 @@ test('F1：群聊 / 非主人私聊只看当前聊天来源的记忆，主人私
   store.add({
     text: 'OWNER_DIARY_CANARY 主人今天一个人吃外卖',
     source: 'diary',
-    chatId: `private:${OWNER}#onebot/adapter-onebot`,
+    chatId: `private:${OWNER}#qq/adapter-onebot`,
     importance: 0.8,
   })
 
@@ -244,9 +244,9 @@ test('F5：mergeGroups 不跨聊天合并（模型混入跨来源 id 会被拒�
   process.env.AURABOT_DATA_DIR = dir
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'onebot', userId: String(OWNER), botId: 'adapter-onebot' }],
+    owners: [{ platform: 'qq', userId: String(OWNER), botId: 'adapter-onebot' }],
     persona: { current: 'dafeiyu' },
-    inboundAccess: { groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: G555 }] },
+    inboundAccess: { groups: [{ platform: 'qq', botId: 'adapter-onebot', id: G555 }] },
     ownerName: '主人',
     model: { provider: 'fake', model: 'fake-1' },
     memory: { enabled: true, recallCount: 20, mergeGroups: true },

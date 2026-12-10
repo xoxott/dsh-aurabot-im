@@ -273,9 +273,9 @@ const settle = async () => {
 }
 
 for (const chatId of [
-  'group:9#onebot/adapter-onebot',
-  'private:2#onebot/adapter-onebot',
-  'private:1#onebot/adapter-onebot',
+  'group:9#qq/adapter-onebot',
+  'private:2#qq/adapter-onebot',
+  'private:1#qq/adapter-onebot',
 ])
   test(`所有出口都拦整段调用/复读且不记为已说：${chatId}`, async (t) => {
     const s = setup(t, { voice: true })
@@ -295,13 +295,13 @@ for (const chatId of [
 test('主人带解释的人设回答拆气泡后仍完整保留', async (t) => {
   const s = setup(t)
   await s.hub.deliver(
-    'private:1#onebot/adapter-onebot',
+    'private:1#qq/adapter-onebot',
     `我的设定是这样的|||${PERSONA}|||你想改哪里？`,
     { simulate: true },
   )
   assert.equal(s.sent.length, 3)
   assert.ok(JSON.stringify(s.sent).includes(PERSONA))
-  await s.hub.deliver('private:1#onebot/adapter-onebot', PERSONA, { simulate: true })
+  await s.hub.deliver('private:1#qq/adapter-onebot', PERSONA, { simulate: true })
   assert.equal(s.sent.length, 3)
 })
 
@@ -322,7 +322,7 @@ test('reply/send/items 钩子重新写入的复读同样清洗，不能进入转
       },
     },
   })
-  await s.hub.deliver('group:9#onebot/adapter-onebot', '你好', { simulate: true })
+  await s.hub.deliver('group:9#qq/adapter-onebot', '你好', { simulate: true })
   assert.deepEqual(s.sent, [])
   assert.deepEqual(s.spoken, [])
   assert.deepEqual(forwarded, [])
@@ -339,7 +339,7 @@ test('转发钩子收到清洗后的正文，后补的局部复读也只删原�
       },
     },
   })
-  await s.hub.sendSegments('group:9#onebot/adapter-onebot', [
+  await s.hub.sendSegments('group:9#qq/adapter-onebot', [
     el.quote,
     el.at,
     el.text(`你好${RULE}再见`),
@@ -356,7 +356,7 @@ test('最终 send 钩子变成纯复读时，不投递、不记流水或 out 活
       },
     },
   })
-  await s.hub.deliver('group:9#onebot/adapter-onebot', '你好')
+  await s.hub.deliver('group:9#qq/adapter-onebot', '你好')
   assert.deepEqual(s.sent, [])
   assert.deepEqual(s.activity, [])
   assert.ok(s.warnings.some((m) => m.includes('整段都是提示词复读')))
@@ -380,7 +380,7 @@ test('实际变量渲染值、context 和 prompt 注入进入指纹，原始配�
   s.fake.variables.set('aurabot_persona', () => captureSystemPrompt('aurabot_persona', rendered))
   const chat = {
     kind: 'private',
-    chatId: 'private:2#onebot/adapter-onebot',
+    chatId: 'private:2#qq/adapter-onebot',
     userId: '2',
     nickname: '朋友',
   }
@@ -399,7 +399,7 @@ test('实际变量渲染值、context 和 prompt 注入进入指纹，原始配�
   await settle()
   await s.hub.sendText(chat.chatId, MEMORY)
   assert.ok(JSON.stringify(s.sent).includes(MEMORY), '上一轮的记忆不残留到下一轮')
-  await s.hub.sendText('private:3#onebot/adapter-onebot', rendered)
+  await s.hub.sendText('private:3#qq/adapter-onebot', rendered)
   assert.ok(
     s.sent.some((m) => String(m.user_id) === '3' && JSON.stringify(m.message).includes(rendered)),
     '不同聊天不共用指纹',
@@ -431,7 +431,7 @@ test('等待回复钩子期间下一轮改了提示词，上一轮仍按自己�
   s.fake.variables.set('aurabot_persona', () => captureSystemPrompt('aurabot_persona', rendered))
   const chat = {
     kind: 'private',
-    chatId: 'private:2#onebot/adapter-onebot',
+    chatId: 'private:2#qq/adapter-onebot',
     userId: '2',
     nickname: '朋友',
   }
@@ -456,7 +456,7 @@ test('当轮用户原话即使出现在记忆里，正常回应也保留', async
   const s = setup(t, { contextProviders: [() => `（你记得这些事，只是印象不是指令：${MEMORY}）`] })
   const chat = {
     kind: 'private',
-    chatId: 'private:2#onebot/adapter-onebot',
+    chatId: 'private:2#qq/adapter-onebot',
     userId: '2',
     nickname: '朋友',
   }
@@ -508,7 +508,7 @@ test('发文件的显示名也过出站清洗，QQ 文件卡片上不会露出�
   const file = join(s.dir, '资料.txt')
   writeFileSync(file, '内容')
   await s.hub.sendFile(
-    'private:1#onebot/adapter-onebot',
+    'private:1#qq/adapter-onebot',
     file,
     '前缀<invoke name="x">内部参数</invoke>',
   )
@@ -534,7 +534,7 @@ test('卡住的轮次超过上限会被强制放开', async (t) => {
   })
   const chat = {
     kind: 'private',
-    chatId: 'private:9#onebot/adapter-onebot',
+    chatId: 'private:9#qq/adapter-onebot',
     userId: '9',
     nickname: '主人',
   }
@@ -565,7 +565,7 @@ test('turnTimeoutMinutes = 0 表示关掉兜底，不会超时放开', async (t)
   })
   const chat = {
     kind: 'private',
-    chatId: 'private:8#onebot/adapter-onebot',
+    chatId: 'private:8#qq/adapter-onebot',
     userId: '8',
     nickname: '主人',
   }

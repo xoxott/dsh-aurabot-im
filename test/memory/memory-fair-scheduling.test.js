@@ -77,8 +77,8 @@ test('#31 空闲提炼：大群在前积压时，私聊仍然先轮到，且一�
   const s = setup(t)
   const start = Date.now() - 3 * 3600_000
 
-  const group = lines('group:999#onebot/adapter-onebot', '888', '大群消息', 2000, start)
-  const priv = lines(`private:${A}#onebot/adapter-onebot`, A, '私聊消息', 40, start + 1)
+  const group = lines('group:999#qq/adapter-onebot', '888', '大群消息', 2000, start)
+  const priv = lines(`private:${A}#qq/adapter-onebot`, A, '私聊消息', 40, start + 1)
   s.logs.set(dayKey(), [...group, ...priv])
   await s.make().tick()
   const calls = extractCalls(s)
@@ -95,8 +95,8 @@ test('#31 空闲提炼：大群在前积压时，私聊仍然先轮到，且一�
 test('#31 空闲提炼：积压更少的小群先于千人大群', async (t) => {
   const s = setup(t)
   const start = Date.now() - 3 * 3600_000
-  const big = lines('group:999#onebot/adapter-onebot', '888', '大群消息', 2000, start)
-  const small = lines('group:2#onebot/adapter-onebot', '777', '小群消息', 40, start + 1)
+  const big = lines('group:999#qq/adapter-onebot', '888', '大群消息', 2000, start)
+  const small = lines('group:2#qq/adapter-onebot', '777', '小群消息', 40, start + 1)
   s.logs.set(dayKey(), [...big, ...small])
   await s.make().tick()
   const calls = extractCalls(s)
@@ -108,8 +108,8 @@ test('#31 空闲提炼：积压更少的小群先于千人大群', async (t) => 
 test('#31 定时整理：同一窗口内私聊先于群聊，群流水不会占满首轮', async (t) => {
   const s = setup(t)
   const start = Date.now() - 3 * 3600_000
-  const group = lines('group:999#onebot/adapter-onebot', '888', '大群消息', 40, start)
-  const priv = lines(`private:${A}#onebot/adapter-onebot`, A, '私聊消息', 40, start + 1)
+  const group = lines('group:999#qq/adapter-onebot', '888', '大群消息', 40, start)
+  const priv = lines(`private:${A}#qq/adapter-onebot`, A, '私聊消息', 40, start + 1)
   s.logs.set(dayKey(), [...group, ...priv])
   const result = await s.make().consolidate({ includeToday: true })
   assert.equal(result.ok, true)
@@ -132,8 +132,8 @@ test('#31 总预算仍由 extractDailyBatches 控制，旧配置默认值不变'
     },
   })
   const start = Date.now() - 3 * 3600_000
-  const group = lines('group:999#onebot/adapter-onebot', '888', '大群消息', 2000, start)
-  const priv = lines(`private:${A}#onebot/adapter-onebot`, A, '私聊消息', 40, start + 1)
+  const group = lines('group:999#qq/adapter-onebot', '888', '大群消息', 2000, start)
+  const priv = lines(`private:${A}#qq/adapter-onebot`, A, '私聊消息', 40, start + 1)
   s.logs.set(dayKey(), [...group, ...priv])
   const mem = s.make()
   await mem.tick()

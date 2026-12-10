@@ -12,7 +12,7 @@ import { normalize } from '../../../src/core/config/index.ts'
 import { cleanupDir } from '../../helpers/cleanup.js'
 
 const SID = 'session-test-1'
-const CHAT = 'private:1#onebot/adapter-onebot'
+const CHAT = 'private:1#qq/adapter-onebot'
 
 async function setup(t, { fails = false } = {}) {
   const dir = tempV2Dir(join(tmpdir(), 'aurabot-interim-log-'))

@@ -65,7 +65,7 @@ test('#502 自动收藏先传本地文件', async (t) => {
   const { store, calls } = makeStore(t, pathOnly)
   const r = await store.collect(
     { type: 'image', attrs: { url: base64, sticker: true } },
-    'private:1#onebot/adapter-onebot',
+    'private:1#qq/adapter-onebot',
   )
   assert.equal(r.ok, true, r.reason)
   assert.equal(r.item.emojiId, 'e1')

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createMessageMedia } from '../../../packages/modules/chat/media/context.ts'
 
-const room = { chatId: 'group:777#onebot/adapter-onebot', groupId: '777', kind: 'group' }
+const room = { chatId: 'group:777#qq/adapter-onebot', groupId: '777', kind: 'group' }
 const now = Date.now()
 function png(index) {
   const bytes = Buffer.from('89504e470d0a1a0a0000000d494844520000000100000001', 'hex')
