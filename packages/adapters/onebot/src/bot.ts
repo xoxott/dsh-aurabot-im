@@ -65,7 +65,15 @@ export class OneBotBot extends Bot {
   readonly platform = 'onebot'
   readonly replyConstraints =
     '合并转发请使用已有的转发 ID，例如 <message><message id="转发ID" forward/></message>。自行拼接的子消息只会按普通内容发送。'
-  readonly replyElements = {
+  /**
+   * 回复里可用的原生元素。
+   *
+   * 之前是静态列表，微信网关也会被提示可以去 poke——
+   * 但微信没有戳一戳，调 send_poke 只会得到 unknown action。
+   * 现在按网关自报的 get_supported_actions 收敛（见 discoverNativeActions）。
+   */
+  replyElements: ReplyElements = {}
+  private readonly pokeElements = {
     'onebot:poke': {
       description: '想轻轻提醒对方或回应对方的戳一戳时，戳一下对方。需要网关支持；不支持时（例如微信）调用会失败。',
       attributes: pokeAttributes,
@@ -180,6 +188,8 @@ export class OneBotBot extends Bot {
       this.actions = Array.isArray(names)
         ? names.filter((name): name is string => typeof name === 'string')
         : []
+      // 只有网关真的支持 send_poke 才把戳一戳放进回复元素
+      this.replyElements = this.actions.includes('send_poke') ? this.pokeElements : {}
     }
   }
 
