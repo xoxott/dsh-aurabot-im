@@ -588,11 +588,17 @@ function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = u
   }, [auto, hasOwner])
   const activeTicket = ticket && ticket.count === current.length && ticket.expires > Date.now()
   return (
-    <div className="ab-grid">
-      <b>{row.platform + ' · ' + adapterAccountName(row, '', row.id)}</b>
-      {current.map((o) => (
-        <small key={o.userId}>{(o.role === 4 ? '管理员' : '拥有者') + ' · ' + o.userId}</small>
-      ))}
+    <div className="ab-bind-owner">
+      {/* 账号名在左侧已经展示过，这里不再重复，只留身份信息 */}
+      {current.length ? (
+        <span className="ab-bind-tags">
+          {current.map((o) => (
+            <small key={o.userId}>
+              {(o.role === 4 ? '管理员' : '拥有者') + ' · ' + o.userId}
+            </small>
+          ))}
+        </span>
+      ) : null}
       {activeTicket && (
         <div className="ab-note" role="status">
           机器人已上线，请将此验证码私聊发送给机器人以绑定主人（五分钟有效）
@@ -600,7 +606,7 @@ function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = u
         </div>
       )}
       {hasOwner ? (
-        <small>主人可以在已放行的会话中授权管理员、管理名单。</small>
+        <small className="ab-muted ab-small">主人可在已放行的会话中授权管理员、管理名单</small>
       ) : activeTicket && copyWindow ? (
         <Btn
           small

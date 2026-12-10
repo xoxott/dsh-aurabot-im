@@ -333,3 +333,14 @@
   .ab-root .ab-row .ab-seg button{white-space:nowrap;border:1px solid var(--ab-hair);border-radius:7px;padding:6px 9px}
   .ab-root .ab-ctl:has(>.ab-setting-actions~.ab-setting-actions) input.ab-input.sm[type=number]{width:4.2rem}
 }
+
+/* 机器人账号行：身份标签与操作按钮排成一行，别把整行撑成两截 */
+.ab-bind-owner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;justify-content:flex-end}
+.ab-bind-tags{display:flex;gap:6px;flex-wrap:wrap}
+.ab-bind-tags small{white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--ab-hair);color:var(--ab-dim);font-size:11px}
+.ab-bot-list .ab-list-row{align-items:center}
+.ab-bot-list .ab-list-main{flex:1 1 auto;min-width:0}
+@media (max-width:760px){
+  .ab-bind-owner{justify-content:flex-start}
+  .ab-bot-list .ab-list-row{flex-wrap:wrap}
+}
