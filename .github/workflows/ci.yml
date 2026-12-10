@@ -47,14 +47,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 核心层不允许出现具体平台名。平台相关内容必须放在 packages/adapters/<platform>/。
-      # 允许的例外：旧配置迁移用的 LEGACY_* 常量（已在源码注释中说明）。
+      # 核心层不允许出现具体平台的「实现」。平台代码必须放在 packages/adapters/<platform>/。
+      # 两类例外，都在源码里有注释说明：
+      #   LEGACY_* / *OneBot*  旧配置迁移用的常量与迁移函数
+      #   store/plugin-package 模块目录白名单（是数据，不是实现）
       - name: 核心层不得引用具体平台
         run: |
           set -euo pipefail
           hits=$(grep -rniE "\b(qq|napcat|icqq|qpic)\b" src/core src/types \
                  --include='*.ts' \
                  | grep -vE "LEGACY_SATORI|legacyOneBot|legacyOneBotInstances|migrateOneBot|oneBotModule" \
+                 | grep -v "src/core/store/plugin-package.ts" \
                  || true)
           if [ -n "$hits" ]; then
             echo "::error::核心层出现具体平台实现，请移到 packages/adapters/"
