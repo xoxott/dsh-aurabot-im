@@ -323,8 +323,11 @@
 .ab-root .ab-boot p>i{width:7px;height:7px;border-radius:50%;background:var(--off)}
 .ab-root .ab-boot p>i[data-state=err]{background:var(--err)}
 .ab-root[data-scheme] .ab-boot-note{
-  display:flex;align-items:center;gap:10px;margin:16px 0;padding:12px 16px;border:1px solid var(--t-line);border-radius:12px;
+  display:flex;align-items:center;gap:10px;padding:12px 16px;border:1px solid var(--t-line);border-radius:12px;
   background:var(--surface);color:var(--sub);font-size:13px;
+  /* 上下留白必须用 margin-block：写成 margin:16px 0 会把 .ab-content>* 的
+     margin-inline:auto 覆盖掉，提示条变成左对齐，与上下居中的卡片错位。 */
+  margin-block:16px;margin-inline:auto;
 }
 .ab-root[data-scheme] .ab-boot-note b{color:var(--ink)}
 .ab-root[data-scheme] .ab-skel{border-radius:10px;background:var(--t-tint);animation:none}
