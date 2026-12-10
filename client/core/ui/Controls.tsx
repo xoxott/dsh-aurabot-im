@@ -280,10 +280,17 @@ function Select<T>({
     }
     window.addEventListener('scroll', reposition, true)
     window.addEventListener('resize', position)
+    // 移动端点开下拉会弹起软键盘，视口变小后原先算好的位置会跑到键盘底下，
+    // visualViewport 的 resize/scroll 能把菜单拉回可见区域。
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', position)
+    vv?.addEventListener('scroll', position)
     return () => {
       observer.disconnect()
       window.removeEventListener('scroll', reposition, true)
       window.removeEventListener('resize', position)
+      vv?.removeEventListener('resize', position)
+      vv?.removeEventListener('scroll', position)
       menu.hidePopover()
     }
   }, [open])
