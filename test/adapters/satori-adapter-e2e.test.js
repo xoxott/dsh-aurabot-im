@@ -336,7 +336,7 @@ test('QQ 经 Satori 接入时使用 OneBot 的登录标识，HTTP 仍使用服�
       emitMessage() {},
     },
   )
-  assert.equal(handle.bot.platform, 'qq')
+  assert.equal(handle.bot.platform, 'onebot')
   assert.equal(handle.bot.status, 'online')
   assert.equal(handle.bot.replyElements, undefined)
   await handle.bot.sendMessage('group', '前<b><onebot:poke/></b><poke/>后')

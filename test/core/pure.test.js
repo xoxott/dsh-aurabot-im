@@ -429,9 +429,13 @@ test('解析：合并转发记下 id，回复里的 <poke> 变成戳一戳', asy
   const reply = '<message>干嘛<onebot:poke/></message>'
   assert.deepEqual(parseReply(reply, { modelReply: true }).items, [{ kind: 'text', value: '干嘛' }])
   const { OneBotBot } = await import('../../packages/adapters/onebot/src/bot.ts')
+  // 戳一戳要网关自报 send_poke 之后才会进 replyElements
+  const bot = new OneBotBot({ isConnected: () => true, call: async () => ['send_poke'] })
+  bot.markOnline()
+  await bot.discoverNativeActions()
   const [item] = parseReply(reply, {
     modelReply: true,
-    replyElements: new OneBotBot({}).replyElements,
+    replyElements: bot.replyElements,
   }).items
   assert.deepEqual(
     item.value.map((el) => el.type),
@@ -479,13 +483,13 @@ test('群聊：没人叫她时接话有上限，叫她就重新开始', () => {
     botReplyTimes: [],
     rand: () => 0,
   }
-  assert.equal(decideGroupReply({ ...o, engagedRun: 5 }).mode, 'engaged')
+  assert.equal(decideGroupReply({ ...o, engagedRun: DEFAULT_GROUP_POLICY.engagedMax - 1 }).mode, 'engaged')
   assert.equal(
-    decideGroupReply({ ...o, engagedRun: 6 }).reply,
+    decideGroupReply({ ...o, engagedRun: DEFAULT_GROUP_POLICY.engagedMax }).reply,
     false,
     '兜底：接满了就回到插话规则，这里冷却和上限都不过',
   )
-  assert.equal(decideGroupReply({ ...o, engagedRun: 6, mentioned: true }).mode, 'must')
+  assert.equal(decideGroupReply({ ...o, engagedRun: DEFAULT_GROUP_POLICY.engagedMax, mentioned: true }).mode, 'must')
   assert.equal(
     decideGroupReply({ ...o, policy: { ...DEFAULT_GROUP_POLICY, engagedMax: 0 } }).reply,
     false,

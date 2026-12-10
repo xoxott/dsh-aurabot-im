@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 
 const source = readFileSync(new URL('../../client/core/ui/format.ts', import.meta.url), 'utf8')
 const start = source.indexOf('const fmtTokens = ')
-const end = source.indexOf('/**', start)
+const end = source.indexOf('\nconst chatLabel', start)
 const format = runInNewContext('(() => {' + source.slice(start, end) + '; return fmtTokens })()')
 test('Token 简写：零、小数位、K/M/B 以及舍入跨单位', () => {
   for (const [n, expected] of [

@@ -706,7 +706,7 @@ test('面板一键清理按 QQ 隔离，旧流水不再读入，下一条私聊�
   const dir = process.env.AURABOT_DATA_DIR
   writeFileSync(
     dataPath('bot-memory-restore.json'),
-    JSON.stringify([{ scope: JSON.stringify(['qq', 'adapter-onebot']), state: s.state() }]),
+    JSON.stringify([{ scope: JSON.stringify(['onebot', 'adapter-onebot']), state: s.state() }]),
   )
   const chatId = `private:${ALICE}#onebot/adapter-onebot`
   const gateway = await startMockOneBot({ selfId: '20000002' })

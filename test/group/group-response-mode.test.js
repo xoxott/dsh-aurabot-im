@@ -298,7 +298,7 @@ test('会话触发来源独立，关掉群戳一戳后仍收到 @，其他群可
     patch: {
       group: { interjectChance: 0 },
       chat: { triggers: { private: false, name: false, mention: true, poke: false } },
-      chatRooms: { [JSON.stringify(['qq', 'group', H])]: { chat: { triggers: { poke: true } } } },
+      chatRooms: { [JSON.stringify(['onebot', 'group', H])]: { chat: { triggers: { poke: true } } } },
       inboundAccess: {
         limitGroups: true,
         limitPrivate: true,

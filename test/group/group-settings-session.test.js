@@ -18,7 +18,7 @@ test('主人会话工具修改可持久化、面板能读、旧草稿不能覆�
   process.env.AURABOT_DATA_DIR = root
   process.env.AURABOT_WORKSPACE = join(root, 'workspace')
   const adapter = 'adapter-onebot'
-  const key = JSON.stringify(['qq', 'group', G])
+  const key = JSON.stringify(['onebot', 'group', G])
   const gateway = await startMockOneBot()
   t.after(() => gateway.close())
   writeFileSync(
@@ -53,9 +53,9 @@ test('主人会话工具修改可持久化、面板能读、旧草稿不能覆�
   })
   await app.ready
   const deadline = Date.now() + 5000
-  while (app.bots.get(adapter, 'qq')?.status !== 'online' && Date.now() < deadline)
+  while (app.bots.get(adapter, 'onebot')?.status !== 'online' && Date.now() < deadline)
     await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.equal(app.bots.get(adapter, 'qq')?.status, 'online')
+  assert.equal(app.bots.get(adapter, 'onebot')?.status, 'online')
   const old = (await fake.call('/state')).json().config
   const ownerChat = {
     kind: 'private',

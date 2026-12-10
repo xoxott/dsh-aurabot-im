@@ -9,7 +9,7 @@ import { cleanupDir } from '../helpers/cleanup.js'
 
 let fake, app, dir
 const G = '30000003'
-const key = JSON.stringify(['qq', 'group', G])
+const key = JSON.stringify(['onebot', 'group', G])
 const groupMsg = {
   kind: 'group',
   chatId: `group:${G}#onebot/adapter-onebot`,

@@ -88,7 +88,7 @@ test('条件分组、联合类型、旧配置转换、按会话求值', () => {
   assert.deepEqual(schemaToSettings(config).find((f) => f.key === 'words').when, { type: 'b' })
   assert.deepEqual(validateSchema(Schema.union([Number, String]), '10').value, '10')
   const rule = {
-    $switch: { branches: [{ case: { $eq: [{ $: 'platform' }, 'qq'] }, then: 5 }], default: 2 },
+    $switch: { branches: [{ case: { $eq: [{ $: 'platform' }, 'onebot'] }, then: 5 }], default: 2 },
   }
   const s = Schema.computed(Number)
   assert.deepEqual(validateSchema(s, rule).value, rule)
