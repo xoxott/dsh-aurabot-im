@@ -789,6 +789,56 @@ export async function apply(ctx, config) {
     const { id, kind } = http.query(req)
     return { ok: true, list: storeFor(botFromReq(req)).recommendations({ id, kind }) }
   })
+  /**
+   * 一次性把库里所有人物名字刷成真实昵称/微信号。
+   *
+   * 历史数据里 name 存的是 userId（记忆库早期的兜底写法）。
+   * 打开页面时会顺带修正当前列表里的人，但库里其它人还是数字。
+   * 这个接口按适配器解析后整体覆盖，跑一次就够。
+   */
+  ctx.server.post('/persona/backfill-names', async (req) => {
+    let body: Record<string, any> = {}
+    try {
+      body = (await http.body(req)) || {}
+    } catch {}
+    const ref = botFromReq(req, body)
+    const store = storeFor(ref)
+    const platform = typeof ref === 'object' && ref ? ref.platform : undefined
+    const botId = typeof ref === 'object' && ref ? ref.botId : undefined
+    const bots = ctx.bots
+    if (!bots) return { ok: false, message: '还没有可用的机器人' }
+    const candidates = platform && botId ? [bots.get(botId, platform)].filter(Boolean) : bots.list?.() || []
+    const bot = candidates.find((b: any) => typeof b?.getUser === 'function') as
+      | { getUser?: (id: string) => Promise<any> }
+      | undefined
+    if (!bot?.getUser) return { ok: false, message: '当前机器人不支持查询用户信息' }
+
+    const all: Array<Record<string, any>> = store.profiles?.() || []
+    const limit = Math.max(1, Math.min(500, Number(body.limit || 500) || 500))
+    let updated = 0
+    let scanned = 0
+    for (const row of all.slice(0, limit)) {
+      const qq = String(row.qq || '')
+      if (!qq) continue
+      const needsName = !row.name || String(row.name) === qq
+      const needsAlias = !row.alias
+      if (!needsName && !needsAlias) continue
+      scanned += 1
+      try {
+        const user = await bot.getUser(qq)
+        const label = String(user?.name || '').trim()
+        const nick = String(user?.nick || '').trim()
+        const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias || '').trim()
+        const name = needsName ? label || nick : ''
+        const nextAlias = needsAlias ? alias : ''
+        if (store.setPersonName?.(qq, name, nextAlias)) updated += 1
+      } catch {
+        // 单个失败跳过
+      }
+    }
+    return { ok: true, updated, scanned, total: all.length }
+  })
+
   ctx.server.get('/persona/person', async (req) => {
     const q = http.query(req)
     const notesLimit = Math.min(100, Math.max(1, Math.trunc(Number(q.notesLimit) || 20)))
