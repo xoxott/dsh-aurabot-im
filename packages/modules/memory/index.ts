@@ -230,60 +230,75 @@ export async function apply(ctx, config) {
     return undefined
   }
 
+  /** 后台补人物信息的冷却表：key = platform|botId|qq，刷新页面不会把同一批人再问一遍。 */
+  const personProbeAt = new Map<string, number>()
+  const PERSON_PROBE_COOLDOWN = 10 * 60_000
+  const PERSON_PROBE_BATCH = 8
+
   /**
-   * 给记忆里的人物补上名字。
+   * 后台补人物信息：wxid（判断公众号用）和名字。
    *
-   * 记忆库只存 userId（面板上显示成一串数字），名字要问适配器。
-   * 展示优先级和别处保持一致：备注/昵称 → 微信号 → userId。
+   * 以前是在请求里串行问适配器：30 个人挨个 getUser，微信一次只肯查
+   * 1~2 个联系人（见 onebot 里 getFriendList 的注释），一圈下来十几秒。
+   * 现在请求只读库里已经存下的 wxid，缺的交给这里一小批一小批补，
+   * 补到就落库，下一次刷新人物墙时公众号就能过滤掉了。
    */
-  async function fillPersonNames(
-    list: Array<Record<string, any>>,
+  function fillPeopleLater(
+    store: MemoryStore,
     ref: BotRef | undefined,
-  ): Promise<Array<{ qq: string; name?: string; alias?: string }>> {
-    const done: Array<{ qq: string; name?: string; alias?: string }> = []
+    list: Array<Record<string, any>>,
+  ): void {
     const bots = ctx.bots
-    if (!bots || !Array.isArray(list) || !list.length) return done
+    if (!bots || !Array.isArray(list) || !list.length) return
     // 注意：记忆库会把 name 兜底填成 userId，所以 name === qq 也要当成"没名字"
     const missing = (p: Record<string, any>) =>
-      !String(p?.alias || '').trim() && (!String(p?.name || '').trim() || String(p.name) === String(p.qq))
-    // 注意：这里要解析"所有人"，不只是缺名字的。
-    // 判断"是不是公众号"需要 wxid，而有名字的人之前被跳过了，导致过滤不生效。
-    const targets = list.filter((p) => p && p.qq).slice(0, 30)
-    if (!targets.length) return done
+      !String(p?.alias || '').trim() &&
+      (!String(p?.name || '').trim() || String(p.name) === String(p.qq))
     const platform = typeof ref === 'object' && ref ? ref.platform : undefined
     const botId = typeof ref === 'object' && ref ? ref.botId : undefined
     const candidates = platform && botId
       ? [bots.get(botId, platform)].filter(Boolean)
       : (bots.list?.() || [])
-    for (const bot of candidates.slice(0, 2) as Array<{
-      getUser?: (id: string) => Promise<any>
-    }>) {
-      if (typeof bot?.getUser !== 'function') continue
-      for (const person of targets) {
-        const needName = missing(person) || String(person.name || '') === String(person.qq)
-        if (person.wxid && !needName) continue
+    const bot = candidates.find(
+      (candidate) => typeof (candidate as { getUser?: unknown })?.getUser === 'function',
+    ) as { getUser?: (id: string) => Promise<any> } | undefined
+    if (typeof bot?.getUser !== 'function') return
+    const now = Date.now()
+    const keyOf = (qq: string) => `${platform || ''}|${botId || ''}|${qq}`
+    const pending = list
+      .filter((person) => {
+        if (!person?.qq) return false
+        // 名字和 wxid 都有的人不用再问
+        if (person.wxid && !missing(person)) return false
+        return now - (personProbeAt.get(keyOf(String(person.qq))) || 0) > PERSON_PROBE_COOLDOWN
+      })
+      .slice(0, PERSON_PROBE_BATCH)
+    if (!pending.length) return
+    for (const person of pending) personProbeAt.set(keyOf(String(person.qq)), now)
+    void (async () => {
+      for (const person of pending) {
+        const qq = String(person.qq)
         try {
-          const user = await bot.getUser(String(person.qq))
+          const user = await bot.getUser!(qq)
           const nick = String(user?.nick || '').trim()
           const label = String(user?.name || '').trim()
           const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias || '').trim()
-          if (needName) {
-            if (label) person.name = label
-            else if (nick) person.name = nick
-          }
-          if (alias) person.alias = alias
-          const wxid = String(
-            (user?.raw as { wxid?: unknown } | undefined)?.wxid || '',
-          ).trim()
-          if (wxid) person.wxid = wxid
-          if (person.name || person.alias || wxid)
-            done.push({ qq: String(person.qq), name: person.name, alias: person.alias })
+          const wxid = String((user?.raw as { wxid?: unknown } | undefined)?.wxid || '').trim()
+          if (missing(person) && (label || nick || alias))
+            store.setPersonName?.(qq, label || nick, alias)
+          else if (alias && alias !== person.alias) store.setPersonName?.(qq, '', alias)
+          if (wxid) store.setPersonWxid?.(qq, wxid)
         } catch {
-          // 查不到就保持原样（显示 userId）
+          // 查不到就等冷却结束再试，别把请求拖住
         }
       }
-    }
-    return done
+      // 冷却表别无限长
+      if (personProbeAt.size > 4000) {
+        const keep = [...personProbeAt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2000)
+        personProbeAt.clear()
+        for (const [key, at] of keep) personProbeAt.set(key, at)
+      }
+    })()
   }
 
   const listBots = () => {
@@ -749,16 +764,15 @@ export async function apply(ctx, config) {
     const ref = botFromReq(req)
     const store = storeFor(ref)
     const list = store.personaOverview()
-    const filled = await fillPersonNames(list, ref)
     // 公众号/系统号不是"人"：它们会推消息，于是留下记忆记录，
-    // 但不该出现在人物墙里。fillPersonNames 已经把 wxid 拿回来了，按它过滤。
+    // 但不该出现在人物墙里。这里只按落库的 wxid 过滤，不等适配器；
+    // 还没 wxid 的由 fillPeopleLater 在后台补，下次刷新就干净了。
     const isOfficial = (person: Record<string, any>) => {
       const wxid = String(person.wxid || '').trim()
       return wxid.startsWith('gh_') || wxid === 'weixin' || wxid === 'notifymessage'
     }
     const people = list.filter((person) => !isOfficial(person))
-    // 查到的名字落库，别每次都重新问适配器
-    for (const item of filled) store.setPersonName?.(item.qq, item.name, item.alias)
+    fillPeopleLater(store, ref, list)
     return { ok: true, list: people }
   })
   ctx.server.post('/persona/person/affinity', async (req) => {
@@ -838,16 +852,21 @@ export async function apply(ctx, config) {
       if (!qq) continue
       const needsName = !row.name || String(row.name) === qq
       const needsAlias = !row.alias
-      if (!needsName && !needsAlias) continue
+      const needsWxid = !row.wxid
+      if (!needsName && !needsAlias && !needsWxid) continue
       scanned += 1
       try {
         const user = await bot.getUser(qq)
         const label = String(user?.name || '').trim()
         const nick = String(user?.nick || '').trim()
         const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias || '').trim()
+        const wxid = String((user?.raw as { wxid?: unknown } | undefined)?.wxid || '').trim()
         const name = needsName ? label || nick : ''
         const nextAlias = needsAlias ? alias : ''
-        if (store.setPersonName?.(qq, name, nextAlias)) updated += 1
+        let changed = false
+        if (store.setPersonName?.(qq, name, nextAlias)) changed = true
+        if (needsWxid && wxid && store.setPersonWxid?.(qq, wxid)) changed = true
+        if (changed) updated += 1
       } catch {
         // 单个失败跳过
       }

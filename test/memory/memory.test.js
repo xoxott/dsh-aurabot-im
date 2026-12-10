@@ -549,6 +549,19 @@ test('persona notes 分页：首屏最多 20，offset 能接着取', () => {
   assert.equal(next.total, first.notesTotal)
 })
 
+test('wxid 落库：人物墙直接读得到，重复/空值不再写', () => {
+  const person = mem.personaOverview()[0]
+  assert.ok(person?.qq, '前置数据里得有人')
+  assert.equal(mem.setPersonWxid(person.qq, 'gh_abc123'), true)
+  assert.equal(
+    mem.personaOverview().find((p) => p.qq === person.qq).wxid,
+    'gh_abc123',
+    '公众号过滤靠这个字段，必须能从人物墙读到',
+  )
+  assert.equal(mem.setPersonWxid(person.qq, 'gh_abc123'), false, '同一个 wxid 不重复写')
+  assert.equal(mem.setPersonWxid(person.qq, ''), false, '空 wxid 不写')
+})
+
 test('提炼：非空但截断时放宽预算重试一次（#346）', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'aurabot-mem-346-'))
   const today = day(new Date())

@@ -774,6 +774,8 @@ export function createMemoryStore({
         // 名字/微信号是适配器补进来的展示信息，不该被画像失效带走
         ...(p.name ? { name: p.name } : {}),
         ...(p.alias ? { alias: p.alias } : {}),
+        // wxid 是判断公众号的唯一依据，画像失效时同样要留着
+        ...(p.wxid ? { wxid: p.wxid } : {}),
         ...(p.tagsBy ? { tagsBy: p.tagsBy } : {}),
         ...(p.noMemory ? { noMemory: true } : {}),
         ...(typeof p.affinity === 'number' ? { affinity: p.affinity } : {}),
@@ -949,6 +951,7 @@ export function createMemoryStore({
     profileOf,
     setProfile,
     setPersonName,
+    setPersonWxid,
     affinityOf,
     nudgeAffinity,
     setAffinity,
@@ -1568,6 +1571,7 @@ export function createMemoryStore({
     },
     setProfile,
     setPersonName,
+    setPersonWxid,
     buildProfile,
     recalls: () => recallLog.slice(),
     styles: () =>

@@ -119,6 +119,27 @@ export function createPeople(deps: Record<string, any>) {
     return true
   }
 
+  /**
+   * 把适配器查到的 wxid 落库。
+   *
+   * 人物墙要靠它判断「是不是公众号」（gh_ / weixin / notifymessage），
+   * 不落库的话每次打开页面都得重新问适配器，微信那边一次只肯查一两个人，
+   * 几十个人串行问下来页面就卡住了。
+   */
+  function setPersonWxid(qq, wxid) {
+    const id = String(qq || '').trim()
+    const next = String(wxid || '').trim().slice(0, 64)
+    if (!isChatId(id) || !next) return false
+    const s = load()
+    s.profiles = s.profiles || {}
+    const existing = s.profiles[id] || {}
+    if (existing.wxid === next) return false
+    s.profiles[id] = { ...existing, wxid: next }
+    s.rev = (s.rev || 0) + 1
+    save(s)
+    return true
+  }
+
   function affinityOf(qq, state = load()) {
     const id = String(qq || '')
     if (!id) return normalizeAffinity(null)
@@ -225,6 +246,7 @@ export function createPeople(deps: Record<string, any>) {
     profileOf,
     setProfile,
     setPersonName,
+    setPersonWxid,
     affinityOf,
     nudgeAffinity,
     setAffinity,
