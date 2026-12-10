@@ -114,6 +114,27 @@ export function ownerId(cfg: { owners?: Owner[] }): string {
   return primaryOwner(cfg)?.userId ?? ''
 }
 
+/**
+ * 通知/审批下发的会话。
+ *
+ * 默认是主人私聊，但"机器人就是本人账号"时那个会话等于自己给自己发，
+ * 微信里不明显。所以允许单独指定一个通知目标（例如另一个小号）：
+ *   noticeTarget: { platform, botId?, id }
+ * 配了就用它，没配退回主会话。
+ */
+export function noticeRoom(cfg: {
+  owners?: Owner[]
+  noticeTarget?: { platform?: string; botId?: string; id?: string }
+}): string {
+  const target = cfg.noticeTarget
+  const id = target?.id ? String(target.id).trim() : ''
+  if (target && id && target.platform) {
+    const botId = target.botId ? String(target.botId).trim() : undefined
+    return roomKey({ platform: target.platform, botId, type: 'private', id })
+  }
+  return ownerRoom(cfg)
+}
+
 export function ownerRoom(cfg: { owners?: Owner[] }): string {
   const owner = primaryOwner(cfg)
   const botId = owner && botFor(owner)

@@ -64,7 +64,7 @@ import { listHostModels } from '../../src/core/llm/catalog.ts'
 import { defaultModel, type AskModelOptions } from '../../src/core/llm/index.ts'
 import { sandboxAdapterId } from '../../src/core/bot/sandbox.ts'
 import { acceptsInbound } from '../../src/chat/inbound/filter/global-access.ts'
-import { ownerRoom, isOwnerOf, ownerId, setOwnerBots } from '../../src/core/config/owners.ts'
+import { noticeRoom, ownerRoom, isOwnerOf, ownerId, setOwnerBots } from '../../src/core/config/owners.ts'
 import { createDialogue } from '../../src/core/llm/session-turn.ts'
 import { createMediaAccess } from '../../src/core/message/media/media.ts'
 import { prepareStorage } from '../../src/core/store/layout.ts'
@@ -455,7 +455,7 @@ export function apply(ctx) {
   const engines = createChatEngines({
     registry: botRegistry,
     log: logger.child('chat'),
-    ownerChat: () => ownerRoom(getConfig()),
+    ownerChat: () => noticeRoom(getConfig()),
     create: (bot, scope) =>
       createChatHub({
         bot,

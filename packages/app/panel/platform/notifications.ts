@@ -1,4 +1,4 @@
-import { ownerRoom, primaryOwner } from '../../../../src/core/config/owners.ts'
+import { noticeRoom, primaryOwner } from '../../../../src/core/config/owners.ts'
 import { createNoticeRelay } from '../../../../src/chat/reply/notices/relay.ts'
 
 export function registerNoticeHandling({ ctx, getConfig, log, hub, approvalRelay }) {
@@ -45,7 +45,7 @@ export function registerNoticeHandling({ ctx, getConfig, log, hub, approvalRelay
       log.info(`推送提示：${prompt.replace(/\n/g, ' | ').slice(0, 600)}`)
       await hub.pushToSession(
         {
-          chatId: ownerRoom(now),
+          chatId: noticeRoom(now),
           kind: 'private',
           userId: primaryOwner(now)?.userId ?? '',
           nickname: owner,

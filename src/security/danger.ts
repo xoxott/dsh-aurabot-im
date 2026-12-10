@@ -1,4 +1,4 @@
-import { isOwnerRoom, ownerRoom } from '../core/config/owners.ts'
+import { isOwnerRoom, noticeRoom, ownerRoom } from '../core/config/owners.ts'
 import { roomId } from '../core/bot/room.ts'
 
 type CreateDangerGuardOptions = Partial<
@@ -608,7 +608,7 @@ export function createDangerGuard({
       if (owned === false) return next()
     }
     const chatId = chatOfSession ? String(chatOfSession(sessionId) || '') : ''
-    const owner = ownerRoom(getConfig?.() ?? {})
+    const owner = noticeRoom(getConfig?.() ?? {})
 
     if (!chatId || !isOwnerRoom(getConfig?.() ?? {}, chatId)) {
       log?.warn?.(`危险命令已拦下（非主人私聊 ${chatId || '未知'}）：${clip(command, 120)}`)

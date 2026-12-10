@@ -78,6 +78,8 @@ export const DEFAULTS = {
     workspaces: {} as Record<string, NoticeWorkspace>,
   },
   approvalViaChat: true,
+  /** 通知/审批下发到哪个会话；null 表示用主人私聊 */
+  noticeTarget: null as { platform: string; botId?: string; id: string } | null,
   approvalTimeoutSec: 300,
   whitelistLevel: 'owner' as 'off' | 'owner',
   capabilityAllow: { image: [] as string[], song: [] as string[], video: [] as string[] },

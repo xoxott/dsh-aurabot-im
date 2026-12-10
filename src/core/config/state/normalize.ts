@@ -138,6 +138,24 @@ export function normalize(raw: RawConfig | null | undefined): AurabotConfig {
       )
     : []
   c.owners = ownersOf(raw || {})
+  // 通知目标：配了就替代"主人私聊"（共用账号时主人私聊等于自己发给自己）
+  const nt = (raw as { noticeTarget?: unknown } | undefined)?.noticeTarget
+  if (
+    nt &&
+    typeof nt === 'object' &&
+    typeof (nt as { platform?: unknown }).platform === 'string' &&
+    (nt as { platform: string }).platform.trim() &&
+    typeof (nt as { id?: unknown }).id === 'string' &&
+    (nt as { id: string }).id.trim()
+  ) {
+    const src = nt as { platform: string; botId?: unknown; id: string }
+    const botId = typeof src.botId === 'string' ? src.botId.trim() : ''
+    c.noticeTarget = {
+      platform: src.platform.trim(),
+      ...(botId ? { botId } : {}),
+      id: src.id.trim(),
+    }
+  } else c.noticeTarget = null
   migrateLegacyAdapterPlatforms(c)
   c.approvalNotify = bool(c.approvalNotify, true)
   c.notice = normalizeNotice(raw?.notice)
