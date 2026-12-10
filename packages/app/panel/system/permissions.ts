@@ -119,6 +119,7 @@ export function registerPermissionRoutes({
         .slice(0, 20)
       const names: Record<string, string> = {}
       const wxids: Record<string, string> = {}
+      const aliases: Record<string, string> = {}
       for (const id of wanted) {
         try {
           // 自己不在自己的联系人表里：getUser(selfId) 查不到，
@@ -130,11 +131,13 @@ export function registerPermissionRoutes({
           // 真实微信号：展示用，前端拿到就能立刻显示（不必等下次拉联系人列表）
           const wxid = String((user?.raw as { wxid?: unknown } | undefined)?.wxid ?? '')
           if (wxid) wxids[id] = wxid
+          const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias ?? '')
+          if (alias) aliases[id] = alias
         } catch {
           // 单个失败不影响其它
         }
       }
-      return { ok: true, names, wxids }
+      return { ok: true, names, wxids, aliases }
     } catch (error) {
       return { ok: false, message: '解析昵称失败：' + (error.message || String(error)) }
     }
@@ -163,6 +166,8 @@ export function registerPermissionRoutes({
           id: u.id,
           // 真实微信号在适配器的 raw 里（OneBot user_id 是哈希后的数字，不适合展示）
           wxid: String((u.raw as { wxid?: unknown } | undefined)?.wxid ?? ''),
+          // 微信号（用户自己设的）；没设置过为空，界面就退回显示 wxid
+          alias: String((u.raw as { alias?: unknown } | undefined)?.alias ?? ''),
           name: displayName(u.name, u.nick, u.id),
           // 适配器里 name = remark || nickname，所以 name≠nick 时 name 就是备注
           remark: u.name && u.name !== u.nick ? u.name : '',

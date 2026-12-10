@@ -34,7 +34,7 @@ const lists: { key: ListKey; title: string; target: string }[] = [
 const NAME_CACHE_KEY = 'aurabot:whitelist-labels:v2'
 
 /** 白名单条目 id → { 名字, wxid } */
-type Labels = Record<string, { name?: string; wxid?: string }>
+type Labels = Record<string, { name?: string; wxid?: string; alias?: string }>
 
 function readLabels(): Labels {
   try {
@@ -43,10 +43,11 @@ function readLabels(): Labels {
     const out: Labels = {}
     for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
       if (!v || typeof v !== 'object') continue
-      const row = v as { name?: unknown; wxid?: unknown }
+      const row = v as { name?: unknown; wxid?: unknown; alias?: unknown }
       out[id] = {
         ...(typeof row.name === 'string' && row.name ? { name: row.name } : {}),
         ...(typeof row.wxid === 'string' && row.wxid ? { wxid: row.wxid } : {}),
+        ...(typeof row.alias === 'string' && row.alias ? { alias: row.alias } : {}),
       }
     }
     return out
@@ -67,6 +68,8 @@ interface Contact {
   id: string
   /** 真实微信号（wxid_xxx），展示用；id 是 OneBot 的哈希数字 */
   wxid?: string
+  /** 用户自己设置的微信号；没设置过为空 */
+  alias?: string
   name: string
   /** 备注（用户设的），可能为空 */
   remark?: string
@@ -115,12 +118,21 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   /** 该联系人的微信昵称（用于在备注旁边同时展示） */
   const nickOf = (value: string) =>
     [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.nick || ''
-  /** 真实微信号；先查缓存，再查联系人，最后退回数字 id（不能凭空编） */
+  /**
+   * 微信号：优先用户自己设置的 alias，没有才显示内部 wxid，最后退回数字 id。
+   *
+   * 微信里"微信号"和 wxid 是两回事：alias 是用户设的（例如 WCC17369245006），
+   * wxid 是系统分配的（wxid_xxx），多数人两个都要看才能认出来。
+   */
   const wxidOf = (value: string) => {
-    const cached = labels[value]?.wxid
-    if (cached) return cached
     const hit = [...contacts.friends, ...contacts.groups].find((c) => c.id === value)
-    return hit?.wxid || value
+    return labels[value]?.alias || hit?.alias || labels[value]?.wxid || hit?.wxid || value
+  }
+
+  /** 内部 wxid（alias 为空时与 wxidOf 相同，方便界面上区分展示） */
+  const rawWxidOf = (value: string) => {
+    const hit = [...contacts.friends, ...contacts.groups].find((c) => c.id === value)
+    return labels[value]?.wxid || hit?.wxid || ''
   }
   // 规则里出现的 ID 逐个解析（最多 20 个），让列表显示昵称而不是一串数字
   // 规则变化（新增/移除）或首次渲染时，把没有名字的 ID 解析掉
@@ -151,7 +163,13 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
         for (const id of ids) {
           const name = r.names?.[id]
           const wxid = r.wxids?.[id]
-          if (name || wxid) patch[id] = { ...(name ? { name } : {}), ...(wxid ? { wxid } : {}) }
+          const alias = r.aliases?.[id]
+          if (name || wxid || alias)
+            patch[id] = {
+              ...(name ? { name } : {}),
+              ...(wxid ? { wxid } : {}),
+              ...(alias ? { alias } : {}),
+            }
         }
         if (Object.keys(patch).length) mergeLabels(patch)
       }
@@ -251,7 +269,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               desc:
                 c.resolved === false
                   ? undefined
-                  : [c.remark && c.nick && c.remark !== c.nick ? c.nick : '', c.wxid || c.id]
+                  : [
+                      c.remark && c.nick && c.remark !== c.nick ? c.nick : '',
+                      c.alias || c.wxid || c.id,
+                    ]
                       .filter(Boolean)
                       .join(' · ') || undefined,
             }))}
