@@ -75,6 +75,21 @@ test('6. Koishi 风格常驻「⋯」字段菜单（编辑 JSON / 撤销更改 /
   assert.ok(controlsSrc.includes('编辑 JSON'), '菜单应包含「编辑 JSON」')
   assert.ok(controlsSrc.includes('撤销更改'), '菜单应包含「撤销更改」')
   assert.ok(controlsSrc.includes('恢复默认值'), '菜单应包含「恢复默认值」')
+  assert.match(
+    controlsSrc,
+    /className="ab-field-more-wrap"[\s\S]*?onClick=\{\(\) => setOpen\(\(prev\) => !prev\)\}/,
+    '⋯ 菜单应点击打开',
+  )
+  assert.doesNotMatch(
+    controlsSrc,
+    /className="ab-field-more-wrap"[\s\S]*?onMouseEnter/,
+    '⋯ 菜单不要悬停弹出',
+  )
+  assert.doesNotMatch(
+    controlsSrc,
+    /className="ab-field-more-wrap"[\s\S]*?onMouseLeave/,
+    '⋯ 菜单不要悬停关闭',
+  )
   assert.ok(dialogSrc.includes('export function editJsonDialog'), 'dialog.ts 应导出 editJsonDialog')
   assert.ok(dialogSrc.includes('复制到剪贴板'), 'JSON 编辑器弹窗应包含「复制到剪贴板」')
   assert.ok(dialogSrc.includes('保存更改'), 'JSON 编辑器弹窗应包含「保存更改」')

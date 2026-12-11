@@ -391,6 +391,27 @@ export function createSessionManager({
       if (!sameLogin(accountFor(chat), account)) throw new Error('机器人账号已切换，请重新发送')
       const mm = map()
       const rec = mm.chats[chat.chatId] || {}
+      const nextTitle = titleFor(chat)
+      const prevTitle = String(rec.title || '')
+      const debugSuffix = cfg.debug ? '（调试）' : ''
+      // 名称后来才补齐时，把「私聊 · 数字哈希」刷新成备注/微信号
+      const shouldRefreshTitle =
+        Boolean(nextTitle) &&
+        (!prevTitle ||
+          (chat.kind === 'private' &&
+            chat.userId &&
+            prevTitle.replace(/（调试）$/, '').endsWith(String(chat.userId)) &&
+            !nextTitle.endsWith(String(chat.userId))))
+      const title = shouldRefreshTitle
+        ? nextTitle + debugSuffix
+        : prevTitle || nextTitle + debugSuffix
+      if (shouldRefreshTitle && prevTitle && title !== prevTitle) {
+        try {
+          await controller().rename({ sessionId: sid, title })
+        } catch (error) {
+          log.debug('刷新会话标题失败：', error.message)
+        }
+      }
       mm.chats[chat.chatId] = {
         ...rec,
         account,
@@ -399,7 +420,7 @@ export function createSessionManager({
         sessions: { ...(rec.sessions || {}), [mode]: sid },
         preset,
         level,
-        title: rec.title || titleFor(chat),
+        title,
       }
       rememberSessions(mm, chat.chatId, mm.chats[chat.chatId])
       saveMap(mm)

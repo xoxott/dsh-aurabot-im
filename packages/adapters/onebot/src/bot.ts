@@ -16,6 +16,7 @@ import { createForwardExpansion, forwardBudget } from './message/project.ts'
 import { messageSource } from './message/source.ts'
 import { OneBotMessageEncoder } from './message/encoder.ts'
 import { fromOneBot, supportsOneBotElement } from './element.ts'
+import { contactDisplayName } from './contact-label.ts'
 import { toText, type ElementSource } from '../../../../src/core/message/element/element.ts'
 import { type VoiceResolver } from '../../../../src/core/message/element/voice-element.ts'
 
@@ -236,7 +237,7 @@ export class OneBotBot extends Bot {
     })
     return {
       id: String(info?.user_id ?? userId),
-      name: String(info?.remark || info?.nickname || ''),
+      name: contactDisplayName(info, String(info?.user_id ?? userId)),
       nick: String(info?.nickname || ''),
       raw: info,
     }
@@ -249,7 +250,7 @@ export class OneBotBot extends Bot {
     const list = await this.callApi('get_friend_list', { resolve: 0 })
     return (Array.isArray(list) ? list : []).map((item) => ({
       id: String(item?.user_id ?? ''),
-      name: String(item?.remark || item?.nickname || ''),
+      name: contactDisplayName(item, String(item?.user_id ?? '')),
       nick: String(item?.nickname || ''),
       raw: item,
     }))

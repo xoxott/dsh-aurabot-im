@@ -1,4 +1,5 @@
 import type { InboundMessage } from '../../../../src/types/adapter/adapter.ts'
+import { contactDisplayName } from './contact-label.ts'
 import { fromOneBot } from './element.ts'
 
 interface MessageEvent {
@@ -8,7 +9,13 @@ interface MessageEvent {
   message: unknown
   message_id?: string | number
   time?: number
-  sender?: { card?: string; nickname?: string }
+  sender?: {
+    card?: string
+    nickname?: string
+    remark?: string
+    alias?: string
+    wxid?: string
+  }
 }
 
 export function isMessageEvent(event: unknown): event is MessageEvent {
@@ -30,7 +37,8 @@ export function inboundOf(event: MessageEvent): InboundMessage {
     userId,
     channelId: groupId ?? userId,
     guildId: groupId,
-    userName: event.sender?.card || event.sender?.nickname || userId,
+    // 微信：优先备注/昵称，并附微信号或 wxid，避免会话列表只剩数字哈希
+    userName: contactDisplayName(event.sender, userId),
     messageId: event.message_id == null ? undefined : String(event.message_id),
     timestamp: event.time ? event.time * 1000 : undefined,
     elements: fromOneBot(event.message),

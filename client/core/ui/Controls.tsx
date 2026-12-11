@@ -864,32 +864,21 @@ export function ResetValue({
 }) {
   const [open, setOpen] = useState(false)
   const menuWrapRef = useRef(null as HTMLDivElement | null)
-  const closeTimerRef = useRef(null as ReturnType<typeof setTimeout> | null)
   const canUndo = Boolean(onUndo && dirty)
   const canReset = Boolean(onReset && modified)
   const canEdit = Boolean(onEditJson)
 
-  const cancelClose = () => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current)
-      closeTimerRef.current = null
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      const root = menuWrapRef.current
+      if (root && !root.contains(event.target as Node)) setOpen(false)
     }
-  }
-  const openOnHover = () => {
-    cancelClose()
-    setOpen(true)
-  }
-  const scheduleClose = () => {
-    cancelClose()
-    closeTimerRef.current = setTimeout(() => {
-      closeTimerRef.current = null
-      setOpen(false)
-    }, 150)
-  }
-  useEffect(() => () => cancelClose(), [])
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [open])
 
   const handleEditJson = async () => {
-    cancelClose()
     setOpen(false)
     if (!onEditJson) return
     const res = await editJsonDialog(label, value)
@@ -906,17 +895,11 @@ export function ResetValue({
       <div
         ref={menuWrapRef}
         className="ab-field-more-wrap"
-        onMouseEnter={openOnHover}
-        onMouseLeave={scheduleClose}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            cancelClose()
-            setOpen(false)
-          }
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
-            cancelClose()
             setOpen(false)
             ;(menuWrapRef.current?.querySelector('.ab-field-more') as HTMLElement | null)?.focus()
           }
@@ -929,10 +912,7 @@ export function ResetValue({
           aria-label={label + ' · 更多操作'}
           aria-haspopup="menu"
           aria-expanded={open}
-          onClick={() => {
-            cancelClose()
-            setOpen((prev) => !prev)
-          }}
+          onClick={() => setOpen((prev) => !prev)}
         >
           <FieldMenuIcon kind="more" />
         </button>
