@@ -93,6 +93,7 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     groups: Contact[]
   })
   const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState('')
   // 规则里实际配了谁：这几个人按需解析昵称，不等后台把 797 个全补完。
   // 同时把结果存到 localStorage——否则每次切机器人都会先闪一串数字再回显。
   // 一个状态同时放名字和 wxid，避免两个 state 各写一份时拿到对方的旧值
@@ -183,6 +184,7 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
 
   async function loadContacts(a: Account) {
     setLoading(true)
+    setLoadError('')
     try {
       const r = await get(
         '/permissions/contacts?platform=' +
@@ -190,9 +192,17 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           '&botId=' +
           encodeURIComponent(a.id),
       )
-      if (r?.ok) setContacts({ friends: r.friends ?? [], groups: r.groups ?? [] })
+      if (r?.ok) {
+        setContacts({ friends: r.friends ?? [], groups: r.groups ?? [] })
+        setLoadError('')
+      } else {
+        setContacts({ friends: [], groups: [] })
+        setLoadError(String(r?.message || '读取联系人失败'))
+      }
     } catch {
       // 取不到就退回手动填 ID，不阻塞
+      setContacts({ friends: [], groups: [] })
+      setLoadError('读取联系人失败')
     } finally {
       setLoading(false)
     }
@@ -239,7 +249,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               if (next) {
                 void loadContacts(next)
                 void resolveRuleNames(next, rules)
-              } else setContacts({ friends: [], groups: [] })
+              } else {
+                setContacts({ friends: [], groups: [] })
+                setLoadError('')
+              }
             }}
           />
         </label>
@@ -258,9 +271,11 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
                 ? '先选择机器人'
                 : loading
                   ? `正在读取${kindLabel}…`
-                  : candidates.length
-                    ? `搜索${kindLabel}，或直接输入 ID`
-                    : `没有可选的${kindLabel}，可直接输入 ID`
+                  : loadError
+                    ? loadError
+                    : candidates.length
+                      ? `搜索${kindLabel}，或直接输入 ID`
+                      : `没有可选的${kindLabel}，可直接输入 ID`
             }
             options={candidates.map((c) => ({
               value: c.id,

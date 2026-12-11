@@ -312,13 +312,18 @@ function Select<T>({
       menu.scrollTop = el.offsetTop + el.offsetHeight - menu.clientHeight
   }, [act, open])
   const closeMenu = () => {
-    trigger.current?.focus({ preventScroll: true })
     setOpen(false)
+    // 下一帧再聚焦：同一轮点击若在 <label> 里，聚焦会再次激活触发器把菜单打开
+    queueMicrotask(() => trigger.current?.focus({ preventScroll: true }))
   }
-  const pick = (o) => {
+  const pick = (o, e?: { preventDefault(): void; stopPropagation(): void }) => {
     if (o.disabled) return
+    e?.preventDefault()
+    e?.stopPropagation()
+    // 先关菜单再通知父级，避免父级重渲染时菜单仍显示为打开
+    setOpen(false)
     onChange(o.value)
-    closeMenu()
+    queueMicrotask(() => trigger.current?.focus({ preventScroll: true }))
   }
   const openAt = () => {
     if (disabled) return
@@ -348,8 +353,9 @@ function Select<T>({
       }
     } else if (e.key === 'Enter' || (!open && e.key === ' ')) {
       e.preventDefault()
+      e.stopPropagation()
       if (!open) openAt()
-      else if (filtered[act]) pick(filtered[act])
+      else if (filtered[act]) pick(filtered[act], e)
     }
   }
   let lastGroup = null
@@ -372,8 +378,16 @@ function Select<T>({
           aria-selected={o.value === value}
           className={cx('ab-sel-opt', o.value === value && 'on', i === act && 'act')}
           onMouseEnter={() => setAct(i)}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => pick(o)}
+          onMouseDown={(e) => {
+            // 阻止默认以免抢走焦点；阻止冒泡以免外层 <label> 再次点开触发器
+            e.preventDefault()
+            e.stopPropagation()
+            pick(o, e)
+          }}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+          }}
         >
           <span className="ck">{o.value === value ? '✓' : ''}</span>
           <span className="tx">
