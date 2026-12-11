@@ -269,6 +269,7 @@ export async function startMockOneBot({
     upgrades.push({
       authorization: req.headers.authorization,
       query: url.searchParams.get('access_token'),
+      selfId: req.headers['x-self-id'],
     })
     if (state.hangUpgrade) {
       sockets.add(socket)

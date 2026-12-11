@@ -15,6 +15,8 @@ export interface AdapterConnect {
   }
   /** 登录账号由适配器在服务端核对，面板不再比对填写的账号 */
   verifiesAccount?: boolean
+  /** 账号字段：「沿用已有网关再加一个账号」时只清空它，其余连接参数照抄 */
+  account?: string
   /** 先向服务端读取已登录账号，再让用户选择其中一个 */
   accountPicker?: {
     path: string
@@ -25,6 +27,21 @@ export interface AdapterConnect {
     /** 向导选的平台 → 服务端可能报告的平台名 */
     platformAliases?: Record<string, string[]>
   }
+  /**
+   * 同一个协议能接的聊天网络（如 OneBot 接 QQ / 微信）。
+   * 向导按网络列出入口，选中后把 field 设为 value、再填入 preset；列表也用它认出实例属于哪个网络。
+   */
+  networks?: {
+    field: string
+    options: AdapterNetwork[]
+  }
+}
+
+export interface AdapterNetwork {
+  value: string
+  label: string
+  hint?: string
+  preset?: Record<string, string | number | boolean>
 }
 
 const str = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
@@ -52,6 +69,8 @@ export function adapterConnect(raw: unknown): AdapterConnect | undefined {
     }
 
   if (input.verifiesAccount === true) out.verifiesAccount = true
+  const account = str(input.account)
+  if (/^[\w-]+$/.test(account)) out.account = account
 
   const picker = input.accountPicker
   const pickerPath = route(picker?.path)
@@ -71,5 +90,31 @@ export function adapterConnect(raw: unknown): AdapterConnect | undefined {
     }
   }
 
+  const networkField = str(input.networks?.field)
+  const networks = Array.isArray(input.networks?.options)
+    ? input.networks.options.map(network).filter(Boolean)
+    : []
+  if (networkField && networks.length) out.networks = { field: networkField, options: networks }
+
   return Object.keys(out).length ? out : undefined
+}
+
+function network(raw: unknown): AdapterNetwork | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const input = raw as Record<string, unknown>
+  const value = str(input.value)
+  const label = str(input.label).slice(0, 20)
+  if (!value || !label) return undefined
+  const preset: Record<string, string | number | boolean> = {}
+  if (input.preset && typeof input.preset === 'object')
+    for (const [key, v] of Object.entries(input.preset))
+      if (str(key) && ['string', 'number', 'boolean'].includes(typeof v))
+        preset[str(key)] = v as string | number | boolean
+  const hint = str(input.hint).slice(0, 300)
+  return {
+    value,
+    label,
+    ...(hint && { hint }),
+    ...(Object.keys(preset).length && { preset }),
+  }
 }

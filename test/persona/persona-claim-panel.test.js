@@ -114,15 +114,16 @@ test('认领横幅：默认选大肥鱼，可以改选，确认后发认领请�
   const st = { personas, persona: { current: 'xiaoxing', dataOwner: '', claimPending: true } }
   let tree = p.render(st)
   assert.match(text(tree), /升级前攒下的记忆和会话属于哪个人格/)
-  const select = find(tree, (n) => n.type === 'select')
+  const isSelect = (n) => n.type?.name === 'Select'
+  const select = find(tree, isSelect)
   assert.equal(select.props.value, 'dafeiyu', '默认选随插件自带的人格')
   assert.deepEqual(
-    select.children.flat().map((o) => o.props.value),
+    select.props.options.map((o) => o.value),
     ['xiaoxing', 'dafeiyu'],
   )
-  select.props.onChange({ target: { value: 'xiaoxing' } })
+  select.props.onChange('xiaoxing')
   tree = p.render(st)
-  assert.equal(find(tree, (n) => n.type === 'select').props.value, 'xiaoxing')
+  assert.equal(find(tree, isSelect).props.value, 'xiaoxing')
 
   p.env.answer = false
   await find(tree, (n) => n.type?.name === 'Btn').props.onClick()

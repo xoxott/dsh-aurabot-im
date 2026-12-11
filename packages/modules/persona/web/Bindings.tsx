@@ -1,7 +1,7 @@
 import React from '../../../../client/core/ui/react.ts'
 import { useEffect, useRef, useState } from '../../../../client/core/ui/react.ts'
 import { accountName } from '../../../../client/core/ui/bot-account.ts'
-import { Card } from '../../../../client/core/ui/ui.ts'
+import { Card, Select } from '../../../../client/core/ui/ui.ts'
 import { get, post } from '../../../../client/core/api/api.ts'
 import { bindingKey } from '../../../../src/persona/bindings.ts'
 
@@ -70,11 +70,7 @@ export function PersonaBindings({ st, toast, reload }) {
   }
   const targetKind = type === 'user' ? 'private' : type
   const fieldsReady = chosenPlatform && (!type || channel.trim())
-  const options = cards.map((card) => (
-    <option key={card.id} value={card.id}>
-      {card.name}
-    </option>
-  ))
+  const options = cards.map((card) => ({ value: card.id, label: card.name }))
   return (
     <section ref={editor} tabIndex={-1} aria-label="配置单个会话的人格卡" className="ab-grid">
       <Card
@@ -88,92 +84,71 @@ export function PersonaBindings({ st, toast, reload }) {
             if (fieldsReady && selected) bind(scope, selected)
           }}
         >
-          <label>
-            平台
-            <select
-              aria-label="平台"
-              className="ab-input"
+          <div className="ab-binding-field">
+            <span>平台</span>
+            <Select
+              ariaLabel="平台"
               value={chosenPlatform}
-              onChange={(e) => {
-                setPlatform(e.target.value)
+              placeholder="请先接入机器人"
+              onChange={(p) => {
+                setPlatform(p)
                 setBot('')
                 setChannel('')
               }}
-            >
-              {platforms.length ? (
-                platforms.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))
-              ) : (
-                <option value="">请先接入机器人</option>
-              )}
-            </select>
-          </label>
-          <label>
-            机器人
-            <select
-              aria-label="机器人"
-              className="ab-input"
+              options={platforms.map((p) => ({ value: p, label: p }))}
+            />
+          </div>
+          <div className="ab-binding-field">
+            <span>机器人</span>
+            <Select
+              ariaLabel="机器人"
               value={botId}
-              onChange={(e) => {
-                setBot(e.target.value)
+              onChange={(id) => {
+                setBot(id)
                 setChannel('')
               }}
-            >
-              <option value="">此平台全部机器人</option>
-              {bots.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {accountName(row, bots)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            范围
-            <select
-              aria-label="范围"
-              className="ab-input"
+              options={[
+                { value: '', label: '此平台全部机器人' },
+                ...bots.map((row) => ({ value: row.id, label: accountName(row, bots) })),
+              ]}
+            />
+          </div>
+          <div className="ab-binding-field">
+            <span>范围</span>
+            <Select
+              ariaLabel="范围"
               value={type}
-              onChange={(e) => {
-                setType(e.target.value)
+              onChange={(k) => {
+                setType(k)
                 setChannel('')
               }}
-            >
-              <option value="">全部会话</option>
-              {Object.entries(kinds).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[
+                { value: '', label: '全部会话' },
+                ...Object.entries(kinds).map(([k, v]) => ({ value: k, label: String(v) })),
+              ]}
+            />
+          </div>
           {type && (
-            <label>
-              已知会话
-              <select
-                aria-label="已知会话"
-                className="ab-input"
+            <div className="ab-binding-field">
+              <span>已知会话</span>
+              <Select
+                ariaLabel="已知会话"
                 value={
                   channels.some((c) => c.kind === targetKind && c.id === channel) ? channel : ''
                 }
-                onChange={(e) => setChannel(e.target.value)}
-              >
-                <option value="">选择或填写 ID</option>
-                {channels
-                  .filter((c) => c.kind === targetKind)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name || c.id}
-                    </option>
-                  ))}
-              </select>
-            </label>
+                onChange={setChannel}
+                options={[
+                  { value: '', label: '选择或填写 ID' },
+                  ...channels
+                    .filter((c) => c.kind === targetKind)
+                    .map((c) => ({ value: c.id, label: c.name || c.id })),
+                ]}
+              />
+            </div>
           )}
           {type && (
-            <label>
-              {kinds[type] + ' ID'}
+            <label className="ab-binding-field">
+              <span>{kinds[type] + ' ID'}</span>
               <input
                 aria-label={kinds[type] + ' ID'}
                 required
@@ -183,17 +158,10 @@ export function PersonaBindings({ st, toast, reload }) {
               />
             </label>
           )}
-          <label>
-            角色卡
-            <select
-              aria-label="角色卡"
-              className="ab-input"
-              value={selected}
-              onChange={(e) => select(e.target.value)}
-            >
-              {options}
-            </select>
-          </label>
+          <div className="ab-binding-field">
+            <span>角色卡</span>
+            <Select ariaLabel="角色卡" value={selected} onChange={select} options={options} />
+          </div>
           <button
             type="submit"
             className="ab-btn primary"

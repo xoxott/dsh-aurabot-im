@@ -435,6 +435,21 @@ export function registerConnectionRoutes({
     if (keys.has('platform')) input.platform = platform
     const old = record(cfg.ext[id])
     const rows = Array.isArray(old.instances) ? old.instances.map(record) : []
+    if (body.inherit !== undefined) {
+      // 在已有网关上再加一个账号：面板拿不到令牌明文，留空的密钥字段从被沿用的实例取
+      const [from, suffix, extra] = String(body.inherit).split('@')
+      if (
+        body.newAccount !== true ||
+        typeof body.inherit !== 'string' ||
+        from !== id ||
+        extra !== undefined ||
+        (suffix !== undefined && !rows.some((row) => row.id === suffix))
+      )
+        return fail('沿用的连接无效')
+      const source = instanceSettings(old, adapter.fields, suffix)
+      for (const f of adapter.fields)
+        if (f.type === 'password' && !input[f.key] && source[f.key]) input[f.key] = source[f.key]
+    }
     const baseTaken =
       !cfg.modules[id]?.baseDisabled &&
       (adapterRegistry.connections().some((r) => r.instance === id) ||

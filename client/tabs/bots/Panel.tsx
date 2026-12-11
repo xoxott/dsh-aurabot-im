@@ -11,6 +11,14 @@ import { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { Btn, Card, Row, Select, cx } from '../../core/ui/ui.ts'
 import { SchemaField, fieldVisible } from '../system/schema-field.ts'
+import {
+  adapterInstances,
+  connectEntries,
+  entryPlatform,
+  networkOf,
+  type AdapterNetwork,
+  type ConnectEntry,
+} from '../../core/ui/adapter-networks.ts'
 
 import {
   AccountIdentity,
@@ -43,6 +51,8 @@ interface Adapter {
     label?: string
     scan?: { path: string; provider: string; manual?: boolean }
     verifiesAccount?: boolean
+    account?: string
+    networks?: { field: string; options: AdapterNetwork[] }
     accountPicker?: {
       path: string
       fields: [string, string]
@@ -115,17 +125,31 @@ export function ConnectGuide({
   onBusy = (_busy: boolean) => {},
   toast,
 }) {
-  const externalAdapters = adapters.filter((adapter) => adapter.id !== sandboxAdapterId)
+  const externalAdapters: Adapter[] = adapters.filter((adapter) => adapter.id !== sandboxAdapterId)
+  const entries = connectEntries(externalAdapters)
   const first: Adapter | undefined = externalAdapters.find((a) => a.id === initialId)
   const firstPlatform = first?.platforms.length === 1 ? first.platforms[0] : ''
+  const firstEntry = (() => {
+    const options = first?.connect?.networks?.options
+    if (options?.length) return networkOf(first, initialSettings)?.value ?? options[0].value
+    return initialPlatform || firstPlatform
+  })()
+  const presetFor = (target: Adapter | undefined, key: string) => {
+    const network = entries.find((e) => e.key === key)?.networks?.[target?.id || '']
+    return {
+      ...defaults(target?.fields || []),
+      ...(network && { ...network.option.preset, [network.field]: network.option.value }),
+    }
+  }
   const [step, setStep] = useState(first?.platforms.includes(initialPlatform) ? 2 : 0)
-  const [platform, setPlatform] = useState(initialPlatform || firstPlatform)
+  const [entryKey, setEntryKey] = useState(firstEntry)
   const [adapterId, setAdapterId] = useState(initialId || '')
   const [created, setCreated] = useState('')
   const [ownerBound, setOwnerBound] = useState(false)
   const [settings, setSettings] = useState(
-    first ? { ...defaults(first.fields), ...initialSettings } : {},
+    first ? { ...presetFor(first, firstEntry), ...initialSettings } : {},
   )
+  const [inherit, setInherit] = useState('')
   const cards = st.personas || []
   const visibleSteps = cards.length === 1 ? [0, 1, 2, 4] : [0, 1, 2, 3, 4]
   const progress = visibleSteps.indexOf(step) + 1
@@ -146,11 +170,48 @@ export function ConnectGuide({
       .map((n) => n.toString(16).padStart(2, '0'))
       .join(''),
   )
-  const platformIds = [...new Set<string>(externalAdapters.flatMap((a) => a.platforms))]
-  const available = externalAdapters.filter((a) => a.platforms.includes(platform))
+  const entry: ConnectEntry | undefined = entries.find((e) => e.key === entryKey)
+  const available = externalAdapters.filter((a) => entry?.adapterIds.includes(a.id))
   const adapter: Adapter | undefined = available.find((a) => a.id === adapterId)
+  const network = adapter ? entry?.networks?.[adapter.id] : undefined
+  const platform = entryPlatform(entry, adapter)
   const fields =
-    adapter?.fields.filter((f) => f.key !== 'platform' && fieldVisible(f, settings)) || []
+    adapter?.fields.filter(
+      (f) => f.key !== 'platform' && f.key !== network?.field && fieldVisible(f, settings),
+    ) || []
+  // 同一个网络上已有的连接：选一个就照抄它的网关参数，只换账号（一个 wxbot 挂多个微信号）
+  const siblings =
+    adapter?.reusable && network
+      ? adapterInstances(adapter).filter((row) => {
+          const value = row.config[network.field]
+          return !value || value === 'auto' || value === network.option.value
+        })
+      : []
+  const chooseEntry = (key: string) => {
+    if (key === entryKey) return
+    setEntryKey(key)
+    setAdapterId('')
+    setCreated('')
+    setInherit('')
+    setSettings({})
+  }
+  const chooseInherit = (key: string) => {
+    setInherit(key)
+    const source = siblings.find((row) => row.key === key)
+    const known = new Set(adapter.fields.map((f) => f.key))
+    const copied = source
+      ? Object.fromEntries(
+          Object.entries(source.config).filter(
+            ([k]) => known.has(k) && k !== adapter.connect?.account,
+          ),
+        )
+      : {}
+    setSettings({
+      ...presetFor(adapter, entryKey),
+      ...copied,
+      [network.field]: network.option.value,
+    })
+  }
   const [method, setMethod] = useState(
     Object.keys(initialSettings).some((key) => key !== 'platform') ? 'manual' : 'qr',
   )
@@ -159,7 +220,7 @@ export function ConnectGuide({
   const scanning = Boolean(scanLogin) && (!scanLogin.manual || method === 'qr')
   const scan = useScanLogin(scanning && step >= 2, requestId, scanLogin?.path || '')
   const valid = [
-    platformIds.includes(platform),
+    Boolean(entry),
     Boolean(adapter),
     scanning
       ? Boolean(scan.state.instance)
@@ -172,7 +233,13 @@ export function ConnectGuide({
     if (id !== adapterId) {
       setAdapterId(id)
       setCreated('')
-      setSettings(defaults(adapters.find((a) => a.id === id)?.fields || []))
+      setInherit('')
+      setSettings(
+        presetFor(
+          externalAdapters.find((a) => a.id === id),
+          entryKey,
+        ),
+      )
     }
   }
   const advance = async () => {
@@ -196,6 +263,7 @@ export function ConnectGuide({
             ...request,
             phase: 'connect',
             settings,
+            ...(inherit && { inherit }),
             revise: Boolean(created),
           })
           if (!connected.ok) {
@@ -281,12 +349,10 @@ export function ConnectGuide({
         </h3>
         {step === 0 && (
           <div className="ab-guide-fields">
-            {platformIds.map((id) =>
-              option(id, platformLabel(id), platform, setPlatform, platformHomepage(id)),
+            {entries.map((e) =>
+              option(e.key, e.label, entryKey, chooseEntry, platformHomepage(e.key)),
             )}
-            {!platformIds.length && (
-              <p className="ab-muted">请先在模块市场安装声明了平台的适配器。</p>
-            )}
+            {!entries.length && <p className="ab-muted">请先在模块市场安装声明了平台的适配器。</p>}
           </div>
         )}
         {step === 1 && (
@@ -304,6 +370,33 @@ export function ConnectGuide({
         )}
         {step === 2 && (
           <div className="ab-schema-form">
+            {network?.option.hint && <p className="ab-muted ab-small">{network.option.hint}</p>}
+            {!scanning && siblings.length > 0 && (
+              <Row
+                label="网关"
+                hint={
+                  inherit
+                    ? '沿用所选连接的地址和令牌，只需填写新账号。'
+                    : '同一个网关登录了多个账号时，选已有连接即可再加一个账号。'
+                }
+              >
+                <Select
+                  value={inherit}
+                  ariaLabel="网关"
+                  options={[
+                    { value: '', label: '新的网关（自己填写）' },
+                    ...siblings.map((row) => ({
+                      value: row.key,
+                      label:
+                        '沿用 ' +
+                        (row.config[adapter.connect?.account || ''] || row.key) +
+                        ' 的网关',
+                    })),
+                  ]}
+                  onChange={chooseInherit}
+                />
+              </Row>
+            )}
             {scanLogin?.manual && (
               <div className="ab-guide-fields" role="radiogroup" aria-label="连接方式">
                 {option('qr', '手机' + scanLogin.provider + '扫码', method, setMethod)}
@@ -375,7 +468,9 @@ export function ConnectGuide({
                 .map((card) => option(card.id, card.name, persona, setPersona))}
             </div>
             <small className="ab-muted">
-              {adapter ? adapterLabel(adapter) : platformLabel(platform)}
+              {[network?.option.label, adapter ? adapterLabel(adapter) : platformLabel(platform)]
+                .filter(Boolean)
+                .join(' · ')}
             </small>
           </div>
         )}
@@ -740,6 +835,7 @@ export function Bots({ toast, st, go, reloadAccounts }) {
           <BotList
             go={go}
             st={st}
+            adapters={data.adapters}
             rows={data.connections.filter(
               (row) => isAccountEnabled(row) && row.instance !== sandboxAdapterId,
             )}

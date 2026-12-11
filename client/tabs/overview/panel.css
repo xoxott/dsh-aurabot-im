@@ -175,7 +175,7 @@
 .ab-ov-mood-meta small{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ab-ov-bot-actions{display:grid;justify-items:end;gap:6px}
 .ab-ov-bot-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
-.ab-ov-owner-select{min-width:160px;max-width:220px;font-size:12px;padding:4px 8px}
+.ab-ov-owner-select{min-width:160px;max-width:220px;font-size:12px}
 .ab-ov-bot-reason{color:var(--sub);font-size:11.5px;text-align:right}
 
 /* 账号格子 */

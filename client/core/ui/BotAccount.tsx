@@ -95,9 +95,10 @@ export function adapterSidebarLabel(
   account: BotIdentity | undefined,
   configuredId: string | undefined,
   fallback: string,
+  network = '',
 ) {
   const moduleName = id.split('/').pop() || id
-  const shortName = moduleName.replace(/^adapter-/, '')
+  const shortName = network || moduleName.replace(/^adapter-/, '')
   const bot =
     account?.nickname?.trim() ||
     accountNumber(account).trim() ||

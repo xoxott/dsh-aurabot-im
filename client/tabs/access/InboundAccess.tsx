@@ -143,7 +143,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     if (a) void resolveRuleNames(a, rules)
   }, [ruleIds, accountKey])
 
-  async function resolveRuleNames(a: Account | undefined, list: Array<{ id: string; platform?: string; botId?: string }>) {
+  async function resolveRuleNames(
+    a: Account | undefined,
+    list: Array<{ id: string; platform?: string; botId?: string }>,
+  ) {
     if (!a) return
     const ids = [...new Set(list.map((r) => r.id))]
       .filter((id) => id && !(labels[id]?.name && labels[id]?.wxid))
@@ -284,15 +287,15 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               // 用户输入的是名字（例如"温"）时不该冒出"手动输入的 ID"这一项，
               // 命中已有联系人时也不该再给一条重复的。
               const looksLikeId = /^[A-Za-z0-9_.@#:-]{2,}$/.test(raw)
-              const known = candidates.some(
-                (c) => c.id === raw || c.wxid === raw || c.name === raw,
-              )
+              const known = candidates.some((c) => c.id === raw || c.wxid === raw || c.name === raw)
               if (!looksLikeId || known) return null
               return { value: raw, label: raw, desc: '手动输入的 ID' }
             }}
             onChange={(next) => setId(String(next))}
           />
-          {value && nameOf(value) ? <small className="ab-muted">已选：{nameOf(value)}</small> : null}
+          {value && nameOf(value) ? (
+            <small className="ab-muted">已选：{nameOf(value)}</small>
+          ) : null}
         </label>
         <button type="submit" className="ab-btn" disabled={!add}>
           添加
@@ -436,23 +439,18 @@ export function InboundAccessPage({ st, draft, setDraft, blacklist }) {
           </p>
         )}
         {blacklist && (
-          <label className="ab-flex">
-            配置范围
-            <select
-              className="ab-input"
-              aria-label="配置范围"
+          <div className="ab-flex" style={{ alignItems: 'center' }}>
+            <span>配置范围</span>
+            <Select
+              ariaLabel="配置范围"
               value={platform}
-              onChange={(e) => setPlatform(e.target.value)}
-              data-empty={(platform ?? '') === '' || undefined}
-            >
-              <option value="*">所有平台</option>
-              {platforms.map((p) => (
-                <option key={p} value={p}>
-                  {p === 'sandbox' ? '沙盒' : p}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setPlatform}
+              options={[
+                { value: '*', label: '所有平台' },
+                ...platforms.map((p) => ({ value: p, label: p === 'sandbox' ? '沙盒' : p })),
+              ]}
+            />
+          </div>
         )}
       </Card>
       {!blacklist && (

@@ -3,7 +3,8 @@ import React from '../../core/ui/react.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { post } from '../../core/api/api.ts'
 import { Btn } from '../../core/ui/ui.ts'
-import { accountNumber, reasonText, STATUS_TEXT } from '../../core/ui/bot-account.ts'
+import { accountNumber, platformLabel, reasonText, STATUS_TEXT } from '../../core/ui/bot-account.ts'
+import { instanceAccount, instanceNetworkLabel } from '../../core/ui/adapter-networks.ts'
 import { BindOwner } from './BindOwner.tsx'
 import { ConnectionDiagnose } from './Diagnose.tsx'
 
@@ -14,7 +15,7 @@ const presenceOf = (status: string) =>
       ? 'connecting'
       : 'offline'
 
-export function BotList({ rows, owners, st, toast, reload, go }) {
+export function BotList({ rows, owners, st, adapters = [], toast, reload, go }) {
   const reconnect = async (instance?: string) => {
     const r = await post('/bots/reconnect', instance ? { instance } : {})
     toast(r.message, r.ok ? 'ok' : 'err')
@@ -33,7 +34,12 @@ export function BotList({ rows, owners, st, toast, reload, go }) {
   return (
     <div className="ab-bot-cards">
       {rows.map((row) => {
-        const displayName = row.nickname || accountNumber(row) || row.instance || '未登录'
+        const displayName =
+          row.nickname ||
+          accountNumber(row) ||
+          instanceAccount(adapters, row.instance) ||
+          row.instance ||
+          '未登录'
         const presence = presenceOf(row.status)
         const online = row.status === 'online'
         return (
@@ -60,7 +66,11 @@ export function BotList({ rows, owners, st, toast, reload, go }) {
               <div className="ab-bot-card-title">
                 <b>{displayName}</b>
                 <span className="ab-muted ab-small">
-                  {[row.platform, accountNumber(row) || '未登录', !row.appId && row.instance]
+                  {[
+                    instanceNetworkLabel(adapters, row.instance) || platformLabel(row.platform),
+                    accountNumber(row) || '未登录',
+                    !row.appId && row.instance,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

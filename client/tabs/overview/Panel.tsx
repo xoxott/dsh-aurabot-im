@@ -21,7 +21,7 @@ import { get, post } from '../../core/api/api.ts'
 import { timeAgo } from '../../core/ui/format.ts'
 import { modOn } from '../../core/nav.ts'
 import { LogLine } from '../../core/log.ts'
-import { Btn, Card, Empty, Switch } from '../../core/ui/ui.ts'
+import { Btn, Card, Empty, Select, Switch } from '../../core/ui/ui.ts'
 import { avatarSrc } from '../workspace/client.ts'
 import { UsageSummary } from './usage.ts'
 import { DebugChat } from '../system/system.ts'
@@ -103,19 +103,12 @@ function ClaimBanner({ st, toast }) {
     <div className="ab-note warn">
       现在每个人格可以有自己的记忆和会话了。升级前攒下的记忆和会话属于哪个人格？认领之前，所有人格照旧共用这一份。
       <div className="ab-flex" style={{ marginTop: 6, alignItems: 'center' }}>
-        <select
-          className="ab-select"
-          aria-label="认领给哪个人格"
+        <Select
+          ariaLabel="认领给哪个人格"
           value={id}
-          onChange={(e) => setId(e.target.value)}
-          data-empty={(id ?? '') === '' || undefined}
-        >
-          {(st.personas || []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={setId}
+          options={(st.personas || []).map((p) => ({ value: p.id, label: p.name }))}
+        />
         <Btn small kind="primary" onClick={claim}>
           认领
         </Btn>
@@ -363,21 +356,21 @@ function Overview({ st, boot, toast, go, reload, lastSyncAt, onAddBot, runState,
                       </button>
                       <div className="ab-ov-bot-actions">
                         {owners.length > 1 ? (
-                          <select
-                            className="ab-select ab-ov-owner-select"
-                            aria-label={`选择 ${row.displayName} 联系的主人`}
-                            value={selectedOwner?.key || ''}
-                            disabled={Boolean(busyKey)}
-                            onChange={(e) =>
-                              setSelectedOwners((prev) => ({ ...prev, [row.key]: e.target.value }))
-                            }
-                          >
-                            {owners.map((owner) => (
-                              <option key={owner.key} value={owner.key}>
-                                {owner.label}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="ab-ov-owner-select">
+                            <Select
+                              compact
+                              ariaLabel={`选择 ${row.displayName} 联系的主人`}
+                              value={selectedOwner?.key || ''}
+                              disabled={Boolean(busyKey)}
+                              onChange={(key) =>
+                                setSelectedOwners((prev) => ({ ...prev, [row.key]: key }))
+                              }
+                              options={owners.map((owner) => ({
+                                value: owner.key,
+                                label: owner.label,
+                              }))}
+                            />
+                          </div>
                         ) : null}
                         <div className="ab-ov-bot-btns">
                           <Btn

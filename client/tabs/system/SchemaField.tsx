@@ -358,34 +358,10 @@ function FieldInput({ field, value, onChange, saved, accounts, siblings }: Props
         ? value
         : []
     const update = (list) => onChange(flags ? list.reduce((n, v) => n | Number(v), 0) : list)
-    if (field.role === 'select')
-      return (
-        <select
-          className="ab-select"
-          multiple
-          aria-label={label}
-          value={selected.map(String)}
-          onChange={(e) =>
-            update(
-              Array.from(
-                e.target.selectedOptions,
-                (opt: HTMLOptionElement) =>
-                  choices.find((c) => String(c.value) === opt.value).value,
-              ),
-            )
-          }
-        >
-          {choices.map((c) => (
-            <option key={String(c.value)} value={String(c.value)}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      )
     return (
-      <div className="ab-flex">
+      <div className="ab-check-group" role="group" aria-label={label}>
         {choices.map((c) => (
-          <label key={String(c.value)}>
+          <label key={String(c.value)} className="ab-check">
             <input
               type="checkbox"
               checked={selected.includes(c.value)}

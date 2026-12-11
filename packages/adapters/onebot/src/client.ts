@@ -1,6 +1,7 @@
-import { createServer, type IncomingMessage, type Server } from 'node:http'
-import WebSocket, { WebSocketServer, type RawData } from 'ws'
+import type { IncomingMessage } from 'node:http'
+import WebSocket, { type RawData } from 'ws'
 import { DeliveryError, type DeliveryOutcome } from '../../../../src/core/bot/delivery.ts'
+import { claimReverse } from './reverse-hub.ts'
 
 interface ErrorOptions {
   transport?: boolean
@@ -134,45 +135,14 @@ const notConnected = (error) =>
     error?.cause?.code,
   )
 
-function bearer(req: IncomingMessage) {
-  const auth = String(req.headers.authorization || '')
-  const m = /^(?:Bearer|Token)\s+(.+)$/i.exec(auth.trim())
-  return m ? m[1].trim() : ''
-}
-
-function rejectReverse(req: IncomingMessage, ep: OneBotEndpoint) {
-  const { path } = reverseOptions(ep)
-  let url: URL
-  try {
-    url = new URL(req.url || '/', 'http://onebot')
-  } catch {
-    return { code: 400, text: 'Bad Request', reason: '请求地址无法解析' }
-  }
-  if ((url.pathname.replace(/\/+$/, '') || '/') !== path)
-    return { code: 404, text: 'Not Found', reason: `路径 ${url.pathname} 不是 ${path}` }
-  const token = String(ep.wsToken || '')
-  if (token && bearer(req) !== token && url.searchParams.get('access_token') !== token)
-    return { code: 401, text: 'Unauthorized', reason: '访问令牌不对' }
-  const role = String(req.headers['x-client-role'] || '')
-  if (/^(api|event)$/i.test(role))
-    return {
-      code: 400,
-      text: 'Bad Request',
-      reason: `网关用了 ${role} 角色连接，请在网关里改成 Universal（通用）反向 WebSocket`,
-    }
-  const selfId = String(req.headers['x-self-id'] || '')
-  const expected = String(ep.selfId || '')
-  if (selfId && /^\d+$/.test(expected) && selfId !== expected)
-    return { code: 403, text: 'Forbidden', reason: `连进来的账号 ${selfId} 不是限定的 ${expected}` }
-  return null
-}
-
 export function createOneBotClient({
   endpoint,
   onEvent,
   onState,
   onMeta = undefined,
   log,
+  accounts = () => [String(endpoint().selfId || '')].filter(Boolean),
+  matches = () => false,
   retryDelays = RETRY_DELAYS,
   handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS,
   heartbeatMinMs = HEARTBEAT_MIN_MS,
@@ -182,6 +152,9 @@ export function createOneBotClient({
   onState?: (state: string, detail?: string) => void
   onMeta?: (event: any) => void
   log: any
+  /** 反向共享端口上认领连接用：配置的账号在前，已核对出的账号在后 */
+  accounts?: () => string[]
+  matches?: (info: unknown) => boolean
   retryDelays?: number[]
   handshakeTimeoutMs?: number
   heartbeatMinMs?: number
@@ -196,8 +169,7 @@ export function createOneBotClient({
   let explicitlyStopped = false
   let hasConnected = false
   let mode: 'forward' | 'reverse' = 'forward'
-  let server: Server | null = null
-  let socketServer: WebSocketServer | null = null
+  let release: (() => void) | null = null
   let listening = false
   let listenError = ''
   let authWarned = false
@@ -500,11 +472,14 @@ export function createOneBotClient({
     let url = ep.wsUrl
     if (ep.wsToken)
       url += (url.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(ep.wsToken)
+    // 一个网关挂多个账号时（如 wxbot）按 X-Self-ID 选号；不认这个头的网关会忽略它
+    const headers: Record<string, string> = {}
+    if (ep.wsToken) headers.authorization = `Bearer ${ep.wsToken}`
+    // 账号字段也可能填的是中文昵称，HTTP 头只能放可见 ASCII
+    if (/^[\x21-\x7e]+$/.test(String(ep.selfId || ''))) headers['x-self-id'] = String(ep.selfId)
     let sock: WebSocket
     try {
-      sock = new WebSocket(url, {
-        headers: ep.wsToken ? { authorization: `Bearer ${ep.wsToken}` } : {},
-      })
+      sock = new WebSocket(url, { headers })
     } catch (error) {
       log.warn('WS 连接失败：', error.message)
       schedule()
@@ -570,62 +545,44 @@ export function createOneBotClient({
   }
 
   function listenReverse() {
-    if (stopped || server) return
+    if (stopped || release) return
     const opts = reverseOptions(endpoint())
-    const srv = createServer((_, res) => {
-      res.statusCode = 426
-      res.end('OneBot reverse WebSocket only')
-    })
-    const sockets = new WebSocketServer({ noServer: true })
-    srv.on('upgrade', (req, socket, head) => {
-      socket.on('error', () => {})
-      const bad = rejectReverse(req, endpoint())
-      if (bad) {
-        log.warn(`拒绝了网关的反向连接：${bad.reason}`)
-        socket.end(
-          `HTTP/1.1 ${bad.code} ${bad.text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
-        )
-        return
-      }
-      sockets.handleUpgrade(req, socket, head, (sock) => acceptReverse(sock, req))
-    })
-    srv.on('error', (error: NodeJS.ErrnoException) => {
-      if (server !== srv) return
-      server = null
-      socketServer = null
-      sockets.close()
-      listening = false
-      listenError = error.code || error.message
-      log.warn(`反向 WS 监听 ${opts.host}:${opts.port} 失败（${listenError}），稍后重试`)
-      try {
-        srv.close()
-      } catch {}
-      setState('disconnected', `监听失败 ${listenError}`)
-      schedule()
-    })
-    server = srv
-    socketServer = sockets
+    let mine: (() => void) | null = null
     setState('connecting')
-    srv.listen(opts.port, opts.host, () => {
-      if (server !== srv) return
-      listening = true
-      listenError = ''
-      backoff = RECONNECT_MIN
-      log.info(`正在 ${reverseAddress(endpoint())} 等 OneBot 网关反向连接`)
-      if (!ws) setState('listening')
+    mine = claimReverse(opts.host, opts.port, {
+      path: () => reverseOptions(endpoint()).path,
+      token: () => String(endpoint().wsToken || ''),
+      accounts,
+      matches,
+      open: () => !endpoint().selfId,
+      busy: () => ws !== null,
+      accept: acceptReverse,
+      log,
+      status(ok, error) {
+        if (release !== mine) return
+        listening = ok
+        listenError = error
+        if (ok) {
+          backoff = RECONNECT_MIN
+          log.info(`正在 ${reverseAddress(endpoint())} 等 OneBot 网关反向连接`)
+          if (!ws) setState('listening')
+          return
+        }
+        release = null
+        mine?.()
+        log.warn(`反向 WS 监听 ${opts.host}:${opts.port} 失败（${error}），稍后重试`)
+        setState('disconnected', `监听失败 ${error}`)
+        schedule()
+      },
     })
+    release = mine
   }
 
   function closeServer() {
-    const srv = server
-    server = null
+    const leave = release
+    release = null
     listening = false
-    for (const sock of socketServer?.clients ?? []) sock.terminate()
-    socketServer?.close()
-    socketServer = null
-    if (!srv) return
-    srv.close()
-    srv.closeAllConnections?.()
+    leave?.()
   }
 
   function schedule() {

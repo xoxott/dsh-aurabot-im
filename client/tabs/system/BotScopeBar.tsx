@@ -1,6 +1,6 @@
 import React, { useState } from '../../core/ui/react.ts'
 import { navIcon } from '../../core/ui/icons.ts'
-import { Btn } from '../../core/ui/ui.ts'
+import { Btn, Select } from '../../core/ui/ui.ts'
 import type { BotScopeOption } from './bot-scope-state.ts'
 export {
   applyScopedDraftUpdate,
@@ -333,25 +333,22 @@ export function BotScopeBar({
       className="ab-flex"
       style={{ alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}
     >
-      <label
+      <div
         className="ab-small ab-muted"
-        style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+        style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
       >
-        配置作用域
-        <select
-          className="ab-input"
-          aria-label="配置作用域"
+        <span>配置作用域</span>
+        <Select
+          compact
+          ariaLabel="配置作用域"
           value={selectedKey}
-          onChange={(e) => onSelect(e.target.value)}
-        >
-          <option value="">所有适配器（默认配置）</option>
-          {options.map((opt) => (
-            <option key={opt.key} value={opt.key}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={onSelect}
+          options={[
+            { value: '', label: '所有适配器（默认配置）' },
+            ...options.map((opt) => ({ value: opt.key, label: opt.label })),
+          ]}
+        />
+      </div>
       {selectedKey ? (
         <>
           <span className="ab-badge">{hasOverride ? '已单独覆盖' : '当前跟随所有适配器'}</span>

@@ -1008,22 +1008,18 @@ function Persona({ st, toast, reload, reloadAccounts: refreshConfig = reload, dr
     <div className="ab-persona">
       <style>{styles}</style>
       <div className="ab-plist">
-        <label className="ab-label">
+        <div className="ab-label">
           <b>默认人格</b>
-          <select
-            className="ab-select"
-            style={{ width: '100%', marginTop: 6 }}
-            value={current}
-            disabled={switching}
-            onChange={(event) => chooseDefault(event.target.value)}
-          >
-            {list.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div style={{ marginTop: 6 }}>
+            <Select
+              ariaLabel="默认人格"
+              value={current}
+              disabled={switching}
+              onChange={chooseDefault}
+              options={list.map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </div>
+        </div>
         <button
           type="button"
           className={cx('ab-pitem', showBindings && 'on')}

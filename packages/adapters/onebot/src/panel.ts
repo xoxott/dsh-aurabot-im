@@ -11,6 +11,7 @@ import { buildFaceIndex } from './face/index.ts'
 type Connection = ReturnType<typeof createOneBotConnection>
 type Warmup = ReturnType<typeof createWarmup>
 interface Endpoint extends OneBotEndpoint {
+  gateway?: string
   wsUrl: string
   httpUrl?: string
   selfId?: string
@@ -200,6 +201,8 @@ export function registerOneBotPanel(
    */
   let qqLikeCache: boolean | undefined
   async function detectQqLike(): Promise<boolean> {
+    const gateway = endpoint().gateway
+    if (gateway === 'qq' || gateway === 'wechat') return gateway === 'qq'
     if (qqLikeCache !== undefined) return qqLikeCache
     try {
       const v: any = await bot()?.internal('get_version_info', {}, { timeoutMs: 5000 })

@@ -61,6 +61,12 @@ export function createOneBotConnection(options: ConnectionOptions) {
   const client = createOneBotClient({
     endpoint: options.endpoint,
     log: options.log,
+    accounts: () =>
+      [options.expectedAccount(), boundAccount, login.uin].filter((v): v is string => Boolean(v)),
+    matches: (info) => {
+      const expected = options.expectedAccount() ?? boundAccount
+      return Boolean(expected) && matchesAccount(String(expected), info as LoginInfo)
+    },
     handshakeTimeoutMs: options.handshakeTimeoutMs,
     heartbeatMinMs: options.heartbeatMinMs,
     onEvent(event) {

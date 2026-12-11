@@ -211,6 +211,7 @@ function Select<T>({
   showIdentity = false,
   onOpen,
   customOption,
+  disabled = false,
 }: {
   value: T
   options: Choice<T>[]
@@ -221,6 +222,7 @@ function Select<T>({
   compact?: boolean
   showIdentity?: boolean
   onOpen?: () => void
+  disabled?: boolean
   /** 返回 null 表示"这次不提供自定义项"（例如输入的是名字而不是 ID） */
   customOption?: (text: string) => Choice<T> | null
 }) {
@@ -237,6 +239,8 @@ function Select<T>({
     [option.label, option.optionLabel, option.value, option.desc, option.group].some(
       (text) => text != null && String(text).toLocaleLowerCase().includes(term),
     )
+  // 选项少时不出搜索框：手机上一聚焦输入框就弹软键盘，把只有几项的列表挡住
+  const searchable = options.length > 8 || Boolean(customOption)
   const choices = needle ? options.filter((o) => matches(o, needle)) : options
   const extra =
     customOption && needle && !options.some((o) => String(o.value) === query.trim())
@@ -317,6 +321,7 @@ function Select<T>({
     closeMenu()
   }
   const openAt = () => {
+    if (disabled) return
     setTriggerHeight(trigger.current?.getBoundingClientRect().height || 0)
     setQuery('')
     setAct(cur && !cur.disabled ? options.indexOf(cur) : options.findIndex((o) => !o.disabled))
@@ -382,49 +387,54 @@ function Select<T>({
     <div
       className={cx('ab-sel', open && 'open', compact && 'ab-sel-compact')}
       ref={ref}
-      style={width ? ({ '--ab-sel-w': typeof width === 'number' ? width + 'px' : width } as any) : null}
+      style={
+        width ? ({ '--ab-sel-w': typeof width === 'number' ? width + 'px' : width } as any) : null
+      }
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
       }}
     >
-      {!open && (
-      <button
-        type="button"
-        ref={trigger}
-        role="combobox"
-        tabIndex={0}
-        className="ab-sel-btn"
-        data-empty={cur ? undefined : true}
-        onClick={() => openAt()}
-        onKeyDown={onKey}
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={false}
-      >
-        {showIdentity && cur?.desc ? (
-          <span className="ab-selected-identity">
-            <b>{cur.optionLabel || cur.label}</b>
-            <small>{cur.desc}</small>
-          </span>
-        ) : (
-          <span className="v">
-            {cur ? cur.label : <span className="ab-muted">{placeholder || '请选择'}</span>}
-          </span>
-        )}
-        <svg
-          className="chev"
-          width={12}
-          height={12}
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.8}
+      {(!open || !searchable) && (
+        <button
+          type="button"
+          ref={trigger}
+          role="combobox"
+          tabIndex={0}
+          className="ab-sel-btn"
+          data-empty={cur ? undefined : true}
+          disabled={disabled}
+          onClick={() => (open ? closeMenu() : openAt())}
+          onKeyDown={onKey}
+          aria-label={ariaLabel}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? listId.current : undefined}
+          aria-activedescendant={open && filtered[act] ? listId.current + '-' + act : undefined}
         >
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
-      </button>
+          {showIdentity && cur?.desc ? (
+            <span className="ab-selected-identity">
+              <b>{cur.optionLabel || cur.label}</b>
+              <small>{cur.desc}</small>
+            </span>
+          ) : (
+            <span className="v">
+              {cur ? cur.label : <span className="ab-muted">{placeholder || '请选择'}</span>}
+            </span>
+          )}
+          <svg
+            className="chev"
+            width={12}
+            height={12}
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+          >
+            <path d="M3 4.5 6 7.5 9 4.5" />
+          </svg>
+        </button>
       )}
-      {open && (
+      {open && searchable && (
         <input
           ref={search}
           role="combobox"

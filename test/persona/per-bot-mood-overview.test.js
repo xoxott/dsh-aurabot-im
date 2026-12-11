@@ -58,6 +58,7 @@ function makeMockReact() {
     useEffect(fn, deps) {
       effects.push({ fn, deps })
     },
+    useLayoutEffect() {},
     useMemo(fn) {
       return fn()
     },
@@ -190,7 +191,8 @@ function loadPanelComponents(fetchHandler) {
     if (!node || typeof node !== 'object') return node
     if (Array.isArray(node)) return node.map(expand)
     if (typeof node.type === 'function') {
-      return expand(node.type({ ...node.props, children: node.children }))
+      const out = expand(node.type({ ...node.props, children: node.children }))
+      return out && typeof out === 'object' && !Array.isArray(out) ? { ...out, source: node } : out
     }
     return { ...node, children: (node.children || []).map(expand) }
   }
@@ -516,7 +518,7 @@ test('概览页与心情页共用 bot 心情数据源：概览每 bot 一行、�
     ['88 / 100', '41 / 100', '62 / 100'],
   )
 
-  const ownerSelect = findAll(rows[0], (n) => n.type === 'select')[0]
+  const ownerSelect = findAll(rows[0], (n) => n.source?.type?.name === 'Select')[0]?.source
   assert.ok(ownerSelect, '多主人时应显示行内选择器')
   assert.equal(ownerSelect.props.value, 'onebot/bot-a/owner-main', '多主人时默认选中主主人')
 

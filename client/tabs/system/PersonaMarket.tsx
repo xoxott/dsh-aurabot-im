@@ -2,6 +2,7 @@ import React, { useEffect, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { parsePersonaFrontMatter } from '../../../src/persona/frontmatter.ts'
 import { formatMarketUpdatedAt } from './market-time.ts'
+import { Select } from '../../core/ui/ui.ts'
 
 export function PersonaMarket({ toast, reload }) {
   const [market, setMarket] = useState(null)
@@ -100,17 +101,17 @@ export function PersonaMarket({ toast, reload }) {
                 onChange={(e) => setSearch(e.target.value)}
               />
               {tags.length > 0 && (
-                <select
-                  className="ps-select"
-                  aria-label="按标签筛选"
-                  value={tag}
-                  onChange={(e) => setTag(e.target.value)}
-                >
-                  <option value="">全部标签</option>
-                  {tags.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
+                <div className="ps-select">
+                  <Select
+                    ariaLabel="按标签筛选"
+                    value={tag}
+                    onChange={setTag}
+                    options={[
+                      { value: '', label: '全部标签' },
+                      ...tags.map((value) => ({ value, label: value })),
+                    ]}
+                  />
+                </div>
               )}
             </div>
           )}

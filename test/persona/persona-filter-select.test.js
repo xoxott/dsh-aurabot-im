@@ -103,7 +103,7 @@ test('自定义筛选可用键盘选择、离开后收起', () => {
       },
     })
   let tree = select()
-  // 收起时是按钮，展开时换成筛选输入框，两者都是 combobox
+  // 选项少时展开后仍是按钮，不出现搜索框
   const control = (node) => node.children.find((child) => child?.props?.role === 'combobox')
   const key = (node, name) =>
     control(node).props.onKeyDown({ key: name, nativeEvent: {}, preventDefault() {} })
@@ -111,7 +111,7 @@ test('自定义筛选可用键盘选择、离开后收起', () => {
   assert.equal(control(tree).props['aria-label'], '所有状态')
   key(tree, 'ArrowDown')
   tree = select()
-  assert.equal(control(tree).type, 'input')
+  assert.equal(control(tree).type, 'button')
   assert.equal(control(tree).props['aria-expanded'], true)
   assert.ok(tree.children.some((child) => child?.props?.role === 'listbox'))
   key(tree, 'ArrowDown')
@@ -126,4 +126,15 @@ test('自定义筛选可用键盘选择、离开后收起', () => {
   assert.equal(control(tree).props['aria-expanded'], true)
   tree.props.onBlur({ currentTarget: { contains: () => false }, relatedTarget: null })
   assert.equal(control(select()).props['aria-expanded'], false)
+})
+
+test('选项多时展开换成筛选输入框', () => {
+  const { panel, render } = setupPanel()
+  const options = Array.from({ length: 12 }, (_, i) => ({ value: 'v' + i, label: '选项' + i }))
+  const select = () => render(panel.Select, { value: 'v0', options, onChange() {} })
+  const control = (node) => node.children.find((child) => child?.props?.role === 'combobox')
+  control(select()).props.onKeyDown({ key: 'ArrowDown', nativeEvent: {}, preventDefault() {} })
+  const tree = select()
+  assert.equal(control(tree).type, 'input')
+  assert.equal(control(tree).props['aria-expanded'], true)
 })

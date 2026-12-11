@@ -47,6 +47,7 @@ import {
   adapterSidebarLabel,
   isAccountEnabled,
 } from '../core/ui/bot-account.ts'
+import { networkOf } from '../core/ui/adapter-networks.ts'
 import { AccountCards, NewBot, WelcomeGuide } from '../tabs/bots/client.ts'
 import { PluginUsage } from '../tabs/system/plugin-usage.ts'
 import { ExtPage } from '../tabs/system/modules.ts'
@@ -996,6 +997,7 @@ function AurabotPage() {
               accounts.get(m.id),
               draft.ext?.[m.id]?.appId || draft.ext?.[m.id]?.selfId,
               baseAccountName(m.id),
+              networkOf(m, draft.ext?.[m.id] || {})?.label,
             )
           : undefined,
       ext: m.id,
@@ -1042,6 +1044,7 @@ function AurabotPage() {
               accounts.get(m.id + '@' + item.id),
               item.config?.appId || item.config?.selfId,
               name,
+              networkOf(m, { ...draft.ext?.[m.id], ...item.config })?.label,
             )
           : undefined,
       }

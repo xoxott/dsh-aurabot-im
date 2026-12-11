@@ -365,6 +365,26 @@
 .ab-root .v2-drawer .v2-foot-actions .v2-label{display:none}
 
 .ab-root[data-scheme] .ab-card{contain:style}
+/* 复选 / 单选：不用浏览器默认外观，跟随主题强调色 */
+.ab-root[data-scheme] :is(input[type=checkbox],input[type=radio]){
+  appearance:none;-webkit-appearance:none;flex:none;display:inline-grid;place-content:center;margin:0;
+  width:16px;height:16px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:5px;
+  background:var(--ab-card,transparent);cursor:pointer;vertical-align:-3px;transition:background-color 120ms,border-color 120ms,box-shadow 120ms;
+}
+.ab-root[data-scheme] input[type=radio]{border-radius:50%}
+.ab-root[data-scheme] :is(input[type=checkbox],input[type=radio]):hover{border-color:color-mix(in srgb,var(--acc-fill) 70%,transparent)}
+.ab-root[data-scheme] :is(input[type=checkbox],input[type=radio]):focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc-fill) 28%,transparent)}
+.ab-root[data-scheme] :is(input[type=checkbox],input[type=radio]):checked{background:var(--acc-fill);border-color:var(--acc-fill)}
+.ab-root[data-scheme] input[type=checkbox]:checked::after{
+  content:'';width:8px;height:4.5px;border:solid var(--acc-ink);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);
+}
+.ab-root[data-scheme] input[type=radio]:checked::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--acc-ink)}
+.ab-root[data-scheme] :is(input[type=checkbox],input[type=radio]):disabled{opacity:.45;cursor:not-allowed}
+.ab-root[data-scheme] .ab-check{display:inline-flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;line-height:1.4}
+.ab-root[data-scheme] .ab-check:has(input:disabled){cursor:not-allowed;opacity:.7}
+.ab-root[data-scheme] input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.ab-root[data-scheme] input[type=number]::-webkit-inner-spin-button,.ab-root[data-scheme] input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ab-root[data-scheme] .ab-check-group{display:flex;flex-wrap:wrap;gap:2px 16px}
 .ab-root[data-reduced-motion] *,.ab-root[data-reduced-motion] *::before,.ab-root[data-reduced-motion] *::after{
   animation-duration:0.001ms!important;animation-iteration-count:1!important;transition-duration:0.001ms!important;scroll-behavior:auto!important;
 }

@@ -3,6 +3,7 @@ import { get, panelGet, post } from '../../core/api/api.ts'
 import { confirmRemoval } from '../../core/ui/dialog.ts'
 import { pluginSettingsTab } from '../../core/nav.ts'
 import { formatMarketUpdatedAt } from './market-time.ts'
+import { Select } from '../../core/ui/ui.ts'
 
 function formatBytes(size: number) {
   if (!Number.isFinite(size) || size <= 0) return ''
@@ -118,17 +119,17 @@ export function ScriptMarket({ st, toast, reload, go }) {
                 onChange={(e) => setSearch(e.target.value)}
               />
               {tags.length > 0 && (
-                <select
-                  className="ps-select"
-                  aria-label="按标签筛选"
-                  value={tag}
-                  onChange={(e) => setTag(e.target.value)}
-                >
-                  <option value="">全部标签</option>
-                  {tags.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
+                <div className="ps-select">
+                  <Select
+                    ariaLabel="按标签筛选"
+                    value={tag}
+                    onChange={setTag}
+                    options={[
+                      { value: '', label: '全部标签' },
+                      ...tags.map((value) => ({ value, label: value })),
+                    ]}
+                  />
+                </div>
               )}
             </div>
           )}

@@ -174,6 +174,77 @@ test('反向 WS：端口被占用时报告监听失败并重试，不影响进�
   }
 })
 
+test('反向 WS 多账号：两个实例共用一个端口，按 X-Self-ID 各收各的连接', async () => {
+  const OTHER = '20000003'
+  const { mock, port, ep, url } = await reverseSetup()
+  const other = await startMockOneBot({ selfId: OTHER, token: mock.token })
+  const a = connect(() => ep)
+  const b = connect(() => ({ ...ep, selfId: OTHER }), { expectedAccount: () => OTHER })
+  try {
+    a.conn.client.start()
+    b.conn.client.start()
+    assert.ok(await until(() => a.states.includes('listening') && b.states.includes('listening')))
+    await mock.reverse(url)
+    await other.reverse(url)
+    assert.ok(await until(() => a.online() === 1 && b.online() === 1))
+    assert.equal(a.conn.bot.selfId, BOT)
+    assert.equal(b.conn.bot.selfId, OTHER)
+    assert.equal(mock.connected() + other.connected(), 2, '两条连接互不替换')
+    other.push(msg(7))
+    assert.ok(await until(() => b.events.some((e) => e.message_id === 7)))
+    assert.equal(a.events.length, 0)
+
+    a.conn.client.stop()
+    assert.equal(await portOpen(port), true, '还有实例挂着时端口不能关')
+  } finally {
+    a.conn.client.stop()
+    b.conn.client.stop()
+    await mock.close()
+    await other.close()
+  }
+  assert.equal(await portOpen(port), false, '最后一个实例停掉后释放端口')
+})
+
+test('反向 WS 多账号：连接没带 X-Self-ID 时用 get_login_info 认出是哪个账号', async () => {
+  const OTHER = '20000003'
+  const { mock, ep, url } = await reverseSetup()
+  const other = await startMockOneBot({ selfId: OTHER, token: mock.token })
+  const a = connect(() => ep)
+  const b = connect(() => ({ ...ep, selfId: OTHER }), { expectedAccount: () => OTHER })
+  try {
+    a.conn.client.start()
+    b.conn.client.start()
+    assert.ok(await until(() => a.states.includes('listening') && b.states.includes('listening')))
+    await other.reverse(url, { self: '' })
+    assert.ok(await until(() => b.online() === 1))
+    assert.equal(a.online(), 0)
+
+    const stray = await startMockOneBot({ selfId: '20000009', token: mock.token })
+    const ws = await stray.reverse(url, { self: '' })
+    const closed = await new Promise((r) => ws.once('close', (code) => r(code)))
+    assert.equal(closed, 4003, '谁都不认的账号直接断开')
+    await stray.close()
+  } finally {
+    a.conn.client.stop()
+    b.conn.client.stop()
+    await mock.close()
+    await other.close()
+  }
+})
+
+test('正向 WS：配置了账号时带 X-Self-ID，同一网关上的多个账号各连各的', async () => {
+  const mock = await startMockOneBot({ selfId: BOT })
+  const h = connect(() => ({ ...forwardEp(mock)(), selfId: BOT }))
+  try {
+    h.conn.client.start()
+    assert.ok(await until(() => h.online() === 1))
+    assert.equal(mock.upgrades.at(-1).selfId, BOT)
+  } finally {
+    h.conn.client.stop()
+    await mock.close()
+  }
+})
+
 test('正向 WS：令牌放在 Authorization 头里（也保留 access_token 查询参数）', async () => {
   const mock = await startMockOneBot({ selfId: BOT })
   const h = connect(forwardEp(mock))

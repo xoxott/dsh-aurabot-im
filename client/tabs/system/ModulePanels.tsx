@@ -101,7 +101,7 @@ function ModuleRow({ m, st, draft, setModules, toast, reload, changePlugin, go }
       <div className="main">
         <div className="nm">
           {m.name}
-          <code>{m.id}</code>
+          {m.name !== m.id ? <code>{m.id}</code> : null}
           <span className={cx('ab-badge', s.cls)}>{s.text}</span>
           {m.kind === 'adapter' ? (
             <span className="ab-badge" title="适配器插件：把某个平台接进框架">

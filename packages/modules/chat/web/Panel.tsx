@@ -7,7 +7,7 @@ import {
   roomSettingsDiff,
 } from '../../../../src/chat/policy/room-settings.ts'
 import { setPath } from '../../../../client/core/ui/format.ts'
-import { Btn, Card, Row, Seg, useField } from '../../../../client/core/ui/ui.ts'
+import { Btn, Card, Row, Seg, Select, useField } from '../../../../client/core/ui/ui.ts'
 
 function Group({ draft, setDraft, st }) {
   const [section, setSection] = useState('all')
@@ -91,21 +91,15 @@ function Group({ draft, setDraft, st }) {
               setChannel('')
             }}
           >
-            <label>
-              平台
-              <select
-                className="ab-input"
-                required
+            <div className="ab-binding-field">
+              <span>平台</span>
+              <Select
+                ariaLabel="平台"
                 value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-              >
-                {platforms.map((id) => (
-                  <option key={id} value={id}>
-                    {id === 'sandbox' ? '沙盒' : id}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setPlatform}
+                options={platforms.map((id) => ({ value: id, label: id === 'sandbox' ? '沙盒' : id }))}
+              />
+            </div>
             <label>
               会话 ID
               <input

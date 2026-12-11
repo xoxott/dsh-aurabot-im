@@ -25,6 +25,7 @@ import { Schema } from '../../../../src/core/config/shape/schema.ts'
 import { registerLegacyTlsHosts } from '../../../../src/core/net/index.ts'
 
 export interface Config {
+  gateway?: 'auto' | 'qq' | 'wechat'
   expandForwards?: boolean
   imageTransport?: 'auto' | 'path' | 'upload'
   mode?: 'forward' | 'reverse'
@@ -43,7 +44,27 @@ export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
 // 账号字段可填数字号、wxid 或昵称，由 connection 的 verify 核对，面板不做比对
-export const connect = { label: 'OneBot v11', verifiesAccount: true }
+export const connect = {
+  label: 'OneBot v11',
+  verifiesAccount: true,
+  account: 'selfId',
+  networks: {
+    field: 'gateway',
+    options: [
+      {
+        value: 'qq',
+        label: 'QQ',
+        hint: '通过 NapCat / LLOneBot / Lagrange 等 QQ 网关接入，账号填机器人的 QQ 号。',
+      },
+      {
+        value: 'wechat',
+        label: '微信',
+        hint: '通过 wxbot 接入：正向地址填 wxbot 的 /onebot/ws，令牌填 wxbot 的 authToken。一个 wxbot 登录了多个微信号时，每个号各添加一个机器人，账号填各自的 wxid。',
+        preset: { mode: 'forward', wsUrl: 'ws://127.0.0.1:8080/onebot/ws' },
+      },
+    ],
+  },
+}
 export const name = 'adapter-onebot'
 export const usage =
   '手动添加时，填写机器人在该网关上的账号标识，再选连接方式：**正向**填网关的 WebSocket 地址（DSH 主动去连）；**反向**由 DSH 监听一个端口，在网关里把反向 WebSocket（Universal）地址填成 `ws://DSH地址:端口/onebot/v11/ws`。网关设置了访问令牌时，请填写相同的令牌。OneBot 11 是通用协议，接 QQ（NapCat / LLOneBot / Lagrange / go-cqhttp）、微信（wxbot）等任何提供该协议的服务端都能用这个适配器。'
@@ -51,7 +72,21 @@ export const usage =
 // 旧配置没有 mode：第一个分支的 Schema.const('forward') 对 undefined 也能通过，按正向处理。
 export const config = Schema.intersect([
   Schema.object({
-    selfId: Schema.string().title('机器人账号').description('填写后会核对网关当前登录的账号。'),
+    gateway: Schema.union([
+      Schema.const('auto').title('自动识别'),
+      Schema.const('qq').title('QQ'),
+      Schema.const('wechat').title('微信'),
+    ])
+      .default('auto')
+      .title('聊天网络')
+      .description(
+        '网关背后接的是哪个聊天软件，决定表情表等平台差异；自动识别按网关自报的名称判断。',
+      ),
+    selfId: Schema.string()
+      .title('机器人账号')
+      .description(
+        '填写后会核对网关当前登录的账号。同一个网关登录了多个账号时必填，用来区分连的是哪个号。',
+      ),
     mode: Schema.union([
       Schema.const('forward').title('正向（DSH 去连网关）'),
       Schema.const('reverse').title('反向（网关连 DSH）'),
@@ -262,8 +297,17 @@ export function apply(ctx: PluginContext, config: Config) {
           draft.elements = await expand(draft.elements, draft.messageId)
         })
       ctx.provide(stickerService('onebot', botId), stickerSource(conn))
-      ctx.provide(faceService('onebot', botId), createFaces({ bot: () => conn.bot, log: ctx.logger }))
-      ctx.provide('voice-source/' + JSON.stringify(['onebot', botId]), { open: voiceSource(conn.bot) })
+      ctx.provide(
+        faceService('onebot', botId),
+        createFaces({
+          bot: () => conn.bot,
+          log: ctx.logger,
+          builtin: activeConfig.gateway !== 'wechat',
+        }),
+      )
+      ctx.provide('voice-source/' + JSON.stringify(['onebot', botId]), {
+        open: voiceSource(conn.bot),
+      })
       const cancel = () => {
         conn.client.stop()
         ready.reject(new Error('OneBot 连接已停止'))

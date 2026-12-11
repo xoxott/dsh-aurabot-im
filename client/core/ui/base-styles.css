@@ -132,8 +132,9 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-deep:#9cc4f5;--ab-sea:#6
 .ab-step:before{counter-increment:s;content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:var(--ab-foam-2);color:var(--ab-deep);font-weight:650;display:flex;align-items:center;justify-content:center;font-size:12px}
 .ab-step.done:before{content:"✓";background:var(--ab-ok);color:#fff}
 .ab-step > div{flex:1;min-width:0}
-.ab-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12.5px}
-.ab-kv span:nth-child(odd){color:var(--ab-sub)}
+.ab-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;font-size:12.5px}
+.ab-kv span:nth-child(odd){color:var(--ab-sub);white-space:nowrap}
+.ab-kv span:nth-child(even){min-width:0;overflow-wrap:anywhere}
 .ab-stickers{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
 
 

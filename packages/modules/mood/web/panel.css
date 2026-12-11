@@ -78,6 +78,9 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 7px 11px;
   border: 1px solid var(--t-line);
   border-radius: 12px;
@@ -139,8 +142,14 @@
 }
 .ab-mood-panel .ab-mood-bot-chip-text {
   display: grid;
+  flex: 0 1 auto;
   gap: 2px;
   min-width: 0;
+}
+.ab-mood-panel .ab-mood-bot-chip-text :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ab-mood-panel .ab-mood-bot-chip-text b {
   font-size: 13px;
@@ -152,6 +161,7 @@
   color: var(--sub);
 }
 .ab-mood-panel .ab-mood-bot-score {
+  flex: none;
   padding: 2px 7px;
   border-radius: 999px;
   font-size: 12px;
@@ -169,6 +179,7 @@
   padding-top: 10px;
   border-top: 1px solid var(--t-line);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .ab-mood-panel .ab-mood-shared-note {
   margin-top: 10px;

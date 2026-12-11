@@ -186,10 +186,7 @@ function RemoteBackup({ toast, st, onRestored }) {
         </div>
       )}
       <div className="ab-flex" style={{ alignItems: 'center' }}>
-        <label
-          className="ab-small"
-          style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}
-        >
+        <label className="ab-check ab-small">
           <input type="checkbox" checked={form.enabled} onChange={set('enabled')} />
           每天自动备份并推送
         </label>
@@ -217,16 +214,7 @@ function RemoteBackup({ toast, st, onRestored }) {
           <div className="ab-small ab-muted" style={{ marginTop: 6 }}>
             会自动在服务器根目录创建 aurabot-backups 文件夹；填到已有文件夹也可以。
           </div>
-          <label
-            className="ab-small"
-            style={{
-              display: 'flex',
-              gap: 6,
-              alignItems: 'center',
-              cursor: 'pointer',
-              marginTop: 10,
-            }}
-          >
+          <label className="ab-check ab-small" style={{ marginTop: 6 }}>
             <input
               type="checkbox"
               checked={form.webdavConfigOnly}
@@ -252,17 +240,11 @@ function RemoteBackup({ toast, st, onRestored }) {
             {Field('Gitee 私人令牌', 'token', '下面第 2 步生成的那串', 'password')}
           </div>
           <div className="ab-flex" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label
-              className="ab-small"
-              style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}
-            >
+            <label className="ab-check ab-small">
               <input type="checkbox" checked={form.autoCreate} onChange={set('autoCreate')} />
               仓库不存在时自动建（建的就是私有，推荐开）
             </label>
-            <label
-              className="ab-small"
-              style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}
-            >
+            <label className="ab-check ab-small">
               <input
                 type="checkbox"
                 checked={form.forceOverwrite}

@@ -223,7 +223,7 @@ function ResetData({ toast }) {
         </Row>
       ) : confirming ? (
         <Row label="输入「重置全部数据」以确认">
-          <label>
+          <label className="ab-check">
             <input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} />
             保留重置前的数据备份
           </label>
@@ -341,7 +341,7 @@ function GlobalAccess({ st, draft, setDraft, toast, save, go, reloadAccounts }) 
           <Row label="镜像线路">
             <div className="ab-github-mirrors">
               {GITHUB_MIRRORS.map(({ id, label }) => (
-                <label key={id}>
+                <label key={id} className="ab-check">
                   <input
                     type="checkbox"
                     checked={draft.github.proxies.includes(id)}

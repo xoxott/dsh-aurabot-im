@@ -12,7 +12,7 @@ import {
   memoryEnded,
   personName,
 } from '../../../../client/core/memory.ts'
-import { Btn, Card, Empty, Row, Seg, Select, cx } from '../../../../client/core/ui/ui.ts'
+import { Btn, Card, Empty, Row, Seg, Select, Switch, cx } from '../../../../client/core/ui/ui.ts'
 import { InsightCard } from './MemoryCards.tsx'
 
 function PersonaMemory({ toast }) {
@@ -762,13 +762,11 @@ function PersonaDetail({ qq, toast, back, onChanged }) {
                 : '可以随时开启或撤销。'
           }
         >
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="不再记住"
-            checked={Boolean(p.noMemory && !p.isOwner)}
+          <Switch
+            title="不再记住"
+            on={Boolean(p.noMemory && !p.isOwner)}
             disabled={p.isOwner}
-            onChange={(e) => toggleNoMemory(e.target.checked)}
+            onChange={toggleNoMemory}
           />
         </Row>
         {!p.isOwner ? (
@@ -1057,21 +1055,19 @@ function PersonaFact({ m, tiers = [], toast, onChanged, onDeleted, onEdited, onR
             />
             <div className="ab-flex" style={{ marginTop: 6 }}>
               {m.tier !== 'core' ? (
-                <select
-                  className="ab-select"
-                  aria-label="事实档位"
-                  value={tierValue ?? ''}
-                  onChange={(e) =>
-                    setTierValue(e.target.value === '' ? undefined : Number(e.target.value))
-                  }
-                >
-                  {m.tier === undefined ? <option value="">沿用原有遗忘方式</option> : null}
-                  {tiers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label + (t.days === null ? '' : ` · ${t.days}天`)}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  compact
+                  ariaLabel="事实档位"
+                  value={tierValue == null ? '' : String(tierValue)}
+                  onChange={(v) => setTierValue(v === '' ? undefined : Number(v))}
+                  options={[
+                    ...(m.tier === undefined ? [{ value: '', label: '沿用原有遗忘方式' }] : []),
+                    ...tiers.map((t) => ({
+                      value: String(t.id),
+                      label: t.label + (t.days === null ? '' : ` · ${t.days}天`),
+                    })),
+                  ]}
+                />
               ) : null}
               <Btn small kind="primary" disabled={!text.trim()} onClick={save}>
                 保存
@@ -1373,56 +1369,48 @@ function PersonaTimeline({ toast }) {
   return (
     <Card title="时间轴" desc="聊过的梗概和看过的内容，都能在这里翻一翻。">
       <div className="ab-pm-filters ab-timeline-filters">
-        <select
-          className="ab-select"
-          aria-label="筛选经历类型"
+        <Select
+          ariaLabel="筛选经历类型"
           value={kind}
-          onChange={(e) => {
-            setKind(e.target.value)
+          onChange={(v) => {
+            setKind(v)
             setLevel('')
           }}
-        >
-          <option value="">全部经历</option>
-          <option value="gist">聊天的梗概</option>
-          <option value="seen">看过的内容</option>
-        </select>
-        <select
-          className="ab-select"
-          aria-label="筛选平台"
+          options={[
+            { value: '', label: '全部经历' },
+            { value: 'gist', label: '聊天的梗概' },
+            { value: 'seen', label: '看过的内容' },
+          ]}
+        />
+        <Select
+          ariaLabel="筛选平台"
           value={platform}
-          onChange={(e) => setPlatform(e.target.value)}
-        >
-          <option value="">全部平台</option>
-          {platforms.map((id) => (
-            <option key={id} value={id}>
-              {id}
-            </option>
-          ))}
-        </select>
-        <select
-          className="ab-select"
-          aria-label="筛选聊天"
+          onChange={setPlatform}
+          options={[
+            { value: '', label: '全部平台' },
+            ...platforms.map((id) => ({ value: id, label: id })),
+          ]}
+        />
+        <Select
+          ariaLabel="筛选聊天"
           value={chat}
-          onChange={(e) => setChat(e.target.value)}
-        >
-          <option value="">全部聊天</option>
-          {chats.map((id) => (
-            <option key={id} value={id}>
-              {gistSource(id)}
-            </option>
-          ))}
-        </select>
-        <select
-          className="ab-select"
-          aria-label="筛选层级"
+          onChange={setChat}
+          options={[
+            { value: '', label: '全部聊天' },
+            ...chats.map((id) => ({ value: id, label: gistSource(id) })),
+          ]}
+        />
+        <Select
+          ariaLabel="筛选层级"
           value={level}
           disabled={kind === 'seen'}
-          onChange={(e) => setLevel(e.target.value)}
-        >
-          <option value="">全部</option>
-          <option value="1">梗概</option>
-          <option value="2">印象</option>
-        </select>
+          onChange={setLevel}
+          options={[
+            { value: '', label: '全部' },
+            { value: '1', label: '梗概' },
+            { value: '2', label: '印象' },
+          ]}
+        />
       </div>
       {list.length ? (
         <GistLine
