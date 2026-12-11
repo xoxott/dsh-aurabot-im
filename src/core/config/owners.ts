@@ -95,23 +95,55 @@ export function setOwnerBots(
   }
 }
 
+/** 同平台有多个机器人时，禁止猜「第一个在线」——多账号下会发错号。 */
+function botsOn(platform: string): OwnerBot[] {
+  return ownerBots().filter((bot) => bot.platform === platform)
+}
+
+function soleBotId(platform: string): string {
+  const bots = botsOn(platform)
+  if (bots.length === 1) return bots[0].id
+  const online = bots.filter((bot) => bot.status === 'online')
+  return online.length === 1 ? online[0].id : ''
+}
+
 function botFor(owner: Owner): string {
-  if (owner.botId) return owner.botId
-  const bots = ownerBots().filter((bot) => bot.platform === owner.platform)
-  return (bots.find((bot) => bot.status === 'online') ?? bots[0])?.id ?? ''
+  if (owner.botId) {
+    const live = botsOn(owner.platform)
+    // 配置里写了 botId：即便暂时离线也仍指向该实例，避免落到别的号
+    if (!live.length || live.some((bot) => bot.id === owner.botId)) return owner.botId
+    return ''
+  }
+  return soleBotId(owner.platform)
 }
 
 export function primaryOwner(cfg: { owners?: Owner[] }): Owner | undefined {
   const live = ownerBots()
+  const rows = cfg.owners ?? []
+  // 优先：带 botId 且对应机器人仍在列表里的主人（多账号下更稳）
   return (
-    cfg.owners?.find((row) =>
+    rows.find((row) =>
+      live.some((bot) => bot.platform === row.platform && row.botId && bot.id === row.botId),
+    ) ??
+    rows.find((row) =>
       live.some((bot) => bot.platform === row.platform && (!row.botId || bot.id === row.botId)),
-    ) ?? cfg.owners?.[0]
+    ) ??
+    rows[0]
   )
 }
 
 export function ownerId(cfg: { owners?: Owner[] }): string {
   return primaryOwner(cfg)?.userId ?? ''
+}
+
+/** 某个机器人实例上的主人 userId 列表；没有作用域时退回全部主人。 */
+export function ownerUserIds(
+  cfg: { owners?: Owner[] },
+  platform?: string,
+  botId?: string,
+): string[] {
+  if (platform && botId) return ownersOn(cfg, platform, botId)
+  return [...new Set((cfg.owners ?? []).map((row) => row.userId).filter(Boolean))]
 }
 
 /**
@@ -129,8 +161,12 @@ export function noticeRoom(cfg: {
   const target = cfg.noticeTarget
   const id = target?.id ? String(target.id).trim() : ''
   if (target && id && target.platform) {
-    const botId = target.botId ? String(target.botId).trim() : undefined
-    return roomKey({ platform: target.platform, botId, type: 'private', id })
+    const written = target.botId ? String(target.botId).trim() : ''
+    const botId =
+      written ||
+      (cfg.owners ?? []).find((row) => row.platform === target.platform && row.botId)?.botId ||
+      soleBotId(target.platform)
+    return botId ? roomKey({ platform: target.platform, botId, type: 'private', id }) : ''
   }
   return ownerRoom(cfg)
 }
@@ -149,8 +185,21 @@ export function mainRoom(cfg: { owners?: Owner[] }, type: 'private' | 'group', i
   return botId && id ? roomKey({ platform: owner.platform, botId, type, id: String(id) }) : ''
 }
 
-export const personRoom = (cfg: { owners?: Owner[] }, userId: string) =>
-  mainRoom(cfg, 'private', userId)
+export function personRoom(cfg: { owners?: Owner[] }, userId: string): string {
+  const id = String(userId || '').trim()
+  if (!id) return ''
+  const matches = (cfg.owners ?? []).filter((row) => row.userId === id)
+  if (matches.length) {
+    const live = ownerBots()
+    const owner =
+      matches.find((row) => row.botId && live.some((bot) => bot.id === row.botId)) ??
+      matches.find((row) => row.botId) ??
+      matches[0]
+    const botId = botFor(owner)
+    return botId ? roomKey({ platform: owner.platform, botId, type: 'private', id }) : ''
+  }
+  return mainRoom(cfg, 'private', id)
+}
 
 export function isOwnerRoom(cfg: { owners?: Owner[] }, key: unknown): boolean {
   const room = roomOf(key)

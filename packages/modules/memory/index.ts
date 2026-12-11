@@ -156,6 +156,7 @@ export async function apply(ctx, config) {
         ...ctx.root.config,
         memory: { ...ctx.root.config.memory, ...readMemConfig() },
       }),
+      bot: scopedBot ? { platform: scopedBot.platform, botId: scopedBot.botId } : null,
       hub,
       log: ctx.logger,
       fetchImpl: undefined,

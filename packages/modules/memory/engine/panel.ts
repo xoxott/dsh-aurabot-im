@@ -1,5 +1,5 @@
 import { isChatId } from '../../../../src/core/bot/id.ts'
-import { isOwnerRoom, ownersForRoom, ownerId } from '../../../../src/core/config/owners.ts'
+import { isOwnerRoom, ownersForRoom } from '../../../../src/core/config/owners.ts'
 import {
   roomId,
   roomOf,
@@ -33,6 +33,8 @@ export function createPanelViews(deps: PanelViewDeps) {
     list,
     shortTermOf,
     getConfig,
+    isOwner = (qq) => false,
+    primaryOwnerId = () => '',
     hub,
     socialHistory,
     personTags,
@@ -137,7 +139,7 @@ export function createPanelViews(deps: PanelViewDeps) {
         rememberedGroups.get(qq).add(id)
       }
     }
-    const owner = String(ownerId(getConfig()) || '')
+    const owner = primaryOwnerId()
     return [...people.values()]
       .map((p) => {
         const aff = normalizeAffinity((s.profiles || {})[p.qq])
@@ -253,7 +255,7 @@ export function createPanelViews(deps: PanelViewDeps) {
       const tags = patch.tags.map((tag) => tag.trim())
       if (new Set(tags).size !== tags.length || (tags.includes('喜欢') && tags.includes('讨厌')))
         return { ok: false, message: '标签不能重复，喜欢和讨厌不能同时选' }
-      if (id === String(ownerId(getConfig()) || '') && tags.includes('讨厌'))
+      if (isOwner(id) && tags.includes('讨厌'))
         return { ok: false, message: '不能讨厌主人' }
     }
     const s = load()
@@ -557,7 +559,7 @@ export function createPanelViews(deps: PanelViewDeps) {
       (m) => m.id === id && (!kind || m.kind === kind),
     )
     if (!anchor || !rememberedItem(anchor, state)) return []
-    const owner = String(ownerId(getConfig()) || '')
+    const owner = primaryOwnerId()
 
     const ownerScope = !chat || (chat.kind === 'private' && String(chat.userId) === owner)
     const scopeChatId = chat?.chatId || anchor.chatId || ''

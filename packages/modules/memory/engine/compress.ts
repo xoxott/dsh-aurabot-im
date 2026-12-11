@@ -1,4 +1,4 @@
-import { isOwnerRoom, ownerId } from '../../../../src/core/config/owners.ts'
+import { isOwnerRoom } from '../../../../src/core/config/owners.ts'
 import { roomId, isPrivateRoom, isSharedRoom } from '../../../../src/core/bot/room.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -32,6 +32,7 @@ export function createCompression(deps: Record<string, any>) {
     buildProfile,
     generate,
     getConfig,
+    primaryOwnerId = () => '',
     log,
     EXTRACT_LINES,
     takeBatch,
@@ -140,7 +141,7 @@ export function createCompression(deps: Record<string, any>) {
     for (const [chatId, rows] of groups) {
       const signature = chatSignature(rows)
       if (load().gistDone?.[day]?.[chatId] === signature) continue
-      const owner = String(ownerId(getConfig()) || '')
+      const owner = primaryOwnerId()
       const ownerNames =
         isSharedRoom(chatId) && owner
           ? rows
@@ -218,7 +219,7 @@ export function createCompression(deps: Record<string, any>) {
     if ((!isPrivateRoom(id) && !isSharedRoom(id)) || (group && (!isSharedRoom(id) || about)))
       return false
     if (isPrivateRoom(id) && !isOwnerRoom(getConfig(), id) && about !== roomId(id)) return false
-    if (isSharedRoom(id) && ((!group && !about) || about === String(ownerId(getConfig()) || '')))
+    if (isSharedRoom(id) && ((!group && !about) || about === primaryOwnerId()))
       return false
     return safeGistText(item.text, id)
   }

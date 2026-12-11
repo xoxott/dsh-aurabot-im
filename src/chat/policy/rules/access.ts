@@ -1,6 +1,6 @@
 import { acceptsInbound, listMembership } from '../../inbound/filter/global-access.ts'
 import { scopeOfRoom } from '../../../core/bot/room.ts'
-import { isOwnerOf, ownerId } from '../../../core/config/owners.ts'
+import { isOwnerOf } from '../../../core/config/owners.ts'
 
 const scopeOf = (where) => {
   if (where?.platform && where?.botId)
@@ -80,7 +80,10 @@ export function presetFor(level, cfg, _chat?) {
 export function isOwner(cfg, userId, where?) {
   if (String(userId || '') === '') return false
   const scope = scopeOf(where)
-  if (!scope) return String(userId) === String(ownerId(cfg) || '')
+  if (!scope) {
+    // 无会话作用域时：认任意已登记主人，避免多账号只认「全局第一主人」
+    return (cfg.owners || []).some((row) => String(row?.userId || '') === String(userId))
+  }
   return isOwnerOf(cfg, String(userId), scope.platform, scope.botId)
 }
 

@@ -1,4 +1,3 @@
-import { ownerId } from '../../../../src/core/config/owners.ts'
 import { isSharedRoom, sameRoomKind } from '../../../../src/core/bot/room.ts'
 import { isChatId } from '../../../../src/core/bot/id.ts'
 import {
@@ -19,6 +18,7 @@ export function createPeople(deps: Record<string, any>) {
     rememberedKey,
     profileKey,
     getConfig,
+    isOwner = (qq) => false,
     onPersonChanged,
   } = deps
   function personKey(chat) {
@@ -224,14 +224,12 @@ export function createPeople(deps: Record<string, any>) {
   }
   function personTags(qq, state = load()) {
     const tags = (state.profiles || {})[String(qq)]?.tags
-    const owner = String(qq) === String(ownerId(getConfig()) || '')
     return Array.isArray(tags)
-      ? tags.filter((tag) => typeof tag === 'string' && !(owner && tag === '讨厌'))
+      ? tags.filter((tag) => typeof tag === 'string' && !(isOwner(qq) && tag === '讨厌'))
       : []
   }
   function dislikes(qq) {
-    const owner = String(qq) === String(ownerId(getConfig()) || '')
-    if (owner) return false
+    if (isOwner(qq)) return false
     if (personTags(qq).includes('讨厌')) return true
     const s = load()
     const prof = (s.profiles || {})[String(qq)]

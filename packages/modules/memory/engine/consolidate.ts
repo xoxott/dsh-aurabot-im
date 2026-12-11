@@ -204,6 +204,7 @@ export function createConsolidation(deps: Record<string, any>, shared: Consolida
       buildProfile,
       generate,
       getConfig,
+      primaryOwnerId: deps.primaryOwnerId,
       log,
       EXTRACT_LINES,
       takeBatch,
