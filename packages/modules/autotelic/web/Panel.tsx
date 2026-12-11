@@ -1,4 +1,5 @@
 import styles from './panel.css'
+import { AutotelicInbox, PreviewNote } from './Pending.tsx'
 import React, { useState, useEffect, Fragment } from '../../../../client/core/ui/react.ts'
 import { get, post } from '../../../../client/core/api/api.ts'
 import { getPath, setPath, timeAgo } from '../../../../client/core/ui/format.ts'
@@ -507,65 +508,15 @@ function Autotelic({ st, draft, setDraft, toast }) {
                 '现在想一轮'
               )}
             </Btn>
-            <Btn small onClick={() => act('step', '/autotelic/step')} disabled={busy === 'step'}>
-              {busy === 'step' ? (
-                <Fragment>
-                  <i className="ab-spin" />
-                  {' 正在做…'}
-                </Fragment>
-              ) : (
-                '推进一步'
-              )}
-            </Btn>
             <Btn small onClick={doPreview} disabled={busy === 'preview'}>
               {busy === 'preview' ? '预览中…' : '预览'}
             </Btn>
             <span className="ab-muted ab-small">{s && s.running ? '上一轮还没结束' : ''}</span>
           </div>
-          {showPv && pv ? (
-            <div className="ab-note" style={{ marginTop: 8 }}>
-              <div className="ab-small">
-                {'素材 ' +
-                  pv.materialCount +
-                  ' 条 · 候选 ' +
-                  pv.candidates.length +
-                  ' 个（阈值 ' +
-                  pv.thresholds.minCuriosity +
-                  '）'}
-              </div>
-              {pv.candidates.map((c) => (
-                <div key={c.title} className="ab-small" style={{ marginTop: 4 }}>
-                  {'✓ 「' + c.title + '」 ' + c.score.toFixed(2) + ' — ' + c.reason}
-                </div>
-              ))}
-              {pv.rejected.slice(0, 3).map((x, i) => (
-                <div key={i} className="ab-small ab-muted" style={{ marginTop: 2 }}>
-                  {'✗ 「' + x.title + '」 ' + x.score.toFixed(2) + ' — ' + x.why}
-                </div>
-              ))}
-              {s && s.screenVetoes && s.screenVetoes.length ? (
-                <div
-                  style={{
-                    marginTop: 8,
-                    paddingTop: 8,
-                    borderTop: '1px dashed var(--ab-line, #dbe5ea)',
-                  }}
-                >
-                  <div className="ab-small ab-muted">立项前预审拦下的（6 小时内不再送审）：</div>
-                  {s.screenVetoes
-                    .slice(-5)
-                    .reverse()
-                    .map((v, i) => (
-                      <div key={i} className="ab-small ab-muted" style={{ marginTop: 2 }}>
-                        {'⊘ 「' + v.title + '」 — ' + v.why}
-                      </div>
-                    ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          {showPv && pv ? <PreviewNote pv={pv} /> : null}
         </div>
       </Card>
+      <AutotelicInbox s={s} toast={toast} reload={load} />
       <Card
         title="她在想的事"
         desc={

@@ -7,6 +7,7 @@ import pathPicker from '../../tabs/system/schema-path.css'
 import redesign from './redesign.css'
 import personas from '../../tabs/system/personas.css'
 import tide from './tide.css'
+import touch from './touch.css'
 import { appearanceCss } from '../../../src/core/config/appearance-css.ts'
 
 export const CSS = [
@@ -20,4 +21,5 @@ export const CSS = [
   pathPicker,
   personas,
   tide,
+  touch,
 ].join('\n')

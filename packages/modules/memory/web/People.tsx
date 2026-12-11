@@ -201,6 +201,7 @@ function PersonaWall({ toast }) {
   const [tag, setTag] = useState('')
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState('')
+  const [backfilling, setBackfilling] = useState(false)
   const load = async () => {
     const r = await getCached('/persona/overview')
     if (!r.ok) {
@@ -226,6 +227,23 @@ function PersonaWall({ toast }) {
         <Empty icon="🌱" text="聊过一段时间后，ta记住的人会慢慢出现在这里。" />
       </Card>
     )
+  const unnamed = list.filter((p) => !p.name || String(p.name) === String(p.qq)).length
+  const backfill = async () => {
+    setBackfilling(true)
+    try {
+      const r = await post('/persona/backfill-names', {})
+      toast(
+        r.ok ? `查了 ${r.scanned} 个人，补上了 ${r.updated} 个昵称` : r.message || '昵称没补成',
+        r.ok ? 'ok' : 'err',
+      )
+      if (r.ok) {
+        bustCache()
+        await load()
+      }
+    } finally {
+      setBackfilling(false)
+    }
+  }
   const q = query.trim().toLowerCase()
   const groups = [
     ...new Map<string, string>(
@@ -296,6 +314,16 @@ function PersonaWall({ toast }) {
               ]}
             />
           ))}
+          {unnamed ? (
+            <Btn
+              small
+              disabled={backfilling}
+              title="向平台查询这些人的昵称，替换掉只显示账号的名字"
+              onClick={backfill}
+            >
+              {backfilling ? '正在补全…' : `补全 ${unnamed} 个昵称`}
+            </Btn>
+          ) : null}
         </div>
         <div className="ab-pm-rows">
           {visible.length ? (

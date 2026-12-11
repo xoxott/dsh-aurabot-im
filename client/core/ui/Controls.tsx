@@ -231,6 +231,7 @@ function Select<T>({
   const listId = useRef(null)
   if (!listId.current) listId.current = 'ab-sel-list-' + ++nextSelectId
   const [query, setQuery] = useState('')
+  const [triggerHeight, setTriggerHeight] = useState(0)
   const needle = query.trim().toLocaleLowerCase()
   const matches = (option: Choice<T>, term: string) =>
     [option.label, option.optionLabel, option.value, option.desc, option.group].some(
@@ -298,7 +299,13 @@ function Select<T>({
     }
   }, [open])
   useEffect(() => {
-    if (open) pop.current?.querySelector('.act')?.scrollIntoView({ block: 'nearest' })
+    const menu = pop.current
+    const el = open && menu?.querySelector('.act')
+    if (!el) return
+    // 不用 scrollIntoView：它会连带滚动外层页面，打开下拉时整页跳一下
+    if (el.offsetTop < menu.scrollTop) menu.scrollTop = el.offsetTop
+    else if (el.offsetTop + el.offsetHeight > menu.scrollTop + menu.clientHeight)
+      menu.scrollTop = el.offsetTop + el.offsetHeight - menu.clientHeight
   }, [act, open])
   const closeMenu = () => {
     trigger.current?.focus({ preventScroll: true })
@@ -310,6 +317,7 @@ function Select<T>({
     closeMenu()
   }
   const openAt = () => {
+    setTriggerHeight(trigger.current?.getBoundingClientRect().height || 0)
     setQuery('')
     setAct(cur && !cur.disabled ? options.indexOf(cur) : options.findIndex((o) => !o.disabled))
     setOpen(true)
@@ -374,7 +382,7 @@ function Select<T>({
     <div
       className={cx('ab-sel', open && 'open', compact && 'ab-sel-compact')}
       ref={ref}
-      style={width ? { width, maxWidth: '100%' } : null}
+      style={width ? ({ '--ab-sel-w': typeof width === 'number' ? width + 'px' : width } as any) : null}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
       }}
@@ -386,7 +394,7 @@ function Select<T>({
         role="combobox"
         tabIndex={0}
         className="ab-sel-btn"
-        data-empty={value == null || value === '' ? true : undefined}
+        data-empty={cur ? undefined : true}
         onClick={() => openAt()}
         onKeyDown={onKey}
         aria-label={ariaLabel}
@@ -426,6 +434,7 @@ function Select<T>({
           aria-expanded={true}
           aria-activedescendant={filtered[act] ? listId.current + '-' + act : undefined}
           className="ab-sel-search"
+          style={triggerHeight ? { height: triggerHeight } : undefined}
           placeholder="输入关键词筛选"
           value={query}
           onKeyDown={onKey}

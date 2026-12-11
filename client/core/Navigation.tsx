@@ -436,15 +436,21 @@ function NavBar({
         const area = el.querySelector('[data-region="' + region + '"]'),
           active =
             area?.querySelector('[data-active-more]') || area?.querySelector('[aria-current=page]')
-        if (active && !active.closest('[inert]') && active.offsetHeight)
+        if (active && !active.closest('[inert]') && active.offsetHeight) {
+          const box = active.getBoundingClientRect(),
+            frame = area.getBoundingClientRect()
           next[region] = {
-            height: active.offsetHeight,
-            transform:
-              'translateY(' +
-              (active.getBoundingClientRect().top - area.getBoundingClientRect().top) +
-              'px)',
-            opacity: 1,
+            nested: Boolean(active.closest('.v2-group')),
+            style: {
+              height: active.offsetHeight,
+              width: box.width,
+              right: 'auto',
+              transform:
+                'translate(' + (box.left - frame.left) + 'px,' + (box.top - frame.top) + 'px)',
+              opacity: 1,
+            },
           }
+        }
       }
       setBars((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next))
     }
@@ -583,7 +589,12 @@ function NavBar({
     setContext(context === scope ? '' : scope)
   }
   const indicator = (region) => (
-    <i className="v2-indicator" style={bars[region] || { opacity: 0 }} aria-hidden />
+    <i
+      className="v2-indicator"
+      data-nested={bars[region]?.nested || undefined}
+      style={bars[region]?.style || { opacity: 0 }}
+      aria-hidden
+    />
   )
   const contents = (
     <nav

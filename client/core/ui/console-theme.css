@@ -338,9 +338,6 @@
 .ab-bind-owner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;justify-content:flex-end}
 .ab-bind-tags{display:flex;gap:6px;flex-wrap:wrap}
 .ab-bind-tags small{white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--ab-hair);color:var(--ab-dim);font-size:11px}
-.ab-bot-list .ab-list-row{align-items:center}
-.ab-bot-list .ab-list-main{flex:1 1 auto;min-width:0}
 @media (max-width:760px){
   .ab-bind-owner{justify-content:flex-start}
-  .ab-bot-list .ab-list-row{flex-wrap:wrap}
 }

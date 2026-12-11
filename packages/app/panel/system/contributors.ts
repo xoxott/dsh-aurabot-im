@@ -1,3 +1,5 @@
+const REPO = 'xoxott/dsh-aurabot-im'
+
 export function registerContributors({ http, log }) {
   const { route } = http
 
@@ -11,11 +13,11 @@ export function registerContributors({ http, log }) {
         process.env.AURABOT_GITHUB_TOKEN || process.env.GITHUB_TOKEN || '',
       ).trim()
       const r = await fetch(
-        'https://api.github.com/repos/aureth-labs/dsh-aurabot-qq/contributors?per_page=100&anon=0',
+        `https://api.github.com/repos/${REPO}/contributors?per_page=100&anon=0`,
         {
           headers: {
             accept: 'application/vnd.github+json',
-            'user-agent': 'aurabot-qq-panel',
+            'user-agent': 'dsh-aurabot-im-panel',
             ...(token ? { authorization: `Bearer ${token}` } : {}),
           },
           signal: AbortSignal.timeout(8000),
@@ -28,7 +30,7 @@ export function registerContributors({ http, log }) {
       aboutContribValue = {
         list,
         source: 'github',
-        repo: 'aureth-labs/dsh-aurabot-qq',
+        repo: REPO,
         at: Date.now(),
       }
       aboutContribAt = Date.now()

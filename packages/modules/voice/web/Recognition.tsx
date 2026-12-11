@@ -188,6 +188,24 @@ function AsrStatus({ toast }) {
           测试一下
         </Btn>
       ) : null}
+      {s && s.enabled && ['ready', 'standby'].includes(s.phase) ? (
+        <Btn
+          small
+          title="从主人私聊记录里找最近一条语音，重新识别一遍"
+          onClick={async () => {
+            toast('正在识别最近一条语音…')
+            const r = await post('/voice/asr-last', {})
+            toast(
+              r.ok
+                ? '听成了「' + r.heard + '」' + (r.at ? '（' + r.at + ' 发的）' : '')
+                : r.message || '识别失败',
+              r.ok ? 'ok' : 'err',
+            )
+          }}
+        >
+          识别主人最近一条语音
+        </Btn>
+      ) : null}
     </div>
   )
 }

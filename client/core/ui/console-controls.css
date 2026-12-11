@@ -92,7 +92,7 @@
 }
 .ab-sel-label{word-break:normal;overflow-wrap:anywhere;text-wrap:pretty}
 .ab-sel-pop .tx{min-width:0;overflow-wrap:anywhere;white-space:normal}
-.ab-satori-account{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.ab-account-picker{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 /* Size the text track from its contents. Leave room for editors, while small
    controls only claim their intrinsic width. Reset on each row for nested forms. */
 .ab-row{--ab-setting-columns:fit-content(65%) minmax(0,1fr)}
@@ -111,11 +111,8 @@
   .ab-root .ab-card>.ab-row>.ab-label{width:auto}
 }
 @media(max-width:760px){
-  .ab-root .ab-card .ab-row>.ab-ctl{justify-content:flex-end}
-  .ab-bot-list .ab-list-row{flex-wrap:wrap;gap:8px}
-  .ab-bot-list .ab-list-main{flex:1 1 calc(100% - 30px);overflow-wrap:anywhere}
-  .ab-bot-list .ab-flex{max-width:100%;flex-wrap:wrap}
-  .ab-bot-list .ab-input{max-width:100%;box-sizing:border-box}
+  .ab-root .ab-card .ab-row>.ab-ctl{justify-content:flex-start}
+  .ab-root .ab-card .ab-row>.ab-ctl>.ab-sel{width:100%}
 }
 
 
@@ -306,6 +303,8 @@
 .ab-skip-content{position:absolute;inset-inline-start:8px;top:8px;z-index:16;padding:8px 12px;background:var(--ab-card);color:var(--ab-sea);transform:translateY(-200%)}
 .ab-skip-content:focus{transform:none}
 .ab-root :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--ab-sea);outline-offset:2px}
+/* 下拉展开后的搜索框本身就是聚焦态：只留边框 + 光晕，不再叠一圈外描边 */
+.ab-root .ab-sel-search:is(:focus,:focus-visible){outline:0;border-color:var(--ab-sea);box-shadow:0 0 0 3px var(--ab-foam-2)}
 .ab-root .ab-label small{font-size:max(12px,.85em);line-height:1.6}
 .ab-root .ab-sel-btn .chev{justify-self:end}
 @container ab-content (min-width:481px) and (max-width:679px){
@@ -485,6 +484,11 @@
   border:1px solid var(--t-line,var(--ab-hair));border-radius:14px;
   background:color-mix(in srgb,var(--panel,var(--ab-card-2)) 55%,var(--surface,var(--ab-card)));
 }
+/* 分段按钮的文字不拆字换行；放不下时整段换行 */
+.ab-root .ab-seg{max-width:100%;flex-wrap:wrap}
+.ab-root .ab-seg>button{white-space:nowrap}
+/* .ab-view 是块级流式布局，卡片与范围条相邻时没有间距；纵向外边距会折叠，不会与原有下边距叠加 */
+.ab-root .ab-view>.ab-card+:is(.ab-card,.ab-scope-strip){margin-top:14px}
 .ab-scope-strip-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .ab-scope-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .ab-scope-tab,.ab-scope-tab-pill{

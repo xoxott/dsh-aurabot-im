@@ -1,0 +1,34 @@
+/*
+ * 触屏 / 窄屏的点击区域：控件视觉尺寸不变或略放大，命中区不小于约 36px。
+ * 放在样式表最后加载，选择器带 [data-scheme] 才能盖过 tide 主题。
+ */
+@media (pointer: coarse), (max-width: 760px) {
+  .ab-root .ab-btn.sm,
+  .ab-root[data-scheme] .ab-btn.sm {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+  .ab-root .ab-chip,
+  .ab-root[data-scheme] .ab-chip {
+    min-height: 34px;
+    padding-inline: 14px;
+  }
+  .ab-root .ab-field-more {
+    width: 36px;
+    height: 36px;
+  }
+  /* 开关保持原来的样子，用透明伪元素把可点范围向四周撑开 */
+  .ab-root .ab-switch::before {
+    content: '';
+    position: absolute;
+    inset: -8px -6px;
+  }
+  .ab-root input[type='checkbox'],
+  .ab-root input[type='radio'] {
+    width: 18px;
+    height: 18px;
+  }
+  .ab-root .ab-seg button {
+    min-height: 34px;
+  }
+}

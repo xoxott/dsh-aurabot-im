@@ -99,7 +99,7 @@
 .ab-root .v2-nav[data-collapsed] :is(.v2-item,.v2-group,.v2-group-head,.v2-more){width:100%;display:flex;justify-content:center;margin-left:0;padding-left:0;border-left:0}
 .ab-root .v2-nav[data-collapsed] .v2-item>button:first-child,
 .ab-root .v2-nav[data-collapsed] .v2-group-head>button:first-child{width:38px;height:38px;min-height:38px;padding:0;justify-content:center;border-radius:10px}
-.ab-root .v2-nav[data-collapsed] .v2-item>button[aria-current=page]{background:var(--surface);box-shadow:0 0 0 1px var(--t-line),0 1px 3px color-mix(in srgb,var(--ink) 9%,transparent)}
+.ab-root .v2-nav[data-collapsed] .v2-item>button[aria-current=page]{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .ab-root .v2-nav[data-collapsed] footer{width:100%;flex-direction:column;align-items:center;padding:8px 0 4px}
 .ab-root .v2-nav[data-collapsed] footer .ab-runtime{display:none}
 .ab-root .v2-nav[data-collapsed] .v2-foot-actions{flex-direction:column;gap:4px}
@@ -138,15 +138,21 @@
 }
 .ab-root .v2-nav .v2-group-head>button:first-child{color:var(--ink)}
 .ab-root .v2-nav .v2-group-head .v2-label{font-weight:560}
+/* 右侧留给拖拽手柄，折叠箭头不会被它盖住 */
+.ab-root .v2-nav .v2-group-head>button:first-child{padding-right:28px}
 .ab-root .v2-nav .v2-item>button:first-child:hover,.ab-root .v2-nav .v2-group-head>button:hover{background:var(--t-tint);color:var(--ink)}
 .ab-root .v2-nav .v2-item>button:first-child[aria-current=page]{background:transparent;color:var(--ink);font-weight:600}
 .ab-root .v2-nav .v2-symbol{flex:0 0 18px;color:var(--dim);transition:color 120ms}
 .ab-root .v2-nav .v2-symbol svg{width:18px;height:18px}
 .ab-root .v2-nav :is(.v2-item>button:first-child:hover,.v2-group-head>button:hover) .v2-symbol{color:var(--sub)}
 .ab-root .v2-nav [aria-current=page] .v2-symbol{color:var(--acc)}
+/* 选中：浅强调底（和悬停的灰底区分开）；分组里的子项再加一根压在树线上的竖条 */
 .ab-root .v2-nav .v2-indicator{
-  border-radius:9px;background:var(--surface);
-  box-shadow:0 0 0 1px var(--t-line),0 1px 3px color-mix(in srgb,var(--ink) 9%,transparent);
+  border-radius:9px;background:color-mix(in srgb,var(--acc) 10%,transparent);box-shadow:none;
+}
+.ab-root .v2-nav .v2-indicator[data-nested]{border-radius:7px}
+.ab-root .v2-nav .v2-indicator[data-nested]::before{
+  content:"";position:absolute;left:-6px;top:6px;bottom:6px;width:2px;border-radius:2px;background:var(--acc);
 }
 .ab-root .v2-nav .v2-group-head small{display:grid;place-items:center;color:var(--dim);transition:transform 160ms var(--t-ease)}
 .ab-root .v2-nav .v2-group-head small svg{width:14px;height:14px}

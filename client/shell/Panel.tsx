@@ -1,19 +1,19 @@
 import { sandboxAdapterId } from '../../src/core/bot/sandbox.ts'
 import React from '../core/ui/react.ts'
 import { isLocalSandboxPage } from '../core/ui/page-url.ts'
-import { logPages } from '../../packages/modules/logger/web/client.ts'
 import { canonicalizeConfig, settingsEqual } from '../core/ui/settings-equal.ts'
 import { paletteCss } from '../../src/core/config/appearance-css.ts'
 import { describeChanges } from '../core/ui/change-summary.ts'
 import { pluginChange } from '../core/ui/plugin-draft.ts'
 import { internalFeatures } from '../core/nav.ts'
-import { resolvedKey, writeAppearance } from '../tabs/system/theme-state.ts'
-import { databasePages } from '../../packages/modules/database/web/client.ts'
-import { appearancePages, initialAppearance } from '../tabs/appearance/client.ts'
+import { resolvedKey } from '../tabs/system/theme-state.ts'
 import { watchServiceHealth } from './service-health.ts'
 import { askDialog, confirmAction } from '../core/ui/dialog.ts'
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from '../core/ui/react.ts'
 import { WelcomeAppearance } from './WelcomeAppearance.tsx'
+import { CapabilityNotice, PanelLayout, usePanelSubview } from './PanelLayout.tsx'
+import { useAppearance, usePluginAliases, useResetWatcher, useToast } from './hooks.ts'
+import { nativePages } from './pages.ts'
 import { LayoutTour, tourSection } from './LayoutTour.tsx'
 import { RuntimeStatus } from './runtime-status.ts'
 import { LivingEyes } from '../core/ui/brand-mark.ts'
@@ -25,7 +25,6 @@ import {
   copySecretFlags,
   maskSecretFields,
   post,
-  sharedGet,
   sharedPanelGet,
 } from '../core/api/api.ts'
 import { getPath, ptrToDots, setPath, timeAgo } from '../core/ui/format.ts'
@@ -42,28 +41,15 @@ import {
   navGroupOf,
 } from '../core/nav.ts'
 import { Btn, FieldDefaults, FieldSaved, Switch, cx, useStyle } from '../core/ui/ui.ts'
-import { chatPages } from '../../packages/modules/chat/web/client.ts'
-import { Access, GlobalAccess } from '../tabs/chat/access.ts'
-import { autotelicPages } from '../../packages/modules/autotelic/web/client.ts'
-import { workspacePages } from '../tabs/workspace/client.ts'
 import {
   adapterAccountName,
   adapterLabel,
   adapterSidebarLabel,
   isAccountEnabled,
 } from '../core/ui/bot-account.ts'
-import { AccountCards, Bots, NewBot, WelcomeGuide } from '../tabs/bots/client.ts'
-import { purposePages } from '../../packages/modules/purpose/web/client.ts'
-import { outputStylePages } from '../../packages/modules/output-style/web/client.ts'
-import { memeWikiPages } from '../../packages/modules/meme-wiki/web/client.ts'
-import { moduleWishPages } from '../../packages/modules/module-wish/web/client.ts'
-import { config as videoConfig } from '../../packages/modules/video/config.ts'
-import { rootConfigPage } from '../tabs/system/RootConfigForm.tsx'
-import { imagePages } from '../../packages/modules/imagegen/web/client.ts'
-import { memoryPages } from '../../packages/modules/memory/web/client.ts'
-import { modelPages } from '../../packages/modules/llm/web/client.ts'
+import { AccountCards, NewBot, WelcomeGuide } from '../tabs/bots/client.ts'
 import { PluginUsage } from '../tabs/system/plugin-usage.ts'
-import { ExtPage, Market, Modules } from '../tabs/system/modules.ts'
+import { ExtPage } from '../tabs/system/modules.ts'
 import { findMissingRequiredFields } from '../tabs/system/schema-field.ts'
 import {
   AdapterScopeStrip,
@@ -75,198 +61,13 @@ import {
   type BotScopeOption,
 } from '../tabs/system/BotScopeBar.tsx'
 import { PluginPageFrame } from '../tabs/system/page.ts'
-import { moodPages } from '../../packages/modules/mood/web/client.ts'
-import { browserPages } from '../../packages/modules/browser/web/client.ts'
-import { About, Manage, Overview } from '../tabs/overview/overview.ts'
-import { personaPages } from '../../packages/modules/persona/web/client.ts'
-import { stickerPages } from '../../packages/modules/stickers/web/client.ts'
-import { songPages } from '../../packages/modules/song/web/client.ts'
-import { Backup, LocalApi, Security } from '../tabs/system/system.ts'
-import { ArchiveBox } from '../tabs/system/ArchiveBox.tsx'
-import { voicePages } from '../../packages/modules/voice/web/client.ts'
-
-function usePanelSubview(key: string, fallback: string, alternatives: string[]) {
-  const [value, setValue] = React.useState(() => {
-    try {
-      const saved = localStorage.getItem(key)
-      return alternatives.includes(saved) ? saved : fallback
-    } catch {
-      return fallback
-    }
-  })
-  function select(next: string) {
-    setValue(next)
-    try {
-      localStorage.setItem(key, next)
-    } catch {}
-  }
-  return [value, select] as const
-}
-
-const nativePages = {
-  global: GlobalAccess,
-  archive: ArchiveBox,
-  overview: Overview,
-  manage: Manage,
-  bots: Bots,
-  ...workspacePages,
-  ...personaPages,
-  access: Access,
-  ...chatPages,
-  ...modelPages,
-  ...voicePages,
-  ...stickerPages,
-  ...imagePages,
-  video: rootConfigPage(videoConfig, '生视频', {
-    redirects: {
-      'video.provider': {
-        custom: {
-          tab: 'local',
-          label: '前往自定义服务 →',
-          hint: '自定义视频接口统一在「自定义服务」中通过脚本接入，无需手工填写请求模板。',
-        },
-      },
-    },
-  }),
-  ...purposePages,
-  ...outputStylePages,
-  ...memeWikiPages,
-  ...moduleWishPages,
-  ...autotelicPages,
-  ...moodPages,
-  ...memoryPages,
-  ...songPages,
-  local: LocalApi,
-  ...browserPages,
-  security: Security,
-  market: Market,
-  modules: Modules,
-  ...logPages,
-  ...databasePages,
-  ...appearancePages,
-  about: About,
-  backup: Backup,
-}
-
-function PanelLayout({ navigation, children }) {
-  return (
-    <div className="ab-wrap">
-      <a
-        className="ab-skip-content"
-        href="#aurabot-content"
-        onClick={(event) => {
-          event.preventDefault()
-          event.currentTarget.closest('.ab-wrap')?.querySelector('main')?.focus()
-        }}
-      >
-        跳到主要内容
-      </a>
-      {navigation}
-      <main className="ab-content" id="aurabot-content" tabIndex={-1}>
-        {children}
-      </main>
-    </div>
-  )
-}
-
-function CapabilityNotice({
-  title,
-  usage,
-  names,
-  command = false,
-}: {
-  title: string
-  usage: string
-  names?: string[]
-  command?: boolean
-}) {
-  if (!names?.length) return null
-  const list = (items: string[]) => (
-    <ul>
-      {items.map((name) => (
-        <li key={name}>
-          <code>{command ? '/' + name : name}</code>
-        </li>
-      ))}
-    </ul>
-  )
-  const preview = names.length > 5 ? 2 : names.length
-  return (
-    <section className="ab-note ab-capability-note" aria-label={title}>
-      <header>
-        <strong>{title}</strong>
-        <span className="ab-muted">{usage}</span>
-      </header>
-      {list(names.slice(0, preview))}
-      {preview < names.length && (
-        <details>
-          <summary>
-            {'其余 ' + (names.length - preview) + (command ? ' 条指令' : ' 个工具')}
-          </summary>
-          {list(names.slice(preview))}
-        </details>
-      )}
-    </section>
-  )
-}
+import { Overview } from '../tabs/overview/overview.ts'
 
 function AurabotPage() {
   useStyle()
   const [transition, setTransition] = useState(null)
   const startingAdapter = transition?.enabled && transition.kind === 'adapter' ? transition.id : ''
-  const [appearance, setAppearance] = useState(initialAppearance)
-  const [systemDark, setSystemDark] = useState(
-    () => window.matchMedia?.('(prefers-color-scheme: dark)').matches || false,
-  )
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const update = () => setSystemDark(media.matches)
-    const sync = (e) => {
-      if (['aurabot.theme', 'aurabot.mode', 'aurabot.accent'].includes(e.key))
-        setAppearance(initialAppearance())
-    }
-    media.addEventListener('change', update)
-    window.addEventListener('storage', sync)
-    return () => {
-      media.removeEventListener('change', update)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
-  const changeAppearance = (next, event?) => {
-    const apply = () => {
-      setAppearance(next)
-      try {
-        writeAppearance(localStorage, next)
-      } catch {}
-    }
-    if (
-      !document.startViewTransition ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      apply()
-      return
-    }
-    const x = event?.clientX || innerWidth / 2,
-      y = event?.clientY || innerHeight / 2
-    const transition = document.startViewTransition(async () => {
-      apply()
-      await new Promise<void>((done) => setTimeout(done, 0))
-    })
-    transition.ready
-      .then(() =>
-        document.documentElement.animate(
-          [
-            { clipPath: 'circle(0 at ' + x + 'px ' + y + 'px)' },
-            {
-              clipPath:
-                'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + x + 'px ' + y + 'px)',
-            },
-          ],
-          { duration: 225, pseudoElement: '::view-transition-new(root)' },
-        ),
-      )
-      .catch(() => {})
-  }
+  const { appearance, systemDark, changeAppearance } = useAppearance()
   const [st, setSt] = useState(null)
   const [err, setErr] = useState('')
   const [draft, setDraft] = useState(null)
@@ -281,66 +82,10 @@ function AurabotPage() {
       return 'overview'
     }
   })
-  useEffect(() => {
-    let live = true
-    let timer
-    const checkReset = async () => {
-      const original = sessionStorage.getItem('aurabot.reset-boot')
-      if (original) {
-        try {
-          const result = await get('/data/reset')
-          if (!live) return
-          if (result.resetError) {
-            sessionStorage.removeItem('aurabot.reset-boot')
-            await askDialog({ title: '重置未完成', message: result.resetError, accept: '知道了' })
-            if (live) location.reload()
-            return
-          }
-          if (result.ok && result.bootId !== original && !result.pending) {
-            sessionStorage.removeItem('aurabot.reset-boot')
-            const url = new URL(location.href)
-            url.searchParams.set('aurabotTab', 'overview')
-            localStorage.setItem('aurabot.tab', 'overview')
-            location.replace(url)
-            return
-          }
-        } catch {}
-      }
-      if (live && original) timer = setTimeout(checkReset, 1000)
-    }
-    window.addEventListener('aurabot:reset', checkReset)
-    checkReset()
-    return () => {
-      live = false
-      clearTimeout(timer)
-      window.removeEventListener('aurabot:reset', checkReset)
-    }
-  }, [])
+  useResetWatcher()
 
-  const [aliases, setAliases] = useState((): Record<string, string> => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('aurabot.plugin-aliases') || '{}')
-      return Object.fromEntries(
-        Object.entries(saved).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
-      )
-    } catch {
-      return {}
-    }
-  })
-  const rename = (id: string, value: string | null) => {
-    setAliases((current) => {
-      const next = { ...current }
-      if (value === null) delete next[id]
-      else next[id] = value.slice(0, 64)
-      try {
-        localStorage.setItem('aurabot.plugin-aliases', JSON.stringify(next))
-      } catch {}
-      return next
-    })
-  }
-  const [toastMsg, setToastMsg] = useState(null)
+  const [aliases, rename] = usePluginAliases()
+  const { toastMsg, toast } = useToast()
   const [startFailure, setStartFailure] = useState(
     null as null | { modId: string; instance?: string; message: string; missingKeys: string[] },
   )
@@ -363,21 +108,12 @@ function AurabotPage() {
   const [bootErr, setBootErr] = useState(null)
   const [ready, setReady] = useState(false)
   const [lastSyncAt, setLastSyncAt] = useState(0)
-  const toastTimer = useRef(null)
   const dirtyRef = useRef(false)
   const defaultsRef = useRef({})
   const draftBaseRef = useRef(null)
   const [saveConflict, setSaveConflict] = useState('')
   const saveRef = useRef(null)
   const pluginStartRef = useRef(0)
-
-  const toast = (m, kind) => {
-    const text = String(m || '')
-    const k = kind || (/失败|出错|没成功|不能|读不到|连不上/.test(text) ? 'err' : '')
-    setToastMsg({ text, kind: k })
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToastMsg(null), 3200)
-  }
 
   const reload = useCallback(async () => {
     const r = await sharedPanelGet('/panel/state', {

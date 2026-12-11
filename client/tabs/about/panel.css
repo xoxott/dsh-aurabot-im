@@ -49,18 +49,3 @@
   padding: 14px 0 18px;
   border-top: 1px solid var(--ab-line);
 }
-.ab-about-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--ab-line-2);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: 13px;
-  background: var(--ab-foam);
-  font-weight: 560;
-}
-.ab-about-chip b {
-  color: var(--ab-deep);
-  font-variant-numeric: tabular-nums;
-}

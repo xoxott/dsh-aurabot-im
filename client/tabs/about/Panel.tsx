@@ -4,6 +4,10 @@ import { useState, useEffect } from '../../core/ui/react.ts'
 import { get } from '../../core/api/api.ts'
 import { Btn, Card } from '../../core/ui/ui.ts'
 import styles from './panel.css'
+
+const REPO = 'xoxott/dsh-aurabot-im'
+const UPSTREAM = 'aureth-labs/dsh-aurabot-qq-v2'
+
 function About({ st, openLayoutTour }) {
   const [storage, setStorage] = useState('—'),
     [copied, setCopied] = useState(false)
@@ -24,20 +28,8 @@ function About({ st, openLayoutTour }) {
       return () => clearTimeout(timer)
     }
   }, [copied])
-  const repo = 'https://github.com/aureth-labs/dsh-aurabot-qq-v2'
-  const mods = 'https://github.com/shangxueink/dsh-aurabot-qq-market-dev-plugins'
+  const repo = 'https://github.com/' + REPO
 
-  const fallbackCoders = [
-    'accomplish07zrh-eng',
-    'baihengaead',
-    'RookieApe-tao',
-    'GitNekopedia',
-    'Chsw-CC',
-    'chsw',
-    'Emotionana',
-    'Nightc-c',
-    'Fallen-plum-blossom',
-  ]
   const [remote, setRemote] = useState(null)
   const [wallFailed, setWallFailed] = useState(false)
   useEffect(() => {
@@ -49,25 +41,15 @@ function About({ st, openLayoutTour }) {
       alive = false
     }
   }, [])
-  const coders = remote ? remote.list.map((x) => x.login) : fallbackCoders
+  const coders = remote ? remote.list.map((x) => x.login) : []
 
   const wallSrc =
-    'https://contrib.rocks/image?repo=aureth-labs/dsh-aurabot-qq&v=' +
-    new Date().toISOString().slice(0, 10)
+    'https://contrib.rocks/image?repo=' + REPO + '&v=' + new Date().toISOString().slice(0, 10)
   const kv = (rows) => (
     <div className="ab-kv">
       {rows.flatMap(([k, v]) => [<span key={k}>{k}</span>, <span key={k + '-v'}>{v}</span>])}
     </div>
   )
-  const copyGroup = (e) => {
-    try {
-      navigator.clipboard.writeText('1130575035')
-      e.target.textContent = '已复制'
-      setTimeout(() => {
-        e.target.textContent = '复制'
-      }, 1500)
-    } catch (error) {}
-  }
   return (
     <div className="ab-grid">
       <style>{styles}</style>
@@ -106,13 +88,6 @@ function About({ st, openLayoutTour }) {
       </Card>
       <Card className="ab-about-lead" title="加入我们" desc="交流、报 bug、提代码都在这儿。">
         <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 12 }}>
-          <span key="qq" className="ab-about-chip">
-            {'QQ 交流群 '}
-            <b>1130575035</b>
-            <button key="cp" type="button" className="ab-btn sm" onClick={copyGroup}>
-              复制
-            </button>
-          </span>
           <a
             key="issue"
             className="ab-btn sm"
@@ -125,18 +100,9 @@ function About({ st, openLayoutTour }) {
           <a key="pr" className="ab-btn sm" href={repo + '/pulls'} target="_blank" rel="noreferrer">
             提代码（PR）
           </a>
-          <a
-            key="modpr"
-            className="ab-btn sm"
-            href={mods + '/pulls'}
-            target="_blank"
-            rel="noreferrer"
-          >
-            提交模块（模块仓库 PR）
-          </a>
         </div>
         <p className="ab-muted ab-small" style={{ marginTop: 12 }}>
-          提 issue / PR 前先翻一下有没有重复；群里问问题时尽量带上「日志」页的报错和版本号。
+          提 issue / PR 前先翻一下有没有重复；报 bug 时尽量带上「日志」页的报错和版本号。
         </p>
       </Card>
       <Card className="ab-about-lead" title="贡献者">
@@ -157,7 +123,7 @@ function About({ st, openLayoutTour }) {
               onError={() => setWallFailed(true)}
             />
           </a>
-        ) : (
+        ) : coders.length ? (
           <div className="ab-devs">
             {coders.map((n) => (
               <a
@@ -184,38 +150,34 @@ function About({ st, openLayoutTour }) {
               </a>
             ))}
           </div>
+        ) : (
+          <a href={repo + '/graphs/contributors'} target="_blank" rel="noreferrer">
+            在 GitHub 上查看贡献者 ↗
+          </a>
         )}
       </Card>
       <Card className="ab-about-lead" title="鸣谢与许可">
-        <a
-          href="https://aureth-labs.github.io/dsh-aurabot-qq-docs/reference/third-party"
-          target="_blank"
-          rel="noreferrer"
-        >
-          查看鸣谢与开源许可文档 ↗
+        <p>
+          {'本项目派生自 '}
+          <a href={'https://github.com/' + UPSTREAM} target="_blank" rel="noreferrer">
+            {UPSTREAM}
+          </a>
+          {'，按 MIT 许可保留原作者署名，感谢上游的所有贡献者。'}
+        </p>
+        <a href={repo + '/blob/main/LICENSE'} target="_blank" rel="noreferrer">
+          查看开源许可 ↗
         </a>
       </Card>
       <nav className="ab-flex v2-about-links" aria-label="项目链接">
         {[
           ['GitHub', repo],
-          ['更新日志', 'https://github.com/aureth-labs/dsh-aurabot-qq-docs/blob/main/CHANGELOG.md'],
           ['问题反馈', repo + '/issues'],
-          ['开源许可', repo + '/blob/beta/LICENSE'],
+          ['开源许可', repo + '/blob/main/LICENSE'],
         ].map(([label, path]) => (
           <a key={label} href={path} target="_blank" rel="noreferrer">
             {label}
           </a>
         ))}
-        <a href={mods} target="_blank" rel="noreferrer">
-          模块仓库
-        </a>
-        <a
-          href="https://aureth-labs.github.io/dsh-aurabot-qq-docs/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          用户手册
-        </a>
       </nav>
     </div>
   )
