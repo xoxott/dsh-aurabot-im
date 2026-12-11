@@ -222,7 +222,6 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           机器人
           <Select
             ariaLabel="机器人"
-            width={260}
             value={accountKey}
             placeholder="所有账号"
             options={[
@@ -253,7 +252,6 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           */}
           <Select
             ariaLabel={target}
-            width={280}
             value={id}
             placeholder={
               !selected

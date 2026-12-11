@@ -58,10 +58,12 @@ function contrast(a, b) {
     y = luminance(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
-test('12 套主题与默认明暗的色值完整，正文和状态文字对比度至少 4.5', () => {
-  assert.equal(schemeIds.length, 12)
+test('13 套主题与默认明暗的色值完整，正文和状态文字对比度至少 4.5', () => {
+  assert.equal(schemeIds.length, 13)
   assert.equal(resolvedKey({ scheme: 'mono', mode: 'system' }, true), 'mono-dark')
   assert.equal(resolvedKey({ scheme: 'mono', mode: 'light' }, true), 'mono-light')
+  assert.equal(resolvedKey({ scheme: 'dsh', mode: 'system' }, true), 'dsh-dark')
+  assert.equal(resolvedKey({ scheme: 'dsh', mode: 'light' }, true), 'dsh-light')
   for (const [id, theme] of Object.entries(themes)) {
     const colors = theme.colors.split(' '),
       keys = tokens.split(' ')

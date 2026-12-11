@@ -16,6 +16,21 @@ export const themes = {
       '#121212 #181818 #222222 #151515 #F1F1F1 #B3B3B3 #909090 #E8E8E8 #E8E8E8 #181818 #383838 #BEBEBE #5CC489 #23352D #E8A13A #373022 #F2766B #382A29 #B5B5B5 #303030',
     dots: '#EFEFEF #AAAAAA #333333',
   },
+  // 对齐 DSH design-platform：neutral-bluish 灰阶 + DeepSeek 蓝强调色
+  'dsh-light': {
+    name: 'DSH',
+    mode: 'light',
+    colors:
+      '#FFFFFF #F5F6F7 #FFFFFF #EBEEF2 #0F1115 #61666B #81858C #2563EB #2563EB #FFFFFF #EDF3FE #0E3074 #1A7F37 #E6FAED #995900 #FEF5E7 #CF222E #FEF2F2 #61666B #EBEEF2',
+    dots: '#2563EB #0F1115 #EBEEF2',
+  },
+  'dsh-dark': {
+    name: 'DSH',
+    mode: 'dark',
+    colors:
+      '#151517 #232324 #232324 #2C2C2E #F9FAFB #CFD3D6 #ADB2B8 #7AAAFF #7AAAFF #151517 #283142 #B7C8FE #4ED17E #233C2C #E8A13A #373022 #F2766B #382A29 #B5B5B5 #353638',
+    dots: '#7AAAFF #F9FAFB #353638',
+  },
   'default-light': {
     name: '默认',
     mode: 'light',

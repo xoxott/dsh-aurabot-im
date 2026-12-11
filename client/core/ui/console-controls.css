@@ -191,11 +191,12 @@
  .ab-root .ab-path-settings>.ab-row{grid-template-columns:minmax(0,1fr)}
  .ab-root .ab-path-settings .ab-ctl>.ab-flex{display:grid;grid-template-columns:minmax(0,1fr) auto}
 }
-.ab-root .ab-people-query,.ab-root .ab-people-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-.ab-root .ab-people-query>.ab-input{width:100%;grid-column:1/-1}
-.ab-root .ab-people-add{border-top:1px solid var(--ab-line);padding-top:12px;margin-top:12px;grid-template-columns:minmax(0,1fr) auto auto}
+.ab-root .ab-people-query,.ab-root .ab-people-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;min-width:0}
+.ab-root .ab-people-query>.ab-sel{display:block;width:100%;min-width:0;max-width:100%}
+.ab-root .ab-people-query>.ab-input{width:100%;min-width:0;grid-column:1/-1}
+.ab-root .ab-people-add{border-top:1px solid var(--ab-line);padding-top:12px;margin-top:12px;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
 .ab-root .ab-people-add>.ab-input{width:100%;min-width:0!important}
-@container ab-content (max-width:680px){.ab-root .ab-people-add{grid-template-columns:1fr 1fr}.ab-root .ab-people-add input{grid-column:1/-1}}
+@container ab-content (max-width:680px){.ab-root .ab-people-add{grid-template-columns:minmax(0,1fr) auto}.ab-root .ab-people-add>.ab-input{grid-column:1/-1}}
 .ab-root .ab-security :is(.ab-desc,.ab-note,.ab-muted.ab-small){max-inline-size:72ch;overflow-wrap:anywhere;line-height:1.65}
 .ab-root .ab-backup-form .ab-flex:has(>.ab-backup-field){display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .ab-root .ab-backup-field{display:grid;grid-template-columns:minmax(8rem,.65fr) minmax(0,1.4fr);gap:12px;align-items:center;max-width:56rem}

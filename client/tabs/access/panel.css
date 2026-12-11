@@ -1,3 +1,90 @@
 .ab-restrictions-nav {
   min-width: 0;
 }
+
+/* 黑名单添加行：两列选择器 + 按钮，窄屏改成纵向，避免固定宽 Select 叠在一起 */
+.ab-binding-form.ab-inbound-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: end;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.ab-binding-form.ab-inbound-form > label {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+}
+.ab-binding-form.ab-inbound-form .ab-sel {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ab-binding-form.ab-inbound-form > .ab-btn {
+  justify-self: start;
+  white-space: nowrap;
+}
+@container ab-content (max-width: 720px) {
+  .ab-binding-form.ab-inbound-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ab-binding-form.ab-inbound-form > .ab-btn {
+    width: 100%;
+    justify-self: stretch;
+  }
+}
+
+/* 私聊用户左栏：选择器与搜索框分行，不互相覆盖 */
+.ab-permission-grid {
+  grid-template-columns: minmax(0, min(22rem, 42%)) minmax(0, 1fr);
+}
+.ab-permission-grid > .ab-card {
+  min-width: 0;
+  overflow: visible;
+}
+.ab-people-query {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+}
+.ab-people-query > .ab-sel {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ab-people-query > .ab-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.ab-people-query > .ab-input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+.ab-people-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.ab-people-add > .ab-input {
+  width: 100%;
+  min-width: 0 !important;
+}
+@container ab-content (max-width: 720px) {
+  .ab-permission-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ab-people-add {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ab-people-add > .ab-input {
+    grid-column: 1 / -1;
+  }
+}

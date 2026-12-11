@@ -61,7 +61,7 @@ export function Appearance({
     <div className="ab-grid">
       <style>{styles}</style>
       {onboarding && modes}
-      <Card title="配色方案" desc="默认与简约黑白支持浅色、暗色和跟随系统。">
+      <Card title="配色方案" desc="默认、简约黑白与 DSH 支持浅色、暗色和跟随系统。">
         <div className="v2-themes">
           {[...schemeIds, ...Object.keys(extraThemes)].map((id) => {
             const theme =

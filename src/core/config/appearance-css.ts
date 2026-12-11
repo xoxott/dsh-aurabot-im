@@ -1,11 +1,15 @@
 import { themeParts, validStyles, type ThemeStyles } from './plugin-themes.ts'
 import { themes, tokens } from './themes.ts'
 
-export const followsMode = (scheme: string) => scheme === 'default' || scheme === 'mono'
+export const followsMode = (scheme: string) =>
+  scheme === 'default' || scheme === 'mono' || scheme === 'dsh'
 export const schemeIds = [
   'default',
   'mono',
-  ...Object.keys(themes).filter((id) => !id.startsWith('default-') && !id.startsWith('mono-')),
+  'dsh',
+  ...Object.keys(themes).filter(
+    (id) => !id.startsWith('default-') && !id.startsWith('mono-') && !id.startsWith('dsh-'),
+  ),
 ]
 export function themeKey(scheme: string, dark: boolean) {
   const id = schemeIds.includes(scheme) ? scheme : 'default'
