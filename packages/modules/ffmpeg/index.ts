@@ -14,8 +14,25 @@ export const description = '检测本机媒体工具，为插件提供音视频�
 export { createFfmpegPanel as panel } from './panel.ts'
 
 export function apply(ctx: PluginContext) {
+  const configuredPath = () => {
+    // options 是根配置别名；个别生命周期里读 ctx.root 会触发 Cordis「without inject」
+    for (const read of [
+      () =>
+        (ctx as PluginContext & { options?: { local?: { ffmpegPath?: string } } }).options?.local
+          ?.ffmpegPath,
+      () => ctx.root.config.local?.ffmpegPath,
+    ]) {
+      try {
+        const value = String(read() || '').trim()
+        if (value) return value
+      } catch {
+        /* ignore inject / missing root */
+      }
+    }
+    return ''
+  }
   const path = () => {
-    const found = findFfmpeg(ctx.root.config.local?.ffmpegPath || '')
+    const found = findFfmpeg(configuredPath())
     return found ? resolve(found) : ''
   }
   const verify = async (file: string) => {

@@ -1219,9 +1219,15 @@ function installScopes(
     }
     view.provide = (name, service) => {
       const key = serviceKey(selection, name)
-      return selection[RuntimeContext.isolate][key] !== native.root[RuntimeContext.isolate][key]
-        ? view.set(name, service)
-        : ctx.provide(name, service)
+      // forked fiber 上读 Cordis Context.root 会抛 without inject，不能直接比 isolate
+      let isolated = false
+      try {
+        isolated =
+          selection[RuntimeContext.isolate][key] !== native.root[RuntimeContext.isolate][key]
+      } catch {
+        isolated = false
+      }
+      return isolated ? view.set(name, service) : ctx.provide(name, service)
     }
     return new Proxy(view, {
       has(target, key) {
@@ -1232,12 +1238,20 @@ function installScopes(
         )
       },
       get(target, key, receiver) {
+        // PluginContext 自有根对象：优先闭包，避免 forked fiber 落到 Cordis Context.root
+        if (key === 'root') return Reflect.has(target, 'root') ? Reflect.get(target, 'root', receiver) : root
+        if (key === 'app') return Reflect.has(target, 'app') ? Reflect.get(target, 'app', receiver) : app
         if (Reflect.has(target, key)) return Reflect.get(target, key, receiver)
         if (typeof key === 'string' && selection.get(availability(key))) return readService(key)
         const service = typeof key === 'string' ? selection.get(key) : undefined
         if (service != null) return service
-        const member = Reflect.get(selection, key, selection)
-        return typeof member === 'function' ? member.bind(selection) : member
+        try {
+          const member = Reflect.get(selection, key, selection)
+          return typeof member === 'function' ? member.bind(selection) : member
+        } catch (error) {
+          if (error instanceof Error && /without inject/.test(error.message)) return undefined
+          throw error
+        }
       },
     })
   }

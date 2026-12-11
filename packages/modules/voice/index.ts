@@ -368,8 +368,13 @@ export function apply(ctx, config) {
   })
   const checkService = () => {
     if (local.active('tts') || systemVoiceEngine() || edgeInstalled()) return true
-    const voice = ctx.root.config.voice
-    return Boolean(voice.engine && !['auto', 'windows', 'edge'].includes(voice.engine))
+    let voice: { engine?: string } | undefined
+    try {
+      voice = (ctx as any).options?.voice || ctx.root?.config?.voice
+    } catch {
+      voice = undefined
+    }
+    return Boolean(voice?.engine && !['auto', 'windows', 'edge'].includes(voice.engine))
   }
   return {
     speak,
