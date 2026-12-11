@@ -218,7 +218,7 @@ export function buildBotMoodRows(st: any, draft?: any, fetchedBots?: any[] | nul
       displayName,
       displayId,
       avatar: String(pseudoRow.avatar || ''),
-      platformText: botPlatformLabel({ platform, instanceId: pseudoRow.instanceId }),
+      platformText: botPlatformLabel({ platform, instanceId: pseudoRow.instanceId }, st?.modules),
       status,
       stage,
       statusText,

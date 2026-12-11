@@ -14,7 +14,7 @@ interface ScanState {
 
 const initial: ScanState = { phase: 'starting' }
 
-export function useQQScan(enabled: boolean, requestId: string, path = '/panel/qq-official/scan') {
+export function useScanLogin(enabled: boolean, requestId: string, path: string) {
   const [state, setState] = useState(initial)
   const [revision, refresh] = useState(0)
   useEffect(() => {
@@ -59,10 +59,10 @@ export function useQQScan(enabled: boolean, requestId: string, path = '/panel/qq
   }
 }
 
-export function QQScan({
+export function ScanLogin({
   state,
   retry,
-  provider = 'QQ',
+  provider = '',
 }: {
   provider?: string
   state: ScanState

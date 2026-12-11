@@ -60,6 +60,19 @@ interface Props {
   onReset?: () => void
 }
 
+// role 写 'bot' 列出全部账号，写 'bot:onebot,satori' 只列这些平台；'qq-bot' 是旧插件的写法
+function botRole(role?: string) {
+  if (role === 'bot' || role === 'qq-bot') return { platforms: [] as string[] }
+  if (!role?.startsWith('bot:')) return null
+  return {
+    platforms: role
+      .slice(4)
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean),
+  }
+}
+
 function initial(field: Field): unknown {
   if (field.default !== undefined) return structuredClone(field.default)
   if (field.type === 'dict') return {}
@@ -537,8 +550,11 @@ function FieldInput({ field, value, onChange, saved, accounts, siblings }: Props
     )
   } else if (field.type === 'switch' || field.type === 'boolean') {
     input = <Switch on={value === true} onChange={onChange} title={label} />
-  } else if (field.role === 'qq-bot') {
-    const rows = accounts.filter((row) => row.platform === 'qq' && isAccountEnabled(row))
+  } else if (botRole(field.role)) {
+    const platforms = botRole(field.role).platforms
+    const rows = accounts.filter(
+      (row) => (!platforms.length || platforms.includes(row.platform)) && isAccountEnabled(row),
+    )
     const options = rows.map((row) => ({
       value: row.id,
       label:
@@ -551,7 +567,7 @@ function FieldInput({ field, value, onChange, saved, accounts, siblings }: Props
       <Select
         value={value || ''}
         onChange={onChange}
-        options={[{ value: '', label: '自动（唯一 QQ 账号）' }, ...options]}
+        options={[{ value: '', label: '自动（只有一个机器人账号时）' }, ...options]}
       />
     )
   } else if (field.type === 'select' && field.role === 'radio') {

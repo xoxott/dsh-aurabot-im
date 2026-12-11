@@ -10,6 +10,10 @@ export const usage =
 export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
+export const connect = {
+  label: 'QQ 官方开放平台',
+  scan: { path: '/panel/qq-official/scan', provider: 'QQ', manual: true },
+}
 export const config = Schema.object({
   appId: Schema.string().required().description('机器人 AppID'),
   clientSecret: Schema.string().required().role('secret').description('机器人 AppSecret'),

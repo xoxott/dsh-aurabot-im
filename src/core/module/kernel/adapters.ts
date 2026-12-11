@@ -6,6 +6,7 @@ import {
   type SettingsField,
 } from '../../config/shape/schema.ts'
 import { normalizePluginEdit } from './settings.ts'
+import { adapterConnect } from '../adapter-connect.ts'
 import type { RawConfig } from '../../config/state/shared.ts'
 
 function describe(def: ModuleDef) {
@@ -15,6 +16,7 @@ function describe(def: ModuleDef) {
     name: def.name || def.id,
     platforms: Array.isArray(def.platforms) ? def.platforms.filter((p) => p !== '*') : [],
     reusable: Boolean(def.reusable),
+    connect: adapterConnect(def.connect),
     fields:
       (schema ? schemaToSettings(schema) : undefined) ??
       (def.settings as SettingsField[] | undefined) ??

@@ -1,5 +1,4 @@
 import React from './ui/react.ts'
-import { useState, useEffect } from './ui/react.ts'
 import { cx } from './ui/ui.ts'
 
 const MEMORY_CAPACITY_DEFAULT = { auto: 2000, event: 600, diary: 400 }
@@ -81,10 +80,6 @@ const faceColor = (qq) =>
   FACES[[...String(qq)].reduce((n, c) => n + c.charCodeAt(0), 0) % FACES.length]
 
 function PersonFace({ p, big = false }) {
-  const [broken, setBroken] = useState(false)
-  useEffect(() => {
-    setBroken(false)
-  }, [p.qq, p.platforms?.join(',')])
   const name = personName(p)
   return (
     <span
@@ -92,17 +87,7 @@ function PersonFace({ p, big = false }) {
       style={{ background: faceColor(p.qq) }}
       aria-hidden="true"
     >
-      {broken || p.platforms?.length !== 1 || p.platforms[0] !== 'qq' ? (
-        [...name][0] || '?'
-      ) : (
-        <img
-          src={'https://q1.qlogo.cn/g?b=qq&s=100&nk=' + encodeURIComponent(p.qq)}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setBroken(true)}
-        />
-      )}
+      {[...name][0] || '?'}
     </span>
   )
 }

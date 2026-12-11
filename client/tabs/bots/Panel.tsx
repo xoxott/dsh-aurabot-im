@@ -1,12 +1,14 @@
 import { sandboxAdapterId } from '../../../src/core/bot/sandbox.ts'
 import styles from './panel.css'
 import React from '../../core/ui/react.ts'
-import { SatoriAccount } from '../overview/satori-account.ts'
-import { QQScan, useQQScan } from './QQScan.tsx'
+import { AccountPicker } from '../../core/ui/AccountPicker.tsx'
+import { ScanLogin, useScanLogin } from './ScanLogin.tsx'
+import { BindOwner } from './BindOwner.tsx'
+import { BotList } from './BotList.tsx'
+import { ConnectionDiagnose } from './Diagnose.tsx'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
-import { copy } from '../../core/ui/format.ts'
 import { Btn, Card, Row, Select, cx } from '../../core/ui/ui.ts'
 import { SchemaField, fieldVisible } from '../system/schema-field.ts'
 
@@ -18,6 +20,7 @@ import {
   isAccountEnabled,
   platformHomepage,
   platformLabel,
+  reasonText,
   STATUS_DOT,
   STATUS_TEXT,
 } from '../../core/ui/bot-account.ts'
@@ -36,6 +39,17 @@ interface Adapter {
   name: string
   platforms: string[]
   reusable: boolean
+  connect?: {
+    label?: string
+    scan?: { path: string; provider: string; manual?: boolean }
+    verifiesAccount?: boolean
+    accountPicker?: {
+      path: string
+      fields: [string, string]
+      needs?: string[]
+      platformAliases?: Record<string, string[]>
+    }
+  }
   fields: Field[]
   settings: Record<string, any>
 }
@@ -54,7 +68,11 @@ const defaults = (fields: Field[]) =>
 
 function useAdapters() {
   const [data, setData] = useState(
-    null as { adapters: Adapter[]; connections: Connection[]; owners: any[] } | null,
+    null as {
+      adapters: Adapter[]
+      connections: Connection[]
+      owners: any[]
+    } | null,
   )
   const [error, setError] = useState('')
   const lastSnap = useRef('')
@@ -134,24 +152,18 @@ export function ConnectGuide({
   const fields =
     adapter?.fields.filter((f) => f.key !== 'platform' && fieldVisible(f, settings)) || []
   const [method, setMethod] = useState(
-    'appId' in initialSettings || 'clientSecret' in initialSettings ? 'manual' : 'qr',
+    Object.keys(initialSettings).some((key) => key !== 'platform') ? 'manual' : 'qr',
   )
-  // 内置扫码（Napuketto）已移除：我们的接法只有「外置 OneBot 服务」一条
-  const [onebotMethod, setOnebotMethod] = useState('external')
-  const officialQQ = adapter?.id === 'adapter-qq-official' && platform === 'qq'
-  const onebotQQ = adapter?.id === 'adapter-onebot' && platform === 'qq'
-  const bilibili = adapter?.id === 'adapter-bilibili'
-  const scanning = bilibili || (officialQQ && method === 'qr')
-  const scanReady = true
-  const scanPath = bilibili ? '/panel/bilibili/scan' : '/panel/qq-official/scan'
-  const scan = useQQScan(scanning && scanReady && step >= 2, requestId, scanPath)
+  const scanLogin = adapter?.connect?.scan
+  const picker = adapter?.connect?.accountPicker
+  const scanning = Boolean(scanLogin) && (!scanLogin.manual || method === 'qr')
+  const scan = useScanLogin(scanning && step >= 2, requestId, scanLogin?.path || '')
   const valid = [
     platformIds.includes(platform),
     Boolean(adapter),
     scanning
       ? Boolean(scan.state.instance)
-      : (adapterId !== 'adapter-onebot' || /^\d+$/.test(String(settings.selfId || '').trim())) &&
-        (adapterId !== 'adapter-satori' || Boolean(settings.loginPlatform && settings.selfId)) &&
+      : (!picker || picker.fields.every((key) => Boolean(settings[key]))) &&
         fields.every((f) => !f.required || String(settings[f.key] ?? '').trim()),
     cards.some((card) => card.id === persona),
     true,
@@ -292,58 +304,49 @@ export function ConnectGuide({
         )}
         {step === 2 && (
           <div className="ab-schema-form">
-            {officialQQ && (
+            {scanLogin?.manual && (
               <div className="ab-guide-fields" role="radiogroup" aria-label="连接方式">
-                {option('qr', '手机 QQ 扫码', method, setMethod)}
+                {option('qr', '手机' + scanLogin.provider + '扫码', method, setMethod)}
                 {option('manual', '手动填写凭据', method, setMethod)}
               </div>
             )}
-            {onebotQQ && (
-              <div className="ab-guide-fields" role="radiogroup" aria-label="QQ 接入方式">
-                {option(
-                  'external',
-                  '连接已有 OneBot V11 服务（推荐）',
-                  onebotMethod,
-                  setOnebotMethod,
-                )}
-              </div>
-            )}
             {scanning && (
-              <QQScan
-                provider={bilibili ? '哔哩哔哩' : 'QQ'}
-                state={scan.state}
-                retry={scan.retry}
-              />
+              <ScanLogin provider={scanLogin.provider} state={scan.state} retry={scan.retry} />
             )}
             {scanning && scan.state.instance && (
-              <ConnectionProgress instance={scan.state.instance} enabled={st.config.enabled} />
+              <ConnectionProgress
+                st={st}
+                instance={scan.state.instance}
+                enabled={st.config.enabled}
+              />
             )}
             {!scanning &&
-              fields
-                .filter((f) => !(onebotQQ && f.key === 'connectionMode'))
-                .map((f) => (
-                  <Row
-                    key={f.key}
-                    label={f.label || f.key}
-                    hint={f.hint !== f.label ? f.hint : undefined}
-                  >
-                    <SchemaField
-                      field={f}
-                      siblings={settings}
-                      value={settings[f.key]}
-                      saved={false}
-                      onChange={(v) =>
-                        setSettings((prev) => ({
-                          ...prev,
-                          ...(adapterId === 'adapter-satori' && { selfId: '', loginPlatform: '' }),
-                          [f.key]: v,
-                        }))
-                      }
-                    />
-                  </Row>
-                ))}
-            {adapterId === 'adapter-satori' && (
-              <SatoriAccount
+              fields.map((f) => (
+                <Row
+                  key={f.key}
+                  label={f.label || f.key}
+                  hint={f.hint !== f.label ? f.hint : undefined}
+                >
+                  <SchemaField
+                    field={f}
+                    siblings={settings}
+                    value={settings[f.key]}
+                    saved={false}
+                    onChange={(v) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        ...(picker &&
+                          !picker.fields.includes(f.key) &&
+                          Object.fromEntries(picker.fields.map((key) => [key, '']))),
+                        [f.key]: v,
+                      }))
+                    }
+                  />
+                </Row>
+              ))}
+            {picker && (
+              <AccountPicker
+                picker={picker}
                 settings={settings}
                 platform={platform}
                 change={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
@@ -353,7 +356,7 @@ export function ConnectGuide({
         )}
         {step === 3 && (
           <div className="ab-guide-fields">
-            <ConnectionProgress instance={created} enabled={st.config.enabled} />
+            <ConnectionProgress st={st} instance={created} enabled={st.config.enabled} />
             {cards.length > 6 && (
               <input
                 className="ab-input"
@@ -371,7 +374,9 @@ export function ConnectGuide({
                 )
                 .map((card) => option(card.id, card.name, persona, setPersona))}
             </div>
-            <small className="ab-muted">{adapter ? adapterLabel(adapter) : platformLabel(platform)}</small>
+            <small className="ab-muted">
+              {adapter ? adapterLabel(adapter) : platformLabel(platform)}
+            </small>
           </div>
         )}
       </div>
@@ -418,7 +423,7 @@ export function ConnectGuide({
   )
 }
 
-function ConnectionProgress({ instance, enabled }) {
+function ConnectionProgress({ st, instance, enabled }) {
   const { data, error, load } = useAdapters()
   const [retrying, setRetrying] = useState(false)
   const [message, setMessage] = useState('')
@@ -442,7 +447,7 @@ function ConnectionProgress({ instance, enabled }) {
         ? '机器人已上线'
         : retrying
           ? '正在重试连接…'
-          : message || row?.reason || '正在连接机器人…')
+          : message || reasonText(row?.reason) || '正在连接机器人…')
   async function reconnect() {
     setRetrying(true)
     try {
@@ -454,40 +459,45 @@ function ConnectionProgress({ instance, enabled }) {
     }
   }
   return (
-    <div className="ab-connect-status-card" data-state={lampState}>
-      <span className="ab-bot-list-avatar ab-connect-avatar" aria-hidden="true">
-        <b>{Array.from(String(displayName))[0] || '🤖'}</b>
-        {row?.avatar ? (
-          <img
-            key={row.avatar}
-            src={row.avatar}
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              e.currentTarget.hidden = true
-            }}
-          />
-        ) : null}
-        <i className="ab-conn-lamp" data-state={lampState} />
-      </span>
-      <div className="ab-connect-meta">
-        <div className="ab-connect-name-line">
-          <b>{displayName}</b>
-          <span className="ab-connect-id">{displayId}</span>
+    <>
+      <div className="ab-connect-status-card" data-state={lampState}>
+        <span className="ab-bot-list-avatar ab-connect-avatar" aria-hidden="true">
+          <b>{Array.from(String(displayName))[0] || '🤖'}</b>
+          {row?.avatar ? (
+            <img
+              key={row.avatar}
+              src={row.avatar}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.hidden = true
+              }}
+            />
+          ) : null}
+          <i className="ab-conn-lamp" data-state={lampState} />
+        </span>
+        <div className="ab-connect-meta">
+          <div className="ab-connect-name-line">
+            <b>{displayName}</b>
+            <span className="ab-connect-id">{displayId}</span>
+          </div>
+          <p className="ab-connect-state-text" role="status" title={statusText}>
+            <i className="ab-conn-lamp-dot" data-state={lampState} aria-hidden="true" />
+            <span>{statusText}</span>
+          </p>
         </div>
-        <p className="ab-connect-state-text" role="status" title={statusText}>
-          <i className="ab-conn-lamp-dot" data-state={lampState} aria-hidden="true" />
-          <span>{statusText}</span>
-        </p>
+        <div className="ab-connect-action">
+          {enabled && (row?.status === 'error' || row?.status === 'offline') ? (
+            <Btn small disabled={retrying} onClick={reconnect}>
+              重试连接
+            </Btn>
+          ) : null}
+        </div>
       </div>
-      <div className="ab-connect-action">
-        {enabled && (row?.status === 'error' || row?.status === 'offline') ? (
-          <Btn small disabled={retrying} onClick={reconnect}>
-            重试连接
-          </Btn>
-        ) : null}
-      </div>
-    </div>
+      {enabled && lampState === 'error' ? (
+        <ConnectionDiagnose st={st} instance={instance} compact />
+      ) : null}
+    </>
   )
 }
 
@@ -497,14 +507,19 @@ function PairNewBot({ instance, selfId, toast, onBoundChange = undefined }) {
   useEffect(() => {
     if (!row || row.status !== 'online') onBoundChange?.(false)
   }, [row?.status])
-  if (row?.status === 'online' && selfId && String(selfId) !== row.selfId)
+  // OneBot 的账号由服务端核对（可填数字 ID、wxid 或昵称），核对不通过不会上线
+  const adapterId = String(instance || '').split('@')[0]
+  const verifiedByServer = Boolean(
+    data?.adapters.find((a) => a.id === adapterId)?.connect?.verifiesAccount,
+  )
+  if (row?.status === 'online' && selfId && !verifiedByServer && String(selfId) !== row.selfId)
     return (
       <p role="alert">{`实际登录的是 ${row.selfId}，与填写的 ${selfId} 不符。请返回修改账号或网关地址。`}</p>
     )
   if (!row || row.status !== 'online')
     return (
       <p role="status">
-        {error || row?.reason || '正在核对登录账号。可以返回修改连接参数，或稍后绑定。'}
+        {error || reasonText(row?.reason) || '正在核对登录账号。可以返回修改连接参数，或稍后绑定。'}
       </p>
     )
   return (
@@ -517,120 +532,6 @@ function PairNewBot({ instance, selfId, toast, onBoundChange = undefined }) {
       reload={load}
       onBoundChange={onBoundChange}
     />
-  )
-}
-
-function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = undefined }) {
-  const [ticket, setTicket] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [copyWindow, setCopyWindow] = useState(false)
-  const copyTimer = useRef(null as ReturnType<typeof setTimeout> | null)
-  const current = owners.filter(
-    (o) => o.platform === row.platform && (o.botId === row.id || (!row.instanceScoped && !o.botId)),
-  )
-  const hasOwner = current.some((o) => (o.role ?? 5) === 5)
-  useEffect(() => {
-    onBoundChange?.(hasOwner)
-  }, [hasOwner])
-  useEffect(
-    () => () => {
-      if (copyTimer.current) clearTimeout(copyTimer.current)
-    },
-    [],
-  )
-  const bind = async () => {
-    setBusy(true)
-    try {
-      const result = await post('/panel/connect/owner', {
-        instance: row.instance,
-        platform: row.platform,
-        botId: row.id,
-        selfId: row.selfId,
-      })
-      if (!result.ok) {
-        toast(result.message, 'err')
-        return
-      }
-      setTicket({ ...result, count: current.length })
-      if (copyTimer.current) clearTimeout(copyTimer.current)
-      setCopyWindow(true)
-      copyTimer.current = setTimeout(() => {
-        copyTimer.current = null
-        setCopyWindow(false)
-      }, 6000)
-      await reload()
-    } finally {
-      setBusy(false)
-    }
-  }
-  // 机器人就是操作者本人的号（微信这类没法单独开号）时走这条：
-  // 扫码登录已经证明所有权，不需要再把验证码发给自己。
-  const bindSelf = async () => {
-    setBusy(true)
-    try {
-      const result = await post('/panel/connect/self-owner', {
-        instance: row.instance,
-        platform: row.platform,
-        botId: row.id,
-      })
-      toast(result.ok ? '已把本机登录账号设为主人' : result.message, result.ok ? 'ok' : 'err')
-      if (result.ok) await reload()
-    } finally {
-      setBusy(false)
-    }
-  }
-  const issued = useRef(false)
-  useEffect(() => {
-    if (auto && !issued.current && !hasOwner) {
-      issued.current = true
-      void bind()
-    }
-  }, [auto, hasOwner])
-  const activeTicket = ticket && ticket.count === current.length && ticket.expires > Date.now()
-  return (
-    <div className="ab-bind-owner">
-      {/* 账号名在左侧已经展示过，这里不再重复，只留身份信息 */}
-      {current.length ? (
-        <span className="ab-bind-tags">
-          {current.map((o) => (
-            <small key={o.userId}>
-              {(o.role === 4 ? '管理员' : '拥有者') + ' · ' + o.userId}
-            </small>
-          ))}
-        </span>
-      ) : null}
-      {activeTicket && (
-        <div className="ab-note" role="status">
-          机器人已上线，请将此验证码私聊发送给机器人以绑定主人（五分钟有效）
-          <code style={{ display: 'block', userSelect: 'all' }}>{ticket.code}</code>
-        </div>
-      )}
-      {hasOwner ? (
-        <small className="ab-muted ab-small">主人可在已放行的会话中授权管理员、管理名单</small>
-      ) : activeTicket && copyWindow ? (
-        <Btn
-          small
-          kind="primary"
-          onClick={() => copy(ticket.code, toast, '验证码已复制，请私聊发送给机器人')}
-        >
-          一键复制
-        </Btn>
-      ) : (
-        <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <Btn small disabled={busy} onClick={bind}>
-            {activeTicket ? '重新生成验证码' : '让好友私聊绑定'}
-          </Btn>
-          <Btn small kind={activeTicket ? 'ghost' : 'primary'} disabled={busy} onClick={bindSelf}>
-            这台就是我的号，直接设为主人
-          </Btn>
-        </div>
-      )}
-      {hasOwner ? null : (
-        <small className="ab-muted">
-          微信/QQ 个人号无法给机器人单独开号时，用右边那个按钮：扫码登录本身即所有权证明。
-        </small>
-      )}
-    </div>
   )
 }
 
@@ -711,86 +612,6 @@ export function AccountCards({ rows, go, right, toast, reload, onAdd }) {
         </button>
       </div>
     </section>
-  )
-}
-
-function BotList({ rows, owners, toast, reload, go }) {
-  const reconnect = async (instance?: string) => {
-    const r = await post('/bots/reconnect', instance ? { instance } : {})
-    toast(r.message, r.ok ? 'ok' : 'err')
-    reload()
-  }
-  if (!rows.length) return <div className="ab-muted ab-small">还没有机器人。</div>
-  return (
-    <div className="ab-list ab-bot-list">
-      {rows.map((row) => {
-        const displayName = row.nickname || accountNumber(row) || row.instance || '未登录'
-        const presence =
-          row.status === 'online'
-            ? 'online'
-            : row.status === 'connecting' || row.status === 'waiting'
-              ? 'connecting'
-              : 'offline'
-        return (
-          <div key={row.instance + ':' + row.platform + ':' + row.id} className="ab-list-row">
-            <span className="ab-account-avatar ab-bot-list-avatar" aria-hidden>
-              <b>{Array.from(String(displayName))[0]}</b>
-              {row.avatar ? (
-                <img
-                  key={row.avatar}
-                  src={row.avatar}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.hidden = true
-                  }}
-                />
-              ) : null}
-              <i className={cx('ab-dot', STATUS_DOT[row.status])} data-presence={presence} />
-            </span>
-            <div className="ab-list-main">
-              <b>{displayName}</b>
-              <span className="ab-muted ab-small">
-                {[row.platform, accountNumber(row) || '未登录', !row.appId && row.instance]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-              {row.reason ? (
-                <span className="ab-small" style={{ color: 'var(--ab-err)' }}>
-                  {row.reason}
-                </span>
-              ) : null}
-            </div>
-            <span className="ab-small">{STATUS_TEXT[row.status] || row.status}</span>
-            {row.status === 'online' && row.instance !== sandboxAdapterId ? (
-              <BindOwner row={row} owners={owners} toast={toast} reload={reload} />
-            ) : null}
-            <Btn
-              small
-              kind="danger"
-              onClick={async () => {
-                if (!(await confirmAction('删除机器人 ' + row.instance + ' 并断开该连接？'))) return
-                const result = await post('/panel/connect/remove', { instance: row.instance })
-                toast(result.ok ? '机器人已移除' : result.message, result.ok ? 'ok' : 'err')
-                if (result.ok) await reload()
-              }}
-            >
-              删除机器人
-            </Btn>
-            {row.status !== 'online' && row.instance && (
-              <Btn small onClick={() => go('ext:' + row.instance)}>
-                编辑连接参数
-              </Btn>
-            )}
-            {row.status !== 'online' && row.instance ? (
-              <Btn small kind="ghost" onClick={() => reconnect(row.instance)}>
-                重连
-              </Btn>
-            ) : null}
-          </div>
-        )
-      })}
-    </div>
   )
 }
 
@@ -918,6 +739,7 @@ export function Bots({ toast, st, go, reloadAccounts }) {
         ) : (
           <BotList
             go={go}
+            st={st}
             rows={data.connections.filter(
               (row) => isAccountEnabled(row) && row.instance !== sandboxAdapterId,
             )}

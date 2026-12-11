@@ -17,6 +17,7 @@ export const usage =
 export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
+export const connect = { label: 'Telegram Bot API' }
 export const config = Schema.object({
   token: Schema.string().role('secret').required().description('从 BotFather 获取的 Bot Token'),
   pollingTimeout: Schema.natural()

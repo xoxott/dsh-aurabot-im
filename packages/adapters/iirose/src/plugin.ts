@@ -16,6 +16,7 @@ export const usage =
 export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
+export const connect = { label: '蔷薇花园' }
 export const config = Schema.object({
   usename: Schema.string().required().description('蔷薇花园用户名'),
   uid: Schema.string().required().description('账号 UID'),

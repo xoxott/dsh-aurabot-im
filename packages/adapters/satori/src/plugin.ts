@@ -8,6 +8,16 @@ export const kind = 'adapter'
 export const reusable = true
 
 export const name = 'adapter-satori'
+// Satori 服务端把经 OneBot 接入的 QQ 号报告成 onebot 平台
+export const connect = {
+  label: 'Satori 协议',
+  accountPicker: {
+    path: '/panel/satori/logins',
+    fields: ['loginPlatform', 'selfId'],
+    needs: ['endpoint'],
+    platformAliases: { qq: ['qq', 'onebot'] },
+  },
+}
 export const usage = '填写 Satori 服务地址和访问令牌，选择要接入的平台和登录账号。'
 export const config = Schema.object({
   endpoint: Schema.string()

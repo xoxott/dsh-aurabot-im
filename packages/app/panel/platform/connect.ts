@@ -1,14 +1,10 @@
 import { oneBotAccountId } from '../../../../src/core/config/state/onebot.ts'
 import { pruneBotOverridesForAdapter } from '../../../../src/core/config/bot-overrides.ts'
 import { type OwnerPairing } from '../../../../src/core/bot/owner-pairing.ts'
-import { discoverSatoriLogins, satoriEndpoints } from '../../../adapters/satori/src/client.ts'
 import { listPersonas } from '../../../../src/persona/personas.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, rmSync } from 'node:fs'
-import { accountSessionFile } from './bilibili-session.ts'
-import { writeSession } from '../../../adapters/bilibili/src/session.ts'
-import { biliQrFailureMessage, startBiliQr } from '../../../adapters/bilibili/src/qr.ts'
-import { qqScanSessions } from '../../../adapters/qq/qq-official/src/qr.ts'
+import { connectHooks, type ConnectHooks, type ScanSessions } from './connect-hooks/index.ts'
 import { redact } from '../../../../src/core/support/log/redact.ts'
 import { sandboxAdapterId } from '../../../../src/core/bot/sandbox.ts'
 import { isDeepStrictEqual } from 'node:util'
@@ -25,8 +21,9 @@ import {
 import { INSTANCE_RE, instanceKey } from '../../../../src/core/module/loader.ts'
 type Data = Record<string, unknown>
 interface Options {
-  biliScans?: ReturnType<typeof qqScanSessions>
-  qqScans?: ReturnType<typeof qqScanSessions>
+  biliScans?: ScanSessions
+  qqScans?: ScanSessions
+  hooks?: ConnectHooks[]
   pairing?: OwnerPairing
   http: ReturnType<typeof createHttp>
   mods: ReturnType<typeof createModules>
@@ -49,9 +46,11 @@ export function registerConnectionRoutes({
   getConfig,
   setConfig,
   onReloadError,
-  qqScans = qqScanSessions(),
-  biliScans = qqScanSessions(startBiliQr, biliQrFailureMessage),
+  qqScans,
+  biliScans,
+  hooks = connectHooks({ qqScans, biliScans }),
 }: Options) {
+  const hookOf = (id: unknown) => hooks.find((hook) => hook.adapterId === id)
   let catalogRevision = -1
   let catalog: ReturnType<typeof mods.adapterCatalog.list> = []
   function connections() {
@@ -92,8 +91,9 @@ export function registerConnectionRoutes({
         configured.add(instance)
         if (enabled === false || item.enabled === false) disabled.add(instance)
         const settings = record(item.config)
-        if (adapter.id === 'adapter-qq-official' && settings.appId)
-          appIds.set(instance, String(settings.appId))
+        const accountField = hookOf(adapter.id)?.accountField
+        if (accountField && settings[accountField])
+          appIds.set(instance, String(settings[accountField]))
         const platform = String(
           settings.platform || base.platform || adapter.platforms.find((p) => p !== '*') || '',
         )
@@ -133,52 +133,20 @@ export function registerConnectionRoutes({
       }
     })
   }
-  /**
-   * 连接成功后把网关上报的真实账号回填到配置的 selfId。
-   *
-   * 之前这个字段一直是空的，界面上"标题写着 wxid_xxx，输入框却空着"，
-   * 而且 expectedAccount 为空时不做账号核对——换号了也察觉不到。
-   * 只在为空时填一次，幂等；有值时绝不覆盖（用户可能故意填了别的）。
-   */
-  function fillSelfId(rows: ReturnType<typeof connections>) {
-    const cfg = getConfig()
-    const patch: Record<string, unknown> = {}
-    for (const row of rows) {
-      if (!row?.selfId || row.instance === sandboxAdapterId) continue
-      const current = record(cfg.ext?.[row.instance])
-      if (String(current.selfId ?? '').trim()) continue
-      // 优先写微信号（人看得懂），拿不到才退回数字 selfId；
-      // 适配器核对时三种写法都认。
-      const friendly = String((row as { wxid?: string }).wxid || '').trim()
-      patch[row.instance] = { ...current, selfId: friendly || String(row.selfId) }
-    }
-    if (!Object.keys(patch).length) return
-    try {
-      setConfig({ ...cfg, ext: { ...cfg.ext, ...patch } as typeof cfg.ext })
-    } catch {
-      // 回填失败不影响展示
-    }
-  }
-
-  http.route('/panel/connections', () => {
-    const rows = connections()
-    fillSelfId(rows)
-    return { ok: true, connections: rows }
-  })
-  const scanRoutes = [
-    {
-      path: '/panel/qq-official/scan',
-      adapterId: 'adapter-qq-official',
-      platform: 'qq',
-      scans: qqScans,
-    },
-    {
-      path: '/panel/bilibili/scan',
-      adapterId: 'adapter-bilibili',
-      platform: 'bilibili',
-      scans: biliScans,
-    },
-  ]
+  // 只读：写配置会触发适配器重载，机器人会短暂掉线
+  http.route('/panel/connections', () => ({ ok: true, connections: connections() }))
+  const scanRoutes = hooks.flatMap((hook) =>
+    hook.scan
+      ? [
+          {
+            path: hook.scan.path,
+            adapterId: hook.adapterId,
+            platform: hook.scan.platform,
+            scans: hook.scan.sessions,
+          },
+        ]
+      : [],
+  )
   for (const { path, adapterId, platform, scans } of scanRoutes)
     http.route(path, async (req) => {
       if (req.method !== 'POST') return fail('请使用 POST')
@@ -232,40 +200,21 @@ export function registerConnectionRoutes({
       connections: connections(),
     }
   })
-  http.route('/panel/satori/logins', async (req) => {
-    if (req.method !== 'POST') return fail('请使用 POST')
-    const { endpoint, token, instance } = record(await http.readBody(req))
-    if (typeof endpoint !== 'string' || !endpoint.trim()) return fail('请先填写 Satori 服务地址')
-    let credential = typeof token === 'string' ? token : ''
-    try {
-      if (!credential && instance && token !== null) {
-        const [id, suffix] = String(instance).split('@')
-        if (id !== 'adapter-satori') return fail('实例无效')
-        const saved = instanceSettings(
-          getConfig().ext[id],
-          [{ key: 'token', type: 'password' }],
-          suffix,
-        )
-        if (
-          typeof saved.token === 'string' &&
-          typeof saved.endpoint === 'string' &&
-          satoriEndpoints(saved.endpoint).ws === satoriEndpoints(endpoint).ws
-        )
-          credential = saved.token
-      }
-      return { ok: true, logins: await discoverSatoriLogins(endpoint, credential) }
-    } catch {
-      return fail('无法读取登录账号，请检查服务地址、访问令牌和服务端连接。')
-    }
-  })
-  http.route('/panel/adapter-form', async (req) => {
-    const { adapterId } = record(await http.readBody(req))
-    const adapter = mods.adapterCatalog.list().find((entry) => entry.id === adapterId)
-    if (!adapter) return fail('请选择已安装的平台适配器')
-    const { validate, normalize, ...form } = adapter
-    const settings = publicPluginSettings(getConfig().ext, new Map([[adapter.id, adapter.fields]]))
-    return { ok: true, adapter: { ...form, settings: settings[adapter.id] ?? {} } }
-  })
+  for (const hook of hooks)
+    for (const [path, handle] of Object.entries(hook.routes || {}))
+      http.route(path, async (req) => {
+        if (req.method !== 'POST') return fail('请使用 POST')
+        return handle(record(await http.readBody(req)), (instance, fields) => {
+          const [id, suffix, extra] = String(instance).split('@')
+          if (
+            id !== hook.adapterId ||
+            extra !== undefined ||
+            (suffix !== undefined && !INSTANCE_RE.test(suffix))
+          )
+            return null
+          return instanceSettings(getConfig().ext[id], fields, suffix)
+        })
+      })
   http.route('/panel/connect/remove', async (req) => {
     if (req.method !== 'POST') return fail('请使用 POST')
     const { instance } = record(await http.readBody(req))
@@ -354,11 +303,13 @@ export function registerConnectionRoutes({
     })
     mods.disposeBotScopes?.({ adapterInstance: instance, matchesScope: removedScope })
     void botProfiles?.remove(instance)
-    if (id === 'adapter-bilibili') {
-      const uid = suffix
-        ? (record(rows.find((r) => String(r.id ?? r.name) === suffix)?.config).selfId ?? old.selfId)
-        : old.selfId
-      if (uid) rmSync(accountSessionFile(suffix || '', String(uid)), { force: true })
+    const sessionFile = hookOf(id)?.sessionFile
+    if (sessionFile) {
+      const settings = suffix
+        ? { ...old, ...record(rows.find((r) => String(r.id ?? r.name) === suffix)?.config) }
+        : old
+      const file = sessionFile(suffix || '', settings)
+      if (file) rmSync(file, { force: true })
     }
     await mods.sync()
     return { ok: true }
@@ -475,20 +426,10 @@ export function registerConnectionRoutes({
     )
       return fail('适配器配置应为对象')
     const input = { ...record(body.settings) }
-    let sessionCookie: string | undefined
-    if (
-      id === 'adapter-bilibili' &&
-      (Object.hasOwn(input, 'cookie') || Object.hasOwn(input, 'selfId'))
-    )
-      return fail('请通过扫码设置哔哩哔哩登录账号')
-    if (
-      body.phase !== 'persona' &&
-      body.newAccount === true &&
-      id === 'adapter-onebot' &&
-      !body.scanTicket &&
-      !/^\d+$/.test(String(input.selfId || '').trim())
-    )
-      return fail('请填写用于核对网关的机器人账号')
+    const hook = hookOf(id)
+    let sessionSecret = ''
+    const rejected = hook?.rejectInput?.(input)
+    if (rejected) return fail(rejected)
     const keys = new Set(adapter.fields.map((f) => f.key))
     if (Object.keys(input).some((key) => !keys.has(key))) return fail('含有适配器未声明的配置项')
     if (keys.has('platform')) input.platform = platform
@@ -552,38 +493,22 @@ export function registerConnectionRoutes({
         return fail('扫码会话与适配器不匹配')
       const credential = route.scans.credentials(body.scanTicket, requestId)
       if (!credential) return fail('扫码授权尚未完成或已过期，请返回重新扫码')
-      if (id === 'adapter-bilibili' && 'appId' in credential) {
-        input.selfId = credential.appId
-        sessionCookie = credential.clientSecret
-      } else Object.assign(input, credential)
+      const apply = hook?.scan?.apply
+      if (apply) sessionSecret = apply(input, credential) || ''
+      else Object.assign(input, credential)
     }
-    if (id === 'adapter-bilibili' && body.newAccount === true) {
-      if (!body.scanTicket) return fail('请使用哔哩哔哩手机端扫码接入账号')
-      const uid = String(input.selfId)
-      if (
-        ((!revising || instance) && !cfg.modules[id]?.baseDisabled && String(old.selfId) === uid) ||
-        rows.some((row) => row.id !== instance && String(record(row.config).selfId) === uid)
-      )
-        return fail('这个 UID 已有机器人实例')
-    }
-    if (id === 'adapter-qq-official' && body.newAccount === true) {
-      const appId = String(input.appId || '').trim()
-      if (!/^\d{1,40}$/.test(appId)) return fail('请填写数字格式的机器人 AppID')
-      input.appId = appId
-      if (
-        revising &&
-        instance &&
-        String(record(rows.find((r) => r.id === instance)?.config).appId) !== appId
-      )
-        return fail('更换机器人 AppID 请另行添加账号')
-      if (!revising) {
-        if (
-          (!cfg.modules[id]?.baseDisabled && String(old.appId) === appId) ||
-          rows.some((r) => String(record(r.config).appId) === appId)
-        )
-          return fail('这个 AppID 已有机器人实例，请在机器人账号中管理')
-        instance = appId
-      }
+    if (body.newAccount === true && hook?.prepareNew) {
+      const prepared = hook.prepareNew({
+        input,
+        base: old,
+        rows,
+        instance,
+        revising,
+        baseDisabled: Boolean(cfg.modules[id]?.baseDisabled),
+        scanned: Boolean(body.scanTicket),
+      })
+      if (typeof prepared === 'string') return fail(prepared)
+      if (prepared) instance = prepared.instance
     }
     if (body.newAccount === true && !revising && (baseTaken || rows.length > 0)) {
       if (!adapter.reusable) return fail('此适配器只支持一个账号')
@@ -609,7 +534,7 @@ export function registerConnectionRoutes({
       : input
     const moduleSwitch = {
       enabled: true,
-      ...(instance && id === 'adapter-qq-official' && !old.appId && { baseDisabled: true }),
+      ...(instance && hook?.disableBase?.(old) && { baseDisabled: true }),
       ...(!instance && {
         baseDisabled: false,
         ...(typeof requestId === 'string' && { baseCreationId: requestId }),
@@ -645,9 +570,9 @@ export function registerConnectionRoutes({
         }
       }
     }
-    const file = sessionCookie && accountSessionFile(instance || '', String(input.selfId))
+    const file = sessionSecret && hook?.sessionFile ? hook.sessionFile(instance || '', input) : ''
     const newFile = file && !existsSync(file)
-    if (file) writeSession(file, sessionCookie)
+    if (file) hook.writeSession?.(file, sessionSecret)
     try {
       if (!isDeepStrictEqual(cfg, next)) setConfig(next)
       else if (file || connections().some((row) => row.instance === key && row.status === 'error'))
@@ -657,9 +582,8 @@ export function registerConnectionRoutes({
       throw error
     }
     if (file && revising) {
-      const previousUid = instance ? record(row?.config).selfId : old.selfId
-      if (previousUid && previousUid !== input.selfId)
-        rmSync(accountSessionFile(instance || '', String(previousUid)), { force: true })
+      const previous = hook.sessionFile(instance || '', instance ? record(row?.config) : old)
+      if (previous && previous !== file) rmSync(previous, { force: true })
     }
 
     if (typeof body.scanTicket === 'string' && body.phase !== 'connect')

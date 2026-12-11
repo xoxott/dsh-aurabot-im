@@ -274,6 +274,7 @@ export function namedModuleDef(mod) {
     tab: mod.tab,
     navGroup: mod.navGroup,
     platforms: mod.platforms,
+    connect: mod.connect,
     config: mod.config ?? mod.Config,
     capabilities: mod.capabilities,
     inject: mod.inject,

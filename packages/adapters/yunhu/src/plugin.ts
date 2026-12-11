@@ -12,6 +12,7 @@ export const usage =
 export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
+export const connect = { label: '云湖' }
 export const config = Schema.object({
   token: Schema.string().required().role('secret'),
   type: Schema.union(['websocket', 'webhook']).default('websocket'),

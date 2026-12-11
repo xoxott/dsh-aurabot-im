@@ -17,7 +17,7 @@ import {
   schemaToField,
   schemaToSettings,
 } from '../../../src/core/config/shape/schema.ts'
-import { SatoriAccount } from '../overview/satori-account.ts'
+import { AccountPicker } from '../../core/ui/AccountPicker.tsx'
 import { SchemaField, fieldVisible } from './schema-field.ts'
 import React, { useState, useEffect, useRef } from '../../core/ui/react.ts'
 import { API, get, panelGet, post } from '../../core/api/api.ts'
@@ -1003,7 +1003,7 @@ function ExtPanel({
 
 function installedField(moduleId, field) {
   if (moduleId !== 'shangxueink/qzone' || field.role) return field
-  const legacyRoles = { botId: 'qq-bot', windowStart: 'time', windowEnd: 'time' }
+  const legacyRoles = { botId: 'bot', windowStart: 'time', windowEnd: 'time' }
   return legacyRoles[field.key] ? { ...field, role: legacyRoles[field.key] } : field
 }
 
@@ -1147,8 +1147,9 @@ function ExtPage({
             />
           )}
         />
-        {m.id === 'adapter-satori' && (
-          <SatoriAccount
+        {m.connect?.accountPicker && (
+          <AccountPicker
+            picker={m.connect.accountPicker}
             settings={{ ...values, token: item.config?.token }}
             instance={m.id + '@' + instance}
             change={(changes) => patch({ config: { ...item.config, ...changes } })}
@@ -1215,8 +1216,13 @@ function ExtPage({
             savedFlags={activeBot ? savedBotOverride : effectiveSavedSettings}
             render={field}
           />
-          {m.id === 'adapter-satori' && (
-            <SatoriAccount settings={draftSettings} instance={m.id} change={setSettings} />
+          {m.connect?.accountPicker && (
+            <AccountPicker
+              picker={m.connect.accountPicker}
+              settings={draftSettings}
+              instance={m.id}
+              change={setSettings}
+            />
           )}
           {(m.errors || []).length ? (
             <div className="ab-note err" style={{ marginTop: 8 }}>

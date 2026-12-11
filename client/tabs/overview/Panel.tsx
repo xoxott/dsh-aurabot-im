@@ -634,7 +634,7 @@ function Stage({ st, version, go, runState, toggleRuntime }) {
             <div className="ab-stage-who">
               <span className="ab-stage-eyebrow">
                 {row
-                  ? [botPlatformLabel(row), accountName(row, rows)]
+                  ? [botPlatformLabel(row, st.modules), accountName(row, rows)]
                       .filter(Boolean)
                       .join(' · ')
                   : version

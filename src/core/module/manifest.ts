@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { validDependencies, type Dependencies } from './dependency-declaration.ts'
 import type { SettingsField } from '../config/shape/schema.ts'
+import { adapterConnect, type AdapterConnect } from './adapter-connect.ts'
 
 export interface ModuleManifest {
   configSections?: Array<{ title: string; fields: string[] }>
@@ -30,6 +31,7 @@ export interface ModuleManifest {
   panel: string
 
   reloadOnConfig: boolean
+  connect?: AdapterConnect
 
   entry: string
   dir: string
@@ -170,6 +172,7 @@ export function readManifest(dir: string, options: { id?: string } = {}): Manife
         : [],
       panel: str(aurabot.panel, str(pkg.dsh?.client?.panel, DEFAULT_PANEL)),
       reloadOnConfig: aurabot.reloadOnConfig === true,
+      connect: aurabot.kind === 'adapter' ? adapterConnect(aurabot.connect) : undefined,
       entry,
       dir,
     }

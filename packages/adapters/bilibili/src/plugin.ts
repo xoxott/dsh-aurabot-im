@@ -16,6 +16,10 @@ export const usage = '在控制台扫码登录哔哩哔哩账号，再设置消�
 export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
+export const connect = {
+  label: '哔哩哔哩私信',
+  scan: { path: '/panel/bilibili/scan', provider: '哔哩哔哩' },
+}
 export const config = Schema.object({
   selfId: Schema.string().hidden().description('扫码登录的 UID'),
   pollInterval: Schema.number().min(1000).max(60000).default(3000),

@@ -10,6 +10,16 @@ export const STATUS_TEXT: Record<string, string> = {
   waiting: '等待连接',
   disabled: '已停用',
 }
+/** 适配器上报的原始断线原因（英文状态码）转成人话，其它原因原样返回 */
+const REASON_TEXT: Record<string, string> = {
+  disconnected: '连接已断开，正在自动重连',
+  stopped: '连接已停止',
+  unconfigured: '还没填连接地址',
+  listening: '正在等网关连进来',
+  connecting: '正在连接',
+}
+export const reasonText = (reason?: string) => (reason ? REASON_TEXT[reason.trim()] || reason : '')
+
 export const STATUS_DOT: Record<string, string> = {
   online: 'ok',
   connecting: 'warn',
@@ -23,16 +33,6 @@ export function isAccountEnabled(row: {
   adapterEnabled?: boolean
 }) {
   return row.enabled !== false && row.stage !== 'disabled' && row.adapterEnabled !== false
-}
-
-const protocolLabels: Record<string, string> = {
-  'adapter-onebot': 'OneBot v11',
-  'adapter-qq-official': 'QQ 官方开放平台',
-  'adapter-yunhu': '云湖',
-  'adapter-iirose': '蔷薇花园',
-  'adapter-bilibili': '哔哩哔哩私信',
-  'adapter-satori': 'Satori 协议',
-  'adapter-telegram': 'Telegram Bot API',
 }
 
 const platformLabels: Record<string, string> = {
@@ -50,22 +50,27 @@ export function platformLabel(id: string) {
   return platformLabels[id] || id
 }
 
+type AdapterLike = { id: string; name?: string; connect?: { label?: string } }
+
+/** 适配器在 connect.label 里声明的协议名，没声明就用模块名 */
+export function adapterLabel(adapter: AdapterLike) {
+  return adapter.connect?.label || adapter.name || adapter.id
+}
+
 /**
  * 机器人所属平台的展示名。
  *
- * 优先用「适配器协议名」而不是 platform 字段：
- * adapter-onebot 实现的是 OneBot 11 通用协议，接上微信网关时 platform 仍是 'qq'，
- * 直接展示 platform 会让人误以为这是 QQ 账号。有 instanceId 时以它为准。
+ * 优先用适配器声明的协议名：同一个协议适配器可能接着不同的聊天网络，
+ * 直接展示 platform 字段会误导。找不到适配器时再退回平台名。
  */
-export function botPlatformLabel(row: { platform?: string; instanceId?: string } | undefined) {
+export function botPlatformLabel(
+  row: { platform?: string; instanceId?: string } | undefined,
+  adapters: AdapterLike[] = [],
+) {
   if (!row) return ''
-  const byAdapter = protocolLabels[String(row.instanceId || '')]
-  if (byAdapter) return byAdapter
-  return platformLabel(String(row.platform || ''))
-}
-
-export function adapterLabel(adapter: { id: string; name: string }) {
-  return protocolLabels[adapter.id] || adapter.name
+  const base = String(row.instanceId || '').split('@')[0]
+  const adapter = base ? adapters.find((a) => a.id === base) : undefined
+  return adapter?.connect?.label || platformLabel(String(row.platform || ''))
 }
 
 type BotIdentity = { nickname?: string; selfId?: string; appId?: string }

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { withAuraToolPrefix } from '../../../tools/index.ts'
 import type { ModuleDef, ModuleRecord, ModuleError, UserModule } from '../loader.ts'
+import { adapterConnect } from '../adapter-connect.ts'
 
 interface CatalogOptions {
   installedDefinition: (id: string, source?: UserModule) => ModuleDef
@@ -108,6 +109,7 @@ export function createModuleCatalog({
           navigationKind: (b ? def.kind : u?.manifest?.kind) || 'plugin',
           ...health(id, def.kind),
           reusable: Boolean(def.reusable),
+          connect: def.kind === 'adapter' ? adapterConnect(def.connect) : undefined,
           botScoped: def.botScoped !== false,
           databaseBackend:
             typeof def.openDatabaseBackend === 'function' || id === 'shangxueink/database-jsonl',
