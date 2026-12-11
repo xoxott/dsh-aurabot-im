@@ -35,6 +35,8 @@ interface ConnectionInfo {
   platform: string
   id: string
   selfId: string
+  /** 更好认的账号标识（如微信号），面板副标题优先于数字 selfId */
+  appId?: string
   nickname?: string
   avatar?: string
   status: string
@@ -287,6 +289,9 @@ export class AdapterRegistry {
   connections(): ConnectionInfo[] {
     const online = [...this.entries.values()].map(({ instance, platform, bot, reason }) => {
       const user = bot.user
+      const raw = (user?.raw || {}) as { wxid?: unknown; alias?: unknown }
+      const account = String(raw.alias || raw.wxid || '').trim()
+      const selfId = String(bot.selfId || '')
       return {
         nickname: user?.nick || user?.name,
         avatar: user?.avatar,
@@ -294,7 +299,8 @@ export class AdapterRegistry {
         instance: instance || '',
         platform,
         id: bot.id,
-        selfId: bot.selfId,
+        selfId,
+        ...(account && account !== selfId ? { appId: account } : {}),
         status: bot.status,
         ...(reason && { reason }),
       }

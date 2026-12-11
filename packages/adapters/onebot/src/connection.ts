@@ -34,7 +34,7 @@ export function createOneBotConnection(options: ConnectionOptions) {
   let verified = false
   let accountOnline = false
   let wrongAccount = ''
-  let login = { uin: '', nickname: '' }
+  let login = { uin: '', nickname: '', wxid: '' }
   let pending: unknown[] = []
 
   function buffer(event: unknown) {
@@ -103,7 +103,7 @@ export function createOneBotConnection(options: ConnectionOptions) {
         const wasOnline = verified && accountOnline
         verified = false
         accountOnline = false
-        login = { uin: '', nickname: '' }
+        login = { uin: '', nickname: '', wxid: '' }
         bot.markOffline(state)
         if (wasOnline) options.onOffline(bot, state)
       }
@@ -207,10 +207,11 @@ export function createOneBotConnection(options: ConnectionOptions) {
       return
     }
     boundAccount = uin
-    login = { uin, nickname: info.nickname || '' }
+    const wxid = String(info?.wxid ?? '').trim()
+    login = { uin, nickname: info.nickname || '', wxid }
     wrongAccount = ''
     verified = true
-    bot.setSelfId(uin, info.nickname)
+    bot.setSelfId(uin, info.nickname, wxid)
     startHealthPoll(current)
     goOnline(current)
     if (current === generation) await options.onReady?.()

@@ -90,6 +90,8 @@ export class OneBotBot extends Bot {
   readonly expandForwards: ReturnType<typeof createForwardExpansion>
   private readonly connected: () => boolean
   private nickname?: string
+  /** 真实微信号 / 配置的账号标识，面板副标题用（比数字 user_id 好认） */
+  private accountId?: string
   private self: string
   private readonly key: string
   private readonly imageByPath: boolean
@@ -143,13 +145,19 @@ export class OneBotBot extends Bot {
     return {
       id,
       name: this.nickname,
+      nick: this.nickname,
       avatar: avatarOf(id),
+      raw: this.accountId ? { wxid: this.accountId } : undefined,
     }
   }
 
-  setSelfId(selfId: string, nickname?: string): void {
+  setSelfId(selfId: string, nickname?: string, accountId?: string): void {
     this.nickname = nickname
     this.self = String(selfId)
+    if (accountId !== undefined) {
+      const account = String(accountId || '').trim()
+      this.accountId = account && account !== String(selfId) ? account : undefined
+    }
   }
 
   markOnline(): void {
@@ -226,7 +234,13 @@ export class OneBotBot extends Bot {
     const info = await this.callApi('get_login_info')
     if (generation !== this.loginGeneration) throw new BotStateError(this, 'getSelf')
     const id = String(info?.user_id ?? this.selfId)
-    if (id) this.setSelfId(id, info?.nickname ?? (id === this.selfId ? this.nickname : undefined))
+    const account = String(info?.wxid ?? info?.alias ?? '').trim()
+    if (id)
+      this.setSelfId(
+        id,
+        info?.nickname ?? (id === this.selfId ? this.nickname : undefined),
+        account || this.accountId,
+      )
     return { ...this.user, raw: info }
   }
 

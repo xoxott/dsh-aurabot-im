@@ -91,9 +91,11 @@ export function registerConnectionRoutes({
         configured.add(instance)
         if (enabled === false || item.enabled === false) disabled.add(instance)
         const settings = record(item.config)
-        const accountField = hookOf(adapter.id)?.accountField
+        // 优先 hook 指定字段（QQ appId），否则用适配器 connect.account（OneBot selfId）
+        const accountField = hookOf(adapter.id)?.accountField || adapter.connect?.account
         if (accountField && settings[accountField])
           appIds.set(instance, String(settings[accountField]))
+        // 在线连接带来的 wxid 已在 row.appId；配置里的账号作离线时的展示兜底
         const platform = String(
           settings.platform || base.platform || adapter.platforms.find((p) => p !== '*') || '',
         )
@@ -119,13 +121,17 @@ export function registerConnectionRoutes({
       const platform = row.platform || cached?.platform || ''
       const nickname = row.nickname || cached?.name || undefined
       const avatar = row.avatar || cached?.avatar || undefined
+      const displayAppId = appId || row.appId
       return {
         ...row,
         platform,
         selfId,
         ...(nickname ? { nickname } : {}),
         ...(avatar ? { avatar } : {}),
-        ...(appId && { appId, nickname: nickname === selfId ? undefined : nickname }),
+        ...(displayAppId && {
+          appId: displayAppId,
+          nickname: nickname === selfId || nickname === displayAppId ? undefined : nickname,
+        }),
         instanceScoped:
           cfg.modules[row.instance.split('@')[0]]?.instanceBotIds?.includes(row.instance) === true,
         adapterEnabled: !disabled.has(row.instance),

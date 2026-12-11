@@ -6,6 +6,8 @@ interface MessageEvent {
   message_type: 'group' | 'private'
   user_id: string | number
   group_id?: string | number
+  /** 部分网关会在群消息里带群名，有则写入身份目录 */
+  group_name?: string
   message: unknown
   message_id?: string | number
   time?: number
@@ -32,6 +34,7 @@ export function isMessageEvent(event: unknown): event is MessageEvent {
 export function inboundOf(event: MessageEvent): InboundMessage {
   const userId = String(event.user_id)
   const groupId = event.message_type === 'group' ? String(event.group_id) : undefined
+  const groupName = String(event.group_name || '').trim()
   return {
     type: event.message_type,
     userId,
@@ -39,6 +42,9 @@ export function inboundOf(event: MessageEvent): InboundMessage {
     guildId: groupId,
     // 微信：优先备注/昵称，并附微信号或 wxid，避免会话列表只剩数字哈希
     userName: contactDisplayName(event.sender, userId),
+    ...(groupId && groupName && groupName !== groupId
+      ? { channelName: groupName, guildName: groupName }
+      : {}),
     messageId: event.message_id == null ? undefined : String(event.message_id),
     timestamp: event.time ? event.time * 1000 : undefined,
     elements: fromOneBot(event.message),

@@ -56,3 +56,16 @@ test('历史消息 mapMessage：同样走 contactDisplayName', () => {
   )
   assert.equal(msg.userName, '温 · wxid_ahua')
 })
+
+test('入站群消息：有 group_name 时写入 channelName', () => {
+  const msg = inboundOf({
+    message_type: 'group',
+    user_id: 1,
+    group_id: 999,
+    group_name: '测试群',
+    message: 'hi',
+    sender: { nickname: '甲' },
+  })
+  assert.equal(msg.channelName, '测试群')
+  assert.equal(msg.guildName, '测试群')
+})

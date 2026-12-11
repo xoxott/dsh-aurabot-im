@@ -120,7 +120,9 @@ export const config = Schema.intersect([
     }),
   ]),
   Schema.object({
-    wsToken: Schema.string().role('secret').description('WebSocket 访问令牌'),
+    wsToken: Schema.string()
+      .role('secret')
+      .description('WebSocket 访问令牌。修改后机器人会自动重连；令牌错误会离线，请与网关保持一致'),
     httpEnabled: Schema.boolean().default(false).description('使用 HTTP 接口'),
     httpUrl: Schema.string()
       .default('http://127.0.0.1:3000')

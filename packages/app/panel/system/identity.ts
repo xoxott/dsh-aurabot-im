@@ -109,7 +109,7 @@ export function registerIdentityRoutes(
       limit,
       offset,
     )
-    if (table !== 'users' || !bots) return { ok: true, ...listed }
+    if (!bots) return { ok: true, ...listed }
 
     const groups = new Map<string, typeof listed.rows>()
     for (const row of listed.rows) {
@@ -118,14 +118,33 @@ export function registerIdentityRoutes(
       bucket.push(row)
       groups.set(key, bucket)
     }
+
+    async function guildLabels(platform: string, botId: string): Promise<Map<string, Label>> {
+      const byId = new Map<string, Label>()
+      const bot = bots?.get(botId, platform)
+      if (bot?.status !== 'online') return byId
+      try {
+        const guilds = await bot.getGuildList()
+        for (const g of guilds) {
+          const name = String(g.name || '').trim()
+          const clean = name && name !== String(g.id) && !name.includes('@chatroom') ? name : ''
+          if (clean) byId.set(String(g.id), { name: clean })
+        }
+      } catch {
+        // 群列表暂不可用时保留目录原值
+      }
+      return byId
+    }
+
     const enriched = await Promise.all(
       [...groups.entries()].map(async ([key, rows]) => {
         const [platform, botId] = key.split('\0')
-        const labels = await labelsFor(platform, botId)
+        const labels =
+          table === 'users' ? await labelsFor(platform, botId) : await guildLabels(platform, botId)
         return rows.map((row) => {
           const label = labels.get(row.id)
-          if (!label) return { ...row, account: '' }
-          const sk = row.platform + '\0' + row.botId + '\0' + row.id
+          if (!label) return table === 'users' ? { ...row, account: '' } : row
+          const sk = table + '\0' + row.platform + '\0' + row.botId + '\0' + row.id
           if (bareIdName(row.name, row.id) && label.name && !relabelOnce.has(sk)) {
             relabelOnce.add(sk)
             void directory
@@ -142,7 +161,7 @@ export function registerIdentityRoutes(
             ...row,
             name: bareIdName(row.name, row.id) ? label.name || row.name : row.name,
             nickname: row.nickname || label.nickname || '',
-            account: label.account || '',
+            ...(table === 'users' ? { account: label.account || '' } : {}),
           }
         })
       }),

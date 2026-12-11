@@ -172,7 +172,12 @@ function PrivatePermissions({ st, toast, reload }) {
   ]
   const ids = [...new Set(saved.flat().map(String))].filter((id) => !owners.has(id))
   const names = new Map<string, string>(
-    friends.map(({ id, name }): [string, string] => [String(id), String(name)]),
+    friends
+      .filter(
+        (row: { id: string; name?: string; resolved?: boolean }) =>
+          row.resolved !== false && row.name && String(row.name) !== String(row.id),
+      )
+      .map(({ id, name }): [string, string] => [String(id), String(name)]),
   )
   const q = query.trim().toLowerCase()
   const matching = [...new Set([...ids, ...names.keys()])].filter(

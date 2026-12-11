@@ -203,10 +203,17 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择要读取好友的机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      const friends = (await bot.getFriendList()).map((user) => ({
-        id: user.id,
-        name: user.name || user.nick || user.id,
-      }))
+      const friends = (await bot.getFriendList()).map((user) => {
+        const raw = (user.raw || {}) as { remark?: unknown; nickname?: unknown }
+        const remark = String(raw.remark ?? '').trim()
+        const nick = String(raw.nickname ?? user.nick ?? '').trim()
+        const resolved = Boolean(remark || nick)
+        return {
+          id: user.id,
+          name: resolved ? displayName(remark, nick, user.id) : user.id,
+          resolved,
+        }
+      })
       return { ok: true, platform: bot.platform, botId: bot.id, friends }
     } catch (error) {
       return { ok: false, message: '读取好友失败：' + (error.message || String(error)) }

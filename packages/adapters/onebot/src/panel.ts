@@ -48,7 +48,13 @@ export function oneBotState(
     state,
     verified,
     accountOnline: Boolean(connection?.accountOnline),
-    login: verified ? { uin: connection!.login.uin, nickname: connection!.login.nickname } : null,
+    login: verified
+      ? {
+          uin: connection!.login.uin,
+          nickname: connection!.login.nickname,
+          ...(connection!.login.wxid ? { wxid: connection!.login.wxid } : {}),
+        }
+      : null,
     wrongAccount: connection?.wrongAccount ?? '',
     endpoint: {
       mode: reverse ? ('reverse' as const) : ('forward' as const),

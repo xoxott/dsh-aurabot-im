@@ -1,6 +1,6 @@
 import React from '../../core/ui/react.ts'
 import { useEffect, useRef, useState } from '../../core/ui/react.ts'
-import { post } from '../../core/api/api.ts'
+import { get, post } from '../../core/api/api.ts'
 import { copy } from '../../core/ui/format.ts'
 import { Btn } from '../../core/ui/ui.ts'
 
@@ -8,6 +8,7 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
   const [ticket, setTicket] = useState(null)
   const [busy, setBusy] = useState(false)
   const [copyWindow, setCopyWindow] = useState(false)
+  const [labels, setLabels] = useState({} as Record<string, string>)
   const copyTimer = useRef(null as ReturnType<typeof setTimeout> | null)
   const current = owners.filter((o) => o.platform === row.platform && o.botId === row.id)
   const stale = owners.filter((o) => o.platform === row.platform && !o.botId)
@@ -15,6 +16,30 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
   useEffect(() => {
     onBoundChange?.(hasOwner)
   }, [hasOwner])
+  useEffect(() => {
+    const ids = current.map((o) => o.userId).filter(Boolean)
+    if (!ids.length || !row?.platform || !row?.id) return
+    let alive = true
+    void get(
+      `/permissions/names?platform=${encodeURIComponent(row.platform)}&botId=${encodeURIComponent(row.id)}&ids=${encodeURIComponent(ids.join(','))}`,
+    )
+      .then((r) => {
+        if (!alive || !r?.ok) return
+        const next: Record<string, string> = {}
+        for (const id of ids) {
+          const name = r.names?.[id]
+          const account = r.aliases?.[id] || r.wxids?.[id]
+          if (name && account && name !== account) next[id] = `${name} · ${account}`
+          else if (name) next[id] = name
+          else if (account) next[id] = account
+        }
+        if (Object.keys(next).length) setLabels((prev) => ({ ...prev, ...next }))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [row?.platform, row?.id, current.map((o) => o.userId).join(',')])
   useEffect(
     () => () => {
       if (copyTimer.current) clearTimeout(copyTimer.current)
@@ -76,7 +101,12 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
       {current.length ? (
         <span className="ab-bind-tags">
           {current.map((o) => (
-            <small key={o.userId}>{(o.role === 4 ? '管理员' : '拥有者') + ' · ' + o.userId}</small>
+            <small key={o.userId}>
+              {(o.role === 4 ? '管理员' : '拥有者') +
+                ' · ' +
+                (labels[o.userId] || o.userId) +
+                (labels[o.userId] && labels[o.userId] !== o.userId ? `（${o.userId}）` : '')}
+            </small>
           ))}
         </span>
       ) : null}
