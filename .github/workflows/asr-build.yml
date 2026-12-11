@@ -1,0 +1,58 @@
+name: build-asr
+
+# 在 CI 里编译 whisper.cpp 并把模型一起打包，
+# 服务器只下载产物，不装编译器、不占编译内存。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/asr-build.yml'
+      - 'packages/app/panel/system/permissions.ts'
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 编译 whisper.cpp（静态链接，仅 CPU）
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 https://github.com/ggml-org/whisper.cpp.git
+          cd whisper.cpp
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_SERVER=OFF \
+            -DGGML_NATIVE=ON
+          cmake --build build -j"$(nproc)" --target whisper-cli
+          strip build/bin/whisper-cli || true
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/bin/whisper-cli "$GITHUB_WORKSPACE/out/"
+
+      - name: 下载中文可用的小模型（base q5_1）
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/out"
+          # HuggingFace 官方在部分网络不可达，huggingface 官方域名失败时退到镜像
+          for base in https://huggingface.co https://hf-mirror.com; do
+            url="$base/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+            echo "尝试：$url"
+            if curl -fL --retry 3 --retry-delay 2 --max-time 600 -o ggml-base-q5_1.bin "$url"; then
+              break
+            fi
+          done
+          test -s ggml-base-q5_1.bin
+          ls -la
+
+      - name: 打包
+        run: |
+          cd "$GITHUB_WORKSPACE/out"
+          tar czf ../whisper-asr-linux-x64.tar.gz whisper-cli ggml-base-q5_1.bin
+          cd .. && ls -la whisper-asr-linux-x64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-asr-linux-x64
+          path: whisper-asr-linux-x64.tar.gz
+          retention-days: 7
