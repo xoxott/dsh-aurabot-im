@@ -156,7 +156,7 @@ function mkApi(
     },
     defineTool: (def) => def,
     every: () => {},
-    config: () => ({ owners: [{ platform: 'onebot', userId: '123' }] }),
+    config: () => ({ owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: '123' }] }),
     log: { info: () => {}, warn: () => {}, debug: () => {} },
     core: {
       hub: { runSystemTurn: async () => '[]', chatLogDays: () => [], chatLogOf: () => [] },

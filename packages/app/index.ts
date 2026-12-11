@@ -64,7 +64,14 @@ import { listHostModels } from '../../src/core/llm/catalog.ts'
 import { defaultModel, type AskModelOptions } from '../../src/core/llm/index.ts'
 import { sandboxAdapterId } from '../../src/core/bot/sandbox.ts'
 import { acceptsInbound } from '../../src/chat/inbound/filter/global-access.ts'
-import { noticeRoom, ownerRoom, isOwnerOf, ownerId, setOwnerBots } from '../../src/core/config/owners.ts'
+import {
+  noticeRoom,
+  ownerRoom,
+  isOwnerOf,
+  ownerId,
+  setOwnerBots,
+  migrateOwnerBotIds,
+} from '../../src/core/config/owners.ts'
 import { createDialogue } from '../../src/core/llm/session-turn.ts'
 import { createMediaAccess } from '../../src/core/message/media/media.ts'
 import { prepareStorage } from '../../src/core/store/layout.ts'
@@ -446,12 +453,17 @@ export function apply(ctx) {
 
   const generate = (options: AskModelOptions): Promise<string> =>
     mods.services.require('llm').generate(options)
-  ctx.effect(() =>
-    setOwnerBots(
+  ctx.effect(() => {
+    const release = setOwnerBots(
       () => botRegistry.list(),
       (platform, id) => adapterRegistry.instanceOf(platform, id) === sandboxAdapterId,
-    ),
-  )
+    )
+    const bots = botRegistry.list().map((bot) => ({ platform: bot.platform, id: bot.id }))
+    const current = getConfig()
+    const { owners, changed } = migrateOwnerBotIds(current.owners || [], bots)
+    if (changed) setConfig({ ...current, owners })
+    return release
+  })
   const engines = createChatEngines({
     registry: botRegistry,
     log: logger.child('chat'),

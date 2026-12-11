@@ -187,15 +187,26 @@ export function createReminders({
         if (!stillPending()) return { ok: false, error: '提醒已撤销或目标已变更' }
         sendingId = reminder.id
         const text = '提醒你：' + reminder.note
-        const sent = channel
-          ? await channel.send(text, true)
-          : (await hub.deliver(personRoom(cfg, owner), text, { userText: '小闹钟' }))?.sent
+        if (!channel) {
+          const room = personRoom(cfg, owner)
+          if (!room) {
+            log.warn(`小闹钟：缺少 botId，无法投递（主人 ${owner}）`)
+            return { ok: false, error: '缺少 botId' }
+          }
+          const sent = (await hub.deliver(room, text, { userText: '小闹钟' }))?.sent
+          return { ok: Boolean(sent), error: '投递未确认' }
+        }
+        const sent = await channel.send(text, true)
         return { ok: Boolean(sent), error: '投递未确认' }
       }
       if (channel && followUpStatus(channel.recent(), reminder.note, reminder.createdAt, now))
         return { ok: true }
       const prompt = reminderPrompt(reminder, cfg.ownerName || '主人')
       const room = personRoom(cfg, owner)
+      if (!channel && !room) {
+        log.warn(`小闹钟：缺少 botId，无法投递（主人 ${owner}）`)
+        return { ok: false, error: '缺少 botId' }
+      }
       if (channel?.busy()) return { ok: false, error: '私聊忙或账号离线' }
       const turn = channel
         ? { ok: true, raw: await channel.generate(prompt) }

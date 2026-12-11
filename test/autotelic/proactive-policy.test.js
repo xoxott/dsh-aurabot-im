@@ -25,7 +25,7 @@ function freshDir() {
 
 const baseCfg = () => ({
   enabled: true,
-  owners: [{ platform: 'onebot', userId: OWNER }],
+  owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: OWNER }],
   speakUp: {
     enabled: true,
     awakeFrom: 0,

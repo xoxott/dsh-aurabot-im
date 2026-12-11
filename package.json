@@ -1,6 +1,6 @@
 {
   "name": "dsh-aurabot-im",
-  "version": "2.0.0-beta.30",
+  "version": "2.0.0-beta.31",
   "description": "Aurabot IM：DSH 的多平台 AI 伙伴插件。通道可插拔（微信 / QQ / Telegram / Satori / 等），核心与平台无关。",
   "license": "MIT",
   "private": true,

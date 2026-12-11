@@ -5,7 +5,7 @@ import { createNoticeRelay, normalizeWorkspace } from '../../../src/chat/reply/n
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const cfg = (over = {}) => ({
   enabled: true,
-  owners: [{ platform: 'onebot', userId: '10001' }],
+  owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: '10001' }],
   notice: { approval: true, question: true, workspaces: {} },
   ...over,
 })

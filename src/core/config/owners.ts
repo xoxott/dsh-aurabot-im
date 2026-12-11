@@ -47,14 +47,51 @@ type AccountConfig = {
   modules?: Record<string, { instanceBotIds?: string[]; legacyOneBotInstances?: string[] }>
 }
 
+/**
+ * 某平台当前只有一个机器人实例时，给无 botId 的主人行补上该实例；
+ * 多实例时不猜，留给面板提示重新绑定。
+ */
+export function migrateOwnerBotIds(
+  owners: Owner[],
+  bots: { platform: string; id: string }[],
+): { owners: Owner[]; changed: boolean } {
+  const sole = new Map<string, string>()
+  const counts = new Map<string, number>()
+  for (const bot of bots) {
+    if (!bot.platform || !bot.id) continue
+    counts.set(bot.platform, (counts.get(bot.platform) || 0) + 1)
+    sole.set(bot.platform, bot.id)
+  }
+  for (const [platform, n] of counts) {
+    if (n !== 1) sole.delete(platform)
+  }
+  let changed = false
+  const next = owners.map((row) => {
+    if (row.botId) return row
+    const botId = sole.get(row.platform)
+    if (!botId) return row
+    changed = true
+    return { ...row, botId }
+  })
+  return { owners: next, changed }
+}
+
+/** 仍缺 botId、无法安全投递的主人行。 */
+export function staleOwnersWithoutBotId(owners: Owner[] = []): Owner[] {
+  return owners.filter((row) => !row.botId)
+}
+
 export function accountOwners(cfg: AccountConfig, platform: string, botId: string) {
   const owners = (cfg.owners ?? []).filter((row) => row.platform === platform)
-  if (!owners.some((row) => !row.botId)) return owners.filter((row) => row.botId === botId)
+  // 只认带 botId 的主人；无 botId 的旧行等迁移或重绑后再生效
+  const scoped = owners.filter((row) => row.botId === botId)
+  if (scoped.length || !owners.some((row) => !row.botId)) return scoped
+  // 过渡：同平台尚未迁移的无 botId 行，仅当该 bot 未被 instanceBotIds 托管时仍认（单实例未迁移完）
   const legacy = cfg.modules?.[oneBotModule]?.legacyOneBotInstances
   const managed = Object.values(cfg.modules ?? {}).some((module) =>
     module.instanceBotIds?.some((id) => oneBotAccountId(id, legacy) === botId),
   )
-  return owners.filter((row) => row.botId === botId || (!managed && !row.botId))
+  return managed ? [] : owners.filter((row) => !row.botId)
 }
 
 export function isOwnerOf(
@@ -95,40 +132,18 @@ export function setOwnerBots(
   }
 }
 
-/** 同平台有多个机器人时，禁止猜「第一个在线」——多账号下会发错号。 */
-function botsOn(platform: string): OwnerBot[] {
-  return ownerBots().filter((bot) => bot.platform === platform)
-}
-
-function soleBotId(platform: string): string {
-  const bots = botsOn(platform)
-  if (bots.length === 1) return bots[0].id
-  const online = bots.filter((bot) => bot.status === 'online')
-  return online.length === 1 ? online[0].id : ''
-}
-
+/** 投递只认配置里的 botId，不再猜「唯一在线号」。 */
 function botFor(owner: Owner): string {
-  if (owner.botId) {
-    const live = botsOn(owner.platform)
-    // 配置里写了 botId：即便暂时离线也仍指向该实例，避免落到别的号
-    if (!live.length || live.some((bot) => bot.id === owner.botId)) return owner.botId
-    return ''
-  }
-  return soleBotId(owner.platform)
+  return owner.botId ? String(owner.botId) : ''
 }
 
 export function primaryOwner(cfg: { owners?: Owner[] }): Owner | undefined {
   const live = ownerBots()
-  const rows = cfg.owners ?? []
-  // 优先：带 botId 且对应机器人仍在列表里的主人（多账号下更稳）
+  const rows = (cfg.owners ?? []).filter((row) => row.botId)
   return (
     rows.find((row) =>
-      live.some((bot) => bot.platform === row.platform && row.botId && bot.id === row.botId),
-    ) ??
-    rows.find((row) =>
-      live.some((bot) => bot.platform === row.platform && (!row.botId || bot.id === row.botId)),
-    ) ??
-    rows[0]
+      live.some((bot) => bot.platform === row.platform && bot.id === row.botId),
+    ) ?? rows[0]
   )
 }
 
@@ -136,14 +151,18 @@ export function ownerId(cfg: { owners?: Owner[] }): string {
   return primaryOwner(cfg)?.userId ?? ''
 }
 
-/** 某个机器人实例上的主人 userId 列表；没有作用域时退回全部主人。 */
+/** 某个机器人实例上的主人 userId 列表；没有作用域时退回全部已绑定 botId 的主人。 */
 export function ownerUserIds(
   cfg: { owners?: Owner[] },
   platform?: string,
   botId?: string,
 ): string[] {
   if (platform && botId) return ownersOn(cfg, platform, botId)
-  return [...new Set((cfg.owners ?? []).map((row) => row.userId).filter(Boolean))]
+  return [
+    ...new Set(
+      (cfg.owners ?? []).filter((row) => row.botId).map((row) => row.userId).filter(Boolean),
+    ),
+  ]
 }
 
 /**
@@ -152,7 +171,7 @@ export function ownerUserIds(
  * 默认是主人私聊，但"机器人就是本人账号"时那个会话等于自己给自己发，
  * 微信里不明显。所以允许单独指定一个通知目标（例如另一个小号）：
  *   noticeTarget: { platform, botId?, id }
- * 配了就用它，没配退回主会话。
+ * 配了就用它，没配退回主会话。botId 必须能解析，禁止拼出 undefined。
  */
 export function noticeRoom(cfg: {
   owners?: Owner[]
@@ -165,7 +184,7 @@ export function noticeRoom(cfg: {
     const botId =
       written ||
       (cfg.owners ?? []).find((row) => row.platform === target.platform && row.botId)?.botId ||
-      soleBotId(target.platform)
+      ''
     return botId ? roomKey({ platform: target.platform, botId, type: 'private', id }) : ''
   }
   return ownerRoom(cfg)
@@ -188,17 +207,13 @@ export function mainRoom(cfg: { owners?: Owner[] }, type: 'private' | 'group', i
 export function personRoom(cfg: { owners?: Owner[] }, userId: string): string {
   const id = String(userId || '').trim()
   if (!id) return ''
-  const matches = (cfg.owners ?? []).filter((row) => row.userId === id)
-  if (matches.length) {
-    const live = ownerBots()
-    const owner =
-      matches.find((row) => row.botId && live.some((bot) => bot.id === row.botId)) ??
-      matches.find((row) => row.botId) ??
-      matches[0]
-    const botId = botFor(owner)
-    return botId ? roomKey({ platform: owner.platform, botId, type: 'private', id }) : ''
-  }
-  return mainRoom(cfg, 'private', id)
+  const matches = (cfg.owners ?? []).filter((row) => row.userId === id && row.botId)
+  if (!matches.length) return ''
+  const live = ownerBots()
+  const owner =
+    matches.find((row) => live.some((bot) => bot.id === row.botId)) ?? matches[0]
+  const botId = botFor(owner)
+  return botId ? roomKey({ platform: owner.platform, botId, type: 'private', id }) : ''
 }
 
 export function isOwnerRoom(cfg: { owners?: Owner[] }, key: unknown): boolean {
@@ -213,6 +228,6 @@ export function ownersForRoom(cfg: { owners?: Owner[] }, key: unknown): string[]
 
 export function ownersOn(cfg: { owners?: Owner[] }, platform: string, botId: string): string[] {
   return (cfg.owners ?? [])
-    .filter((row) => row.platform === platform && (!row.botId || row.botId === botId))
+    .filter((row) => row.platform === platform && row.botId === botId)
     .map((row) => row.userId)
 }

@@ -1,8 +1,8 @@
 import { followUpStatus } from './follow-up.ts'
 import { isOn } from '../../../../../src/core/config/state/switch.ts'
 import {
+  mainRoom,
   ownerRoom,
-  personRoom,
   ownerId as configOwner,
 } from '../../../../../src/core/config/owners.ts'
 import { isSharedRoom, roomKey, roomOf } from '../../../../../src/core/bot/room.ts'
@@ -96,8 +96,18 @@ export function createPurpose({
   }
 
   const ownerId = (cfg) => channel?.target.id || configOwner(cfg)
-  const chatIdOf = (cfg, friend?) =>
-    channel ? roomKey(channel.target) : friend ? personRoom(cfg, friend) : ownerRoom(cfg)
+  const chatIdOf = (cfg, friend?) => {
+    if (channel) return roomKey(channel.target)
+    // 好友白名单走 primaryOwner 的 botId（mainRoom）；主人走私聊路由
+    const room = friend ? mainRoom(cfg, 'private', friend) : ownerRoom(cfg)
+    if (!room)
+      log.warn?.(
+        friend
+          ? `目的：缺少 botId，无法投递好友 ${friend}`
+          : '目的：缺少 botId，无法投递主人私聊',
+      )
+    return room
+  }
   const lastPrivateAt = (cfg, friend) =>
     channel
       ? channel.recent().at(-1)?.at || 0

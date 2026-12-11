@@ -31,8 +31,15 @@ export function BotList({ rows, owners, st, adapters = [], toast, reload, go }) 
   }
   if (!rows.length)
     return <div className="ab-empty-hint">还没有机器人，点右上角「添加机器人」接入第一个账号。</div>
+  const staleOwners = (owners || []).filter((o) => !o.botId)
   return (
     <div className="ab-bot-cards">
+      {staleOwners.length ? (
+        <div className="ab-note" role="status">
+          有 {staleOwners.length}{' '}
+          条主人记录缺少机器人实例（botId）。同平台多账号时不会自动猜测投递目标，请在对应机器人上重新绑定主人。
+        </div>
+      ) : null}
       {rows.map((row) => {
         const displayName =
           row.nickname ||

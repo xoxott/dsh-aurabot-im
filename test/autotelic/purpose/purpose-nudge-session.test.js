@@ -22,7 +22,7 @@ function setup(t, { brain, review } = {}) {
   const sent = []
   const cfg = normalize({
     enabled: true,
-    owners: [{ platform: 'onebot', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
     ownerName: '主人',
     workspaceDir: dir,
     voice: { enabled: false },

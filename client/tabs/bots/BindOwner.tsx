@@ -9,9 +9,8 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
   const [busy, setBusy] = useState(false)
   const [copyWindow, setCopyWindow] = useState(false)
   const copyTimer = useRef(null as ReturnType<typeof setTimeout> | null)
-  const current = owners.filter(
-    (o) => o.platform === row.platform && (o.botId === row.id || (!row.instanceScoped && !o.botId)),
-  )
+  const current = owners.filter((o) => o.platform === row.platform && o.botId === row.id)
+  const stale = owners.filter((o) => o.platform === row.platform && !o.botId)
   const hasOwner = current.some((o) => (o.role ?? 5) === 5)
   useEffect(() => {
     onBoundChange?.(hasOwner)
@@ -112,6 +111,12 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
           个人号没法给机器人单独开号时，用「直接设为主人」：扫码登录本身就能证明是你的号。
         </small>
       )}
+      {stale.length ? (
+        <div className="ab-note" role="status">
+          检测到 {stale.length}{' '}
+          条未绑定机器人实例的旧主人记录，闹钟与主动私聊无法投递。请对本账号重新「绑定主人」。
+        </div>
+      ) : null}
     </div>
   )
 }
