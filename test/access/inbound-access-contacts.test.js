@@ -17,7 +17,9 @@ test('白名单 UI：目标选择是可搜索下拉（不是原生 datalist）',
   // datalist 在自定义 UI 里不渲染成下拉，用户只能盲填 ID
   assert.doesNotMatch(source, /<datalist/, '不要用原生 datalist')
   assert.match(source, /customOption/, '下拉要支持直接输入 ID')
-  assert.match(source, /已选：/, '选中后应显示名称')
+  assert.doesNotMatch(source, /已选：/, '选中态由 Select 自身展示，不要再叠一行「已选」')
+  assert.match(source, /showIdentity/, '选中后应同时露出名字和微信号')
+  assert.match(source, /通讯录里没有，按粘贴的 ID 添加/, '手动项文案要说清楚用途')
   assert.match(source, /nameOf\(rule\.id\)/, '规则行应优先显示名字而不是裸 ID')
 })
 

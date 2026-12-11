@@ -261,11 +261,12 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           {/*
             用项目自己的 Select（可搜索下拉）而不是原生 datalist：
             datalist 在这个自定义 UI 里不会渲染成下拉，用户只能盲填 ID。
-            customOption 允许直接把任意 ID 粘进来，保留手动输入的能力。
+            customOption 仅在粘贴「像账号 ID」的内容且通讯录里没有时出现。
           */}
           <Select
             ariaLabel={target}
             value={id}
+            showIdentity
             placeholder={
               !selected
                 ? '先选择机器人'
@@ -274,41 +275,53 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
                   : loadError
                     ? loadError
                     : candidates.length
-                      ? `搜索${kindLabel}，或直接输入 ID`
-                      : `没有可选的${kindLabel}，可直接输入 ID`
+                      ? `搜索备注/昵称，或粘贴数字 ID、wxid`
+                      : `没有可选的${kindLabel}，可粘贴数字 ID / wxid`
             }
-            options={candidates.map((c) => ({
-              value: c.id,
-              // 主标题：备注优先，没有备注用昵称
-              label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
-              // 副标题：同时把昵称和 ID 都露出来，避免"备注把昵称盖住"
-              desc:
-                c.resolved === false
-                  ? undefined
-                  : [
-                      c.remark && c.nick && c.remark !== c.nick ? c.nick : '',
-                      c.alias || c.wxid || c.id,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || undefined,
-            }))}
+            options={[
+              ...candidates.map((c) => ({
+                value: c.id,
+                // 主标题：备注优先，没有备注用昵称
+                label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
+                // 副标题：同时把昵称和微信号露出来，避免"备注把昵称盖住"
+                desc:
+                  c.resolved === false
+                    ? undefined
+                    : [
+                        c.remark && c.nick && c.remark !== c.nick ? c.nick : '',
+                        c.alias || c.wxid || c.id,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || undefined,
+              })),
+              // 已选但不在当前通讯录里（例如手动粘贴的 ID）：收起时仍要能显示
+              ...(id && !candidates.some((c) => c.id === id)
+                ? [{ value: id, label: nameOf(id) || id, desc: '手动填写' }]
+                : []),
+            ]}
             customOption={(text) => {
               const raw = text.trim()
-              if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw))
-                return { value: '', label: '输入无效' }
-              // 只把"看起来像 ID"的内容当成手动输入。
-              // 用户输入的是名字（例如"温"）时不该冒出"手动输入的 ID"这一项，
-              // 命中已有联系人时也不该再给一条重复的。
-              const looksLikeId = /^[A-Za-z0-9_.@#:-]{2,}$/.test(raw)
-              const known = candidates.some((c) => c.id === raw || c.wxid === raw || c.name === raw)
-              if (!looksLikeId || known) return null
-              return { value: raw, label: raw, desc: '手动输入的 ID' }
+              if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw)) return null
+              const needle = raw.toLocaleLowerCase()
+              const known = candidates.some((c) =>
+                [c.id, c.wxid, c.alias, c.name, c.nick, c.remark].some(
+                  (x) => x && String(x).toLocaleLowerCase() === needle,
+                ),
+              )
+              if (known) return null
+              // 搜名字（Joker / 温）不要冒出「手动输入」；只认数字 ID、wxid、群 id、微信号等
+              const looksLikeId =
+                /^\d{5,}$/.test(raw) ||
+                /^wxid_/i.test(raw) ||
+                /@chatroom$/i.test(raw) ||
+                /^gh_/i.test(raw) ||
+                /^filehelper$/i.test(raw) ||
+                (/^[A-Za-z][A-Za-z0-9_-]{5,}$/.test(raw) && /\d/.test(raw))
+              if (!looksLikeId) return null
+              return { value: raw, label: raw, desc: '通讯录里没有，按粘贴的 ID 添加' }
             }}
             onChange={(next) => setId(String(next))}
           />
-          {value && nameOf(value) ? (
-            <small className="ab-muted">已选：{nameOf(value)}</small>
-          ) : null}
         </label>
         <button type="submit" className="ab-btn" disabled={!add}>
           添加
