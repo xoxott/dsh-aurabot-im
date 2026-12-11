@@ -503,6 +503,7 @@ export function createOneBotClient({
       if (/\b40[13]\b/.test(error.message) && !authWarned) {
         authWarned = true
         log.warn(`OneBot 网关拒绝了连接（${error.message}）：检查 WebSocket 访问令牌`)
+        setState('error', '访问令牌被拒绝，请检查 WebSocket 访问令牌是否与网关一致')
       } else log.debug?.(`WS 出错：${error.message}`)
     })
     sock.on('close', () => clearTimeout(handshake))

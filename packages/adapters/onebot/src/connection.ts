@@ -100,12 +100,13 @@ export function createOneBotConnection(options: ConnectionOptions) {
         void verify(current).catch((error) => options.log.warn('处理登录事件失败', error))
       } else {
         stopHealthPoll()
-        const wasOnline = verified && accountOnline
         verified = false
         accountOnline = false
         login = { uin: '', nickname: '', wxid: '' }
-        bot.markOffline(state)
-        if (wasOnline) options.onOffline(bot, state)
+        const reason = [state, detail].filter(Boolean).join(': ')
+        bot.markOffline(reason || state)
+        // 从未上线过（如令牌 401）也要回写 reason，避免面板一直显示「正在连接」
+        options.onOffline(bot, reason || state)
       }
       options.onState(state, detail)
     },

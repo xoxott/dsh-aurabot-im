@@ -71,7 +71,7 @@ export function ownerTargets(ctx): Target[] {
   for (const bot of ctx.bots.list()) {
     if (bot.status !== 'online' || !bot.supports('voice', 'private')) continue
     for (const owner of ctx.root.config.owners || []) {
-      if (owner.platform !== bot.platform || (owner.botId && owner.botId !== bot.id)) continue
+      if (owner.platform !== bot.platform || !owner.botId || owner.botId !== bot.id) continue
       const target: Target = {
         platform: bot.platform,
         botId: bot.id,

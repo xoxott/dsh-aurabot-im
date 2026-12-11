@@ -454,11 +454,47 @@ function PrivatePermissions({ st, toast, reload }) {
   )
 }
 
+/** 从在线机器人拉群名，避免群权限页只剩数字哈希 */
+function useGroupLabels(st) {
+  const [labels, setLabels] = useState({} as Record<string, string>)
+  const online = (st.connections || []).filter((row) => row.status === 'online' && row.id)
+  const key = online.map((row) => row.platform + '/' + row.id).join(',')
+  useEffect(() => {
+    if (!key) return
+    let alive = true
+    ;(async () => {
+      const next: Record<string, string> = {}
+      for (const row of online) {
+        try {
+          const r = await get(
+            '/permissions/contacts?' +
+              new URLSearchParams({ platform: row.platform, botId: row.id }),
+          )
+          if (!r?.ok) continue
+          for (const g of r.groups || []) {
+            if (g.resolved !== false && g.name && String(g.name) !== String(g.id))
+              next[String(g.id)] = String(g.name)
+          }
+        } catch {
+          // 单个机器人失败不影响其它
+        }
+      }
+      if (alive && Object.keys(next).length) setLabels((prev) => ({ ...prev, ...next }))
+    })()
+    return () => {
+      alive = false
+    }
+  }, [key])
+  return labels
+}
+
 function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
   const [input, setInput] = useState('')
   const { busy, apply } = usePermissionSave(toast, reload)
   const id = input.trim()
   const groups = st.config.allow.groups
+  const labels = useGroupLabels(st)
+  const titleOf = (gid: string) => labels[gid] || gid
   return (
     <div className="ab-grid">
       <Card
@@ -472,7 +508,7 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
       >
         <details className="ab-group-permission-block" open>
           <summary>群响应模式与旁听</summary>
-          <GroupOverrides draft={draft} setDraft={setDraft} />
+          <GroupOverrides draft={draft} setDraft={setDraft} labels={labels} />
         </details>
         <details className="ab-group-permission-block" open>
           <summary style={{ cursor: 'pointer' }}>直接编辑群白名单</summary>
@@ -483,7 +519,7 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
             <input
               className="ab-input"
               aria-label="群 ID"
-              placeholder="输入群 ID"
+              placeholder="输入群 ID，或等下方列表显示群名"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               data-empty={(input ?? '') === '' || undefined}
@@ -500,9 +536,14 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
           {groups.map((qq) => (
             <Row
               key={qq}
-              label={qq}
+              label={titleOf(qq)}
               hint={
-                (st.config.group.moduleOnlyGroups || []).includes(qq) ? '仅模块' : '允许 AI 聊天'
+                [
+                  labels[qq] ? qq : '',
+                  (st.config.group.moduleOnlyGroups || []).includes(qq) ? '仅模块' : '允许 AI 聊天',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               }
             >
               <Btn small disabled={busy} onClick={() => apply(qq, 'group', { chat: false })}>
@@ -516,7 +557,7 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
   )
 }
 
-function GroupOverrides({ draft, setDraft }) {
+function GroupOverrides({ draft, setDraft, labels = {} }) {
   const overrides = draft.group.overrides || {}
   const groupIds = [
     ...new Set([
@@ -532,6 +573,7 @@ function GroupOverrides({ draft, setDraft }) {
   const selectedId = groupIds.includes(selected) ? selected : groupIds[0]
   const groupId = newGid.trim()
   const validGroupId = isChannelId(groupId)
+  const titleOf = (id: string) => labels[id] || id
   const modeLabel = (id) =>
     draft.group.disabledGroups?.includes(id)
       ? '不响应'
@@ -545,7 +587,7 @@ function GroupOverrides({ draft, setDraft }) {
           <input
             className="ab-input"
             aria-label="查找或添加群 ID"
-            placeholder="查找或添加群 ID"
+            placeholder="按群名或群 ID 查找"
             value={newGid}
             onChange={(e) => setNewGid(e.target.value)}
             data-empty={(newGid ?? '') === '' || undefined}
@@ -568,24 +610,43 @@ function GroupOverrides({ draft, setDraft }) {
           style={{ flexWrap: 'wrap', marginBottom: 12, maxHeight: 160, overflowY: 'auto' }}
         >
           {groupIds
-            .filter((id) => id.includes(groupId))
+            .filter((id) => {
+              const needle = groupId.toLocaleLowerCase()
+              if (!needle) return true
+              return (
+                id.toLocaleLowerCase().includes(needle) ||
+                String(labels[id] || '')
+                  .toLocaleLowerCase()
+                  .includes(needle)
+              )
+            })
             .map((id) => (
               <button
                 key={id}
                 type="button"
                 className={cx('ab-chip', selectedId === id && 'on')}
                 aria-pressed={selectedId === id}
+                title={id}
                 onClick={() => {
                   setSelected(id)
                   setNewGid('')
                 }}
               >
-                {id}
+                {titleOf(id)}
                 <span className="n">{modeLabel(id)}</span>
               </button>
             ))}
         </div>
-        {groupId && !groupIds.some((id) => id.includes(groupId)) ? (
+        {groupId &&
+        !groupIds.some((id) => {
+          const needle = groupId.toLocaleLowerCase()
+          return (
+            id.toLocaleLowerCase().includes(needle) ||
+            String(labels[id] || '')
+              .toLocaleLowerCase()
+              .includes(needle)
+          )
+        }) ? (
           <p className="ab-muted ab-small">
             {validGroupId
               ? '尚未设置这个群；添加后不会自动开放聊天。'
@@ -643,10 +704,13 @@ function GroupOverrides({ draft, setDraft }) {
                 key={gid}
                 style={{ borderTop: '1px solid var(--ab-line)', paddingTop: 10, marginTop: 10 }}
               >
-                <h3>{'群 ' + gid}</h3>
+                <h3>
+                  {titleOf(gid)}
+                  {labels[gid] ? <small className="ab-muted"> · {gid}</small> : null}
+                </h3>
                 <Row label="群响应模式">
                   <Select
-                    ariaLabel={'群 ' + gid + ' 响应模式'}
+                    ariaLabel={'群 ' + titleOf(gid) + ' 响应模式'}
                     value={mode}
                     options={[
                       { value: 'off', label: '不响应群消息' },

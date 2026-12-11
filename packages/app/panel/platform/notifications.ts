@@ -42,10 +42,15 @@ export function registerNoticeHandling({ ctx, getConfig, log, hub, approvalRelay
     try {
       const prompt = `（这是一条提示信息，通知你的主人：他电脑上有活卡住了，需要他去 DSH 界面处理。现在是 ${clock(Date.now())}。\n下面每一条都是一次单独的审批或选择请求，编号或时间不重复就是不同的事。\n${lines.join('\n')}\n用你自己的性格和语气随口跟他提一句，就当聊天里顺口提一嘴；别念条目、别像发通知。）`
 
+      const chatId = noticeRoom(now)
+      if (!chatId) {
+        log.warn('上报推送跳过：没有可用的通知会话（主人缺少 botId 或未配置 noticeTarget）')
+        return false
+      }
       log.info(`推送提示：${prompt.replace(/\n/g, ' | ').slice(0, 600)}`)
       await hub.pushToSession(
         {
-          chatId: noticeRoom(now),
+          chatId,
           kind: 'private',
           userId: primaryOwner(now)?.userId ?? '',
           nickname: owner,
