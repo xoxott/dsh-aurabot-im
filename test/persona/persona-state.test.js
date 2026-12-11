@@ -92,11 +92,11 @@ test('心情按机器人（platform + botId）隔离：不同机器人的心情�
   api.mood.nudge(20, '主人夸她可爱', '', botA)
   assert.match(api.mood.state(botA).reason, /主人夸她可爱/)
   assert.ok(
-    existsSync(dataPath('modules-data', 'mood', 'bots', 'qq', 'adapter-onebot', 'mood.json')),
+    existsSync(dataPath('modules-data', 'mood', 'bots', 'onebot', 'adapter-onebot', 'mood.json')),
   )
   assert.doesNotMatch(api.mood.state(botB).reason || '', /主人夸她可爱/)
   api.mood.nudge(-10, '下雨了', '', botB)
-  assert.ok(existsSync(dataPath('modules-data', 'mood', 'bots', 'qq', 'bot-shoko', 'mood.json')))
+  assert.ok(existsSync(dataPath('modules-data', 'mood', 'bots', 'onebot', 'bot-shoko', 'mood.json')))
   assert.match(api.mood.state(botA).reason, /主人夸她可爱/)
   assert.match(api.mood.state(botB).reason, /下雨了/)
 })

@@ -178,7 +178,7 @@ test(
     let failNext = false
     const send = (chatId, text, options) => {
       if (failNext) {
-        const bot = app.bots.get('adapter-onebot', 'qq')
+        const bot = app.bots.get('adapter-onebot', 'onebot')
         const original = bot.call
         bot.call = function (action, params, opts) {
           if (action !== 'send_private_msg') return original.call(this, action, params, opts)

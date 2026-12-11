@@ -5,23 +5,49 @@
  * 导致模块列表显示「QQ · OneBot v11 适配器」、房间键与绑定都挂在 'qq' 下。
  * 平台标识改为 'onebot' 之后，这里负责把仍然指向这个适配器的旧记录迁移过去。
  *
- * 只认 botId === 'adapter-onebot'：其它适配器（例如 adapter-qq-official）
+ * 只认 OneBot 适配器的实例（adapter-onebot、adapter-onebot@<id>，以及更早的
+ * adapter-qq-onebot-v11 前缀）：其它适配器（例如 adapter-qq-official）
  * 的 'qq' 是它们真实的平台，不能动。
  *
  * 与 LEGACY_SATORI_TARGETS 同一类：只服务旧配置迁移，新平台无需在此登记。
  */
+import { legacyOneBot, oneBotModule } from './onebot.ts'
+
 export const LEGACY_ADAPTER_PLATFORM = 'qq'
 export const LEGACY_ADAPTER_BOT_ID = 'adapter-onebot'
 export const CANONICAL_ADAPTER_PLATFORM = 'onebot'
 
-const LEGACY_PLATFORM_FOR_ADAPTER: Record<string, string> = {
-  [LEGACY_ADAPTER_BOT_ID]: CANONICAL_ADAPTER_PLATFORM,
+/** botId 是否属于 OneBot 适配器（含多实例与旧模块名） */
+export function isOneBotAdapterBotId(botId: unknown): boolean {
+  const base = String(botId ?? '').split('@')[0]
+  return base === oneBotModule || base === legacyOneBot
 }
 
 function migrateRow(row: any): void {
   if (!row || typeof row !== 'object') return
-  const target = LEGACY_PLATFORM_FOR_ADAPTER[String(row.botId || '')]
-  if (target && row.platform === LEGACY_ADAPTER_PLATFORM) row.platform = target
+  if (row.platform === LEGACY_ADAPTER_PLATFORM && isOneBotAdapterBotId(row.botId))
+    row.platform = CANONICAL_ADAPTER_PLATFORM
+}
+
+/** 旧的 botOverrides 键换成新键；键有 JSON 数组与「平台/botId」两种写法 */
+function migrateOverrideKey(key: string): string {
+  if (key.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(key)
+      if (
+        Array.isArray(parsed) &&
+        parsed.length === 2 &&
+        parsed[0] === LEGACY_ADAPTER_PLATFORM &&
+        isOneBotAdapterBotId(parsed[1])
+      )
+        return JSON.stringify([CANONICAL_ADAPTER_PLATFORM, parsed[1]])
+    } catch {}
+    return key
+  }
+  const slash = key.indexOf('/')
+  if (key.slice(0, slash) === LEGACY_ADAPTER_PLATFORM && isOneBotAdapterBotId(key.slice(slash + 1)))
+    return CANONICAL_ADAPTER_PLATFORM + key.slice(slash)
+  return key
 }
 
 export function migrateLegacyAdapterPlatforms(cfg: any): void {
@@ -32,9 +58,9 @@ export function migrateLegacyAdapterPlatforms(cfg: any): void {
   if (Array.isArray(overrides)) overrides.forEach(migrateRow)
   else if (overrides && typeof overrides === 'object') {
     for (const key of Object.keys(overrides)) {
-      if (!key.startsWith('qq/adapter-onebot')) continue
-      const next = key.replace(/^qq\//, 'onebot/')
-      overrides[next] = overrides[key]
+      const next = migrateOverrideKey(key)
+      if (next === key) continue
+      overrides[next] ??= overrides[key]
       delete overrides[key]
     }
   }

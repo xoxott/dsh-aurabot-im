@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "QQ · OneBot v11 适配器（外置协议端：SnowLuma / LLOneBot / NapCat）",
+  "description": "OneBot v11 适配器（QQ：NapCat / LLOneBot / Lagrange；微信：wxbot 等 OneBot 11 协议端）",
   "main": "./src/plugin.ts",
   "aurabot": {
     "kind": "adapter",
     "reusable": true,
     "category": "platform",
     "platforms": [
-      "qq"
+      "onebot"
     ],
     "capabilities": [
       "network"

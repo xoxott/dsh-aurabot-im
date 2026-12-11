@@ -94,9 +94,12 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
       .trim()
       .replace(/^::ffff:/i, '')
       .replace(/^\[|\]$/g, '')
+  // 同机反代转发的请求 socket 也是回环，只能靠转发头识别；无 socket 是宿主进程内调用
+  const PROXY_HEADERS = ['x-forwarded-for', 'x-real-ip', 'forwarded']
   const requestIsLocal = (req) => {
     const sock = normAddr(req?.socket?.remoteAddress || req?.connection?.remoteAddress || '')
-    return !sock || isLoopbackAddr(sock)
+    if (sock && !isLoopbackAddr(sock)) return false
+    return !PROXY_HEADERS.some((name) => req?.headers?.[name])
   }
 
   /**
@@ -174,7 +177,8 @@ export function createHttp({ ctx, getConfig, log, prefix, getMods }: HttpOptions
     try {
       path = new URL(req.url, 'http://x').pathname
     } catch {
-      return false
+      send(res, 400, { ok: false, message: '请求地址无法解析' })
+      return true
     }
     if (!path.startsWith(prefix + '/') && path !== prefix) return false
     if (!force && ADMIN_EXEMPT_PREFIXES.some((p) => path.startsWith(p))) return false

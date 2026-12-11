@@ -154,7 +154,7 @@ test('botOverrides 密钥脱敏、面板回填还原与分文件持久化往返�
     cleanupDir(dir)
   })
 
-  const key = botOverrideKey('qq', '20001')
+  const key = botOverrideKey('onebot', '20001')
   const schemas = new Map([
     [
       'demo-plugin',
@@ -478,8 +478,8 @@ test('内置核心模块锁定不可关闭/卸载，适配器拒绝 botOverrides
 })
 
 test('适配器生命周期绑定：停用或机器人掉线保留 botOverrides，仅删除适配器实例时清理并释放作用域', async (t) => {
-  const keyA = botOverrideKey('qq', '50001')
-  const keyB = botOverrideKey('qq', '50002')
+  const keyA = botOverrideKey('onebot', '50001')
+  const keyB = botOverrideKey('onebot', '50002')
   let workerCtx
   let adapterInstancesSeen = []
 

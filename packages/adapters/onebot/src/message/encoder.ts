@@ -58,8 +58,11 @@ export class OneBotMessageEncoder extends MessageEncoder {
   }
 
   override async send(content: ElementSource): Promise<unknown> {
-    if (typeof content === 'string' && !/[<&]/.test(content))
-      return this.submit(content.replace(/\[CQ:face(?:,[^\[\]]*)?\]/g, ''))
+    // 必须用数组格式：字符串格式会被网关当 CQ 码解析，模型复述的 [CQ:...] 会被执行
+    if (typeof content === 'string' && !/[<&]/.test(content)) {
+      const text = content.replace(/\[CQ:face(?:,[^\[\]]*)?\]/g, '')
+      return this.submit(text ? [{ type: 'text', data: { text } }] : [])
+    }
     if (
       Array.isArray(content) &&
       content.length &&

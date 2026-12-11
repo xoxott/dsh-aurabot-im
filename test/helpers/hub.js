@@ -47,7 +47,7 @@ export function createHub({ onebot, bot, selfId = '20000002', ...options } = {})
   const botOf = bot ?? (() => (instance ??= qqBot(onebot, selfId)))
   const faces = createFaces({ bot: botOf })
   const services =
-    options.services ?? ((name) => (name === faceService('qq', botOf()?.id) ? faces : null))
+    options.services ?? ((name) => (name === faceService(SCOPE.platform, botOf()?.id) ? faces : null))
   const hub = createEngine({ scope: SCOPE, ...options, services, bot: botOf })
   const onMessage = hub.onMessage
   const dispose = hub.dispose

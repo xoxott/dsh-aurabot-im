@@ -28,7 +28,7 @@ test('自检：有系统语音就先用系统语音，不再写死 windows', () 
   assert.match(src, /const system = systemVoiceEngine\(\)/)
   assert.match(
     src,
-    /textToSpeech\(text, system \? \{ engine: system \} : \{\}, ctx\.logger, ctx\.python\)/,
+    /textToSpeech\(\s*text,\s*system \? \{ engine: system \} : \{\},\s*ctx\.logger,\s*ctx\.python,?\s*\)/,
   )
   assert.match(src, /toMono16k\(asPcmWav\(file, readFileSync\(file\)/)
 })
@@ -100,5 +100,5 @@ test('macOS say 调用把文本放在 -- 之后，避免正文被当成选项', 
     new URL('../../packages/modules/voice/tts/index.ts', import.meta.url),
     'utf8',
   )
-  assert.match(src, /'--data-format=LEI16@16000'[\s\S]{0,80}'--', text\]/)
+  assert.match(src, /'--data-format=LEI16@16000'[\s\S]{0,80}'--',\s*text,?\s*\]/)
 })

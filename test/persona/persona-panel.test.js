@@ -472,10 +472,10 @@ test('面板注册人物记忆及四个子页，旧人格页仍可访问', () =>
   assert.ok(Array.from(panel.TAB_MODS.memory).includes('memory'))
   const self = panel.NAV_GROUPS.find((group) => group.id === 'self')
   assert.ok(!self.tabs.includes('persona'), 'self 组里不能再有 persona')
-  assert.match(source, /character: Persona/)
+  assert.match(source, /character:\s*Persona/)
 
-  assert.ok(!/persona: PersonaMemory/.test(source))
-  assert.match(source, /memory: MemoryTab/)
+  assert.ok(!/persona:\s*PersonaMemory/.test(source))
+  assert.match(source, /memory:\s*MemoryTab/)
   assert.ok(
     !source
       .slice(source.indexOf('function Mood('), source.indexOf('const PERSON_FIELDS'))

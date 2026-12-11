@@ -61,7 +61,7 @@ test('群与频道的前缀按原文匹配，只放行所选机器人的会话',
   assert.equal(pass('channel', 'fix:blocked'), false)
 })
 
-test('旧配置关闭白名单时，仍只接受已列入名单的会话', () => {
+test('全局关闭白名单放行整类会话，平台级要求白名单时只认名单', () => {
   const gate = {
     ...defaultInboundAccess,
     limitGroups: false,
@@ -73,7 +73,7 @@ test('旧配置关闭白名单时，仍只接受已列入名单的会话', () =>
     acceptsInbound(gate, { platform, id: 'b' }, { type: 'private', channelId: 'dm', userId })
   assert.equal(allowed('alpha', 'guest'), true)
   assert.equal(allowed('alpha', 'other'), false)
-  assert.equal(allowed('beta', 'other'), false)
+  assert.equal(allowed('beta', 'other'), true)
   gate.limitPrivate = true
   assert.equal(allowed('beta', 'other'), false)
 })

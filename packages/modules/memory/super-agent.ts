@@ -3,7 +3,7 @@ import { bindDatabaseStore } from '../../../src/core/store/database-binding.ts'
 import { importLegacyTables } from '../../../src/core/store/migrations/sqlite.ts'
 import {
   canonicalPlatform,
-  legacyBotId,
+  isOneBotAdapterBotId,
   legacyPlatform,
 } from '../../../src/core/store/migrations/onebot-scope.ts'
 import type { SendEvent } from '../../../src/core/bot/send-events.ts'
@@ -69,10 +69,9 @@ export function createSuperAgent(
     })
     // 平台标识 qq → onebot：旧的群回复记录还挂在 'qq' 下，复刻一份到 'onebot'，
     // 否则升级后跨群共享记忆读不到历史。
-    const legacy = await db.get('memory_group_reply', {
-      platform: legacyPlatform,
-      bot: legacyBotId,
-    })
+    const legacy = (await db.get('memory_group_reply', { platform: legacyPlatform })).filter(
+      (row) => isOneBotAdapterBotId(row.bot),
+    )
     if (legacy.length)
       await db.withTransaction(async (tx) => {
         for (const row of legacy)

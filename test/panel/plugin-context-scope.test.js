@@ -124,7 +124,7 @@ test('a context with a single fallback bot also supports scoped index access', a
 
 test('ctx.broadcast 按 Target 逐个发，单条失败不影响其它条', async () => {
   const registry = new BotRegistry()
-  const qq = fakeBot('1001', 'qq')
+  const qq = fakeBot('1001', 'onebot')
   registry.add(qq)
   const { ctx } = contextWith(createBotsAccessor(registry))
 
@@ -152,7 +152,7 @@ test('ctx.broadcast 按 Target 逐个发，单条失败不影响其它条', asyn
 
 test('ctx.platform 只收本平台的消息，指令不匹配时继续往下走', async () => {
   const { ctx, pipeline } = contextWith(undefined)
-  ctx.platform('qq').command('ping', async () => 'qq-pong')
+  ctx.platform('onebot').command('ping', async () => 'qq-pong')
   pipeline.onLlm(async () => 'llm')
 
   const qq = await pipeline.dispatch({ content: '/ping', bot: { platform: 'onebot' }, type: 'group' })

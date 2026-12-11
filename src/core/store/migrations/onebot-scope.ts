@@ -14,33 +14,42 @@ import {
   CANONICAL_ADAPTER_PLATFORM,
   LEGACY_ADAPTER_BOT_ID,
   LEGACY_ADAPTER_PLATFORM,
+  isOneBotAdapterBotId,
 } from '../../config/state/legacy-adapter-platform.ts'
 
 export const legacyPlatform = LEGACY_ADAPTER_PLATFORM
 export const canonicalPlatform = CANONICAL_ADAPTER_PLATFORM
 export const legacyBotId = LEGACY_ADAPTER_BOT_ID
+export { isOneBotAdapterBotId }
+
+function splitScope(scope: string) {
+  const slash = scope.indexOf('/')
+  return slash < 0 ? null : { platform: scope.slice(0, slash), botId: scope.slice(slash + 1) }
+}
 
 /** 旧 scope → 新 scope；其它 scope 原样返回。 */
 export function canonicalBotScope(scope: unknown): string {
   const text = String(scope ?? '')
-  return text === `${LEGACY_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
-    ? `${CANONICAL_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
+  const parts = splitScope(text)
+  return parts?.platform === LEGACY_ADAPTER_PLATFORM && isOneBotAdapterBotId(parts.botId)
+    ? `${CANONICAL_ADAPTER_PLATFORM}/${parts.botId}`
     : text
 }
 
 /** 旧 scope 对应的当前 scope；本来就不是老值就返回空字符串。 */
 export function legacyBotScope(scope: unknown): string {
   const text = String(scope ?? '')
-  return text === `${CANONICAL_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
-    ? `${LEGACY_ADAPTER_PLATFORM}/${LEGACY_ADAPTER_BOT_ID}`
+  const parts = splitScope(text)
+  return parts?.platform === CANONICAL_ADAPTER_PLATFORM && isOneBotAdapterBotId(parts.botId)
+    ? `${LEGACY_ADAPTER_PLATFORM}/${parts.botId}`
     : ''
 }
 
-/** 旧房间键换成新房间键；不是 adapter-onebot 的房间原样返回。 */
+/** 旧房间键换成新房间键；不是 OneBot 适配器的房间原样返回。 */
 export function canonicalRoomRef(key: unknown): string {
   const text = String(key ?? '')
   const room = roomOf(text)
-  if (!room || room.platform !== LEGACY_ADAPTER_PLATFORM || room.botId !== LEGACY_ADAPTER_BOT_ID)
+  if (!room || room.platform !== LEGACY_ADAPTER_PLATFORM || !isOneBotAdapterBotId(room.botId))
     return text
   return roomKey({
     type: room.kind,

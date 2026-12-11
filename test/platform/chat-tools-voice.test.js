@@ -27,6 +27,7 @@ function setup(
     hooks,
     level = 'full',
     kind = 'private',
+    actions,
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'aurabot-cross-voice-'))
@@ -47,6 +48,7 @@ function setup(
   })
   const onebot = {
     async call(action, params) {
+      if (action === 'get_supported_actions') return { actions: actions ?? [] }
       calls.push({ action, params })
       if (sendFails) throw sendFails
       return { message_id: calls.length }
@@ -242,7 +244,8 @@ test('白名单、当前聊天限制和群聊主人权限保持生效', async (t
 })
 
 test('原有私聊戳一戳仍报告实际成功，不误判成没发', async (t) => {
-  const s = setup(t, { patch: { inboundAccess: access(['9'], ['2']) } })
+  const s = setup(t, { patch: { inboundAccess: access(['9'], ['2']) }, actions: ['send_poke'] })
+  await s.hub.bot().discoverNativeActions()
   const r = await s.tool.execute({
     target: 'private:2#onebot/adapter-onebot',
     text: '<message><onebot:poke/></message>',

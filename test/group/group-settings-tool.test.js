@@ -5,7 +5,11 @@ import {
   planGroupSettings,
 } from '../../packages/modules/chat-tools/group-settings.ts'
 import { normalize } from '../../src/core/config/index.ts'
-import { decideGroupReply, policyFor } from '../../src/chat/policy/rules/group.ts'
+import {
+  DEFAULT_GROUP_POLICY,
+  decideGroupReply,
+  policyFor,
+} from '../../src/chat/policy/rules/group.ts'
 import { chatSettingsKey, roomSettings } from '../../src/chat/policy/room-settings.ts'
 import { runBuiltin } from '../helpers/community-command-functions.js'
 import { hostCtx } from '../helpers/chat-facade.js'
@@ -152,7 +156,7 @@ test('群命令和工具使用同一份设置，quiet 后单独打开窗口立�
   await runBuiltin(
     'quiet',
     '',
-    { kind: 'group', groupId: G, chatId: 'group:' + G + '#qq/' + target.botId },
+    { kind: 'group', groupId: G, chatId: 'group:' + G + '#onebot/' + target.botId },
     { getConfig: s.cfg, setConfig: (next) => s.set(next), commands: () => [] },
   )
   let r = await read(s)
@@ -183,7 +187,7 @@ test('开启主动插话时恢复零概率，并保留未指定的旧式窗口�
     const r = await call(s, { proactive: true })
     assert.equal(r.state.proactive, true)
     assert.equal(r.state.engaged, false)
-    assert.equal(r.state.interject_chance, globalChance || 0.28)
+    assert.equal(r.state.interject_chance, globalChance || DEFAULT_GROUP_POLICY.interjectChance)
     assert.equal(s.cfg().group.interjectChance, globalChance)
   }
   const s = setup({ group: { interjectChance: 0 } })

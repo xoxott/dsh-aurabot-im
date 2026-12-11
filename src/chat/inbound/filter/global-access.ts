@@ -155,7 +155,7 @@ export function listMembership(
     message.type === 'private'
       ? (local?.limitPrivate ?? gate.limitPrivate) === false
       : (local?.limitGroups ?? gate.limitGroups) === false
-  if (wideOpen) return 'whitelisted'
+  if (includeWholeBot && wideOpen) return 'whitelisted'
   const listedHere =
     message.type === 'private'
       ? gate.privateUsers.some((rule) => inScope(rule) && rule.id === message.userId)

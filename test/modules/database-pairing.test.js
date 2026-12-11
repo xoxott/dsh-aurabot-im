@@ -20,13 +20,13 @@ test('绑定码限本机签发的账号、单次使用；管理员不能越级�
       cfg = normalize(next)
     },
   )
-  const issue = () => pair.issue('qq', 'bot', 'account').code
-  const redeem = (id, code) => pair.redeem('qq', 'bot', 'account', id, code)
+  const issue = () => pair.issue('onebot', 'bot', 'account').code
+  const redeem = (id, code) => pair.redeem('onebot', 'bot', 'account', id, code)
   const expired = issue()
   t.mock.timers.tick(300001)
   assert.equal(redeem('other', expired), false)
   const first = issue()
-  assert.equal(pair.redeem('qq', 'bot', 'other', 'boss', first), false)
+  assert.equal(pair.redeem('onebot', 'bot', 'other', 'boss', first), false)
   assert.equal(pair.redeem('tg', 'bot', 'account', 'boss', first), false)
   assert.equal(redeem('boss', first), true)
   assert.equal(redeem('other', first), false)
@@ -83,7 +83,7 @@ test('绑定码限本机签发的账号、单次使用；管理员不能越级�
   cfg.inboundAccess.groups.push({ ...scope, id: 'room' })
   const session = { authority: 5 }
   const context = {
-    chat: { kind: 'group', chatId: 'group:room#qq/bot' },
+    chat: { kind: 'group', chatId: 'group:room#onebot/bot' },
     target: { ...scope, type: 'group', id: 'room' },
     session,
     actors: () => actors,

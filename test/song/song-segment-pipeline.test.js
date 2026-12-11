@@ -43,7 +43,7 @@ test(
     put(
       sharedFfmpeg,
       script(
-        `if(a.includes('volumedetect')){console.error('mean_volume: '+fs.readFileSync(${JSON.stringify(mode)},'utf8'));}else if(a.length===3){console.error('Duration: 00:01:40.00');}else{fs.writeFileSync(a.at(-1),'audio');}`,
+        `if(a.includes('volumedetect')){console.error('mean_volume: '+fs.readFileSync(${JSON.stringify(mode)},'utf8'));}else if(a.length===3){console.error('Duration: 00:01:40.00');}else if(a.at(-1)==='-'){process.stdout.write('audio');}else{fs.writeFileSync(a.at(-1),'audio');}`,
       ),
       true,
     )

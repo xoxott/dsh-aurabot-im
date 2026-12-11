@@ -19,7 +19,7 @@ for (const [ids, role, label] of [
   [[], 'guest', '来源：未确认'],
 ])
   test(`可信来源 ${JSON.stringify(ids)}：保留 source 角色契约，提示不包含账号`, () => {
-    const r = requestIdentity(cfg, ids, 'group:30000003#qq/test')
+    const r = requestIdentity(cfg, ids, 'group:30000003#onebot/test')
     assert.equal(r.role, role)
     assert.ok(r.note.includes(label))
     assert.ok(!r.note.includes(OWNER) && !r.note.includes(GUEST))

@@ -89,3 +89,64 @@ test('迁移：老房间键换成 onebot，其它平台与普通字符串不动'
   assert.ok(next.chats['group:777#onebot/adapter-onebot'], '把房间键当 key 的结构也要改')
   assert.equal(next._note, 1, '非房间键的键/值保持不变')
 })
+
+test('迁移：多实例与旧模块名的 OneBot 实例同样迁到 onebot', async () => {
+  const c = normalize({
+    owners: [
+      { platform: 'qq', botId: 'adapter-onebot@bot-second', userId: '10001', role: 5 },
+      { platform: 'qq', botId: 'adapter-qq-onebot-v11@old', userId: '10002', role: 5 },
+      { platform: 'qq', botId: 'adapter-qq-official@x', userId: '10003', role: 5 },
+      { platform: 'qq', botId: 'adapter-onebotx', userId: '10004', role: 5 },
+    ],
+    inboundAccess: {
+      privateUsers: [{ platform: 'qq', botId: 'adapter-onebot@bot-second', id: '10001' }],
+    },
+  })
+  const owner = (id) => c.owners.find((o) => o.userId === id).platform
+  assert.equal(owner('10001'), 'onebot')
+  assert.equal(owner('10002'), 'onebot')
+  assert.equal(owner('10003'), 'qq', '官方 QQ 的实例不动')
+  assert.equal(owner('10004'), 'qq', '只是前缀相似的 botId 不算')
+  assert.equal(c.inboundAccess.privateUsers[0].platform, 'onebot')
+
+  const { canonicalBotScope, legacyBotScope, canonicalRoomRef } = await import(
+    '../../src/core/store/migrations/onebot-scope.ts'
+  )
+  assert.equal(canonicalBotScope('qq/adapter-onebot@bot-second'), 'onebot/adapter-onebot@bot-second')
+  assert.equal(legacyBotScope('onebot/adapter-onebot@bot-second'), 'qq/adapter-onebot@bot-second')
+  assert.equal(legacyBotScope('onebot/adapter-qq-official'), '')
+  assert.equal(
+    canonicalRoomRef('group:777#qq/adapter-onebot@bot-second'),
+    'group:777#onebot/adapter-onebot@bot-second',
+  )
+})
+
+test('迁移：botOverrides 的 JSON 数组键与旧斜杠键都迁到 onebot', async () => {
+  const { migrateLegacyAdapterPlatforms } = await import(
+    '../../src/core/config/state/legacy-adapter-platform.ts'
+  )
+  const cfg = {
+    botOverrides: {
+      '["qq","adapter-onebot"]': { a: 1 },
+      '["qq","adapter-onebot@bot-second"]': { b: 2 },
+      '["qq","adapter-qq-official"]': { c: 3 },
+      'qq/adapter-onebot@legacy': { d: 4 },
+    },
+  }
+  migrateLegacyAdapterPlatforms(cfg)
+  assert.deepEqual(Object.keys(cfg.botOverrides).sort(), [
+    '["onebot","adapter-onebot"]',
+    '["onebot","adapter-onebot@bot-second"]',
+    '["qq","adapter-qq-official"]',
+    'onebot/adapter-onebot@legacy',
+  ].sort())
+  assert.deepEqual(cfg.botOverrides['["onebot","adapter-onebot@bot-second"]'], { b: 2 })
+})
+
+test('adapter-onebot 包清单声明的平台与运行时一致', async () => {
+  const { readFileSync } = await import('node:fs')
+  const pkg = JSON.parse(
+    readFileSync(new URL('../../packages/adapters/onebot/package.json', import.meta.url), 'utf8'),
+  )
+  assert.deepEqual(pkg.aurabot.platforms, ['onebot'])
+})

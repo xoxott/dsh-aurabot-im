@@ -65,6 +65,17 @@ test('面板闸：外网来源被 403 拦下（P1-2 回归：看 socket 不看 X
   assert.equal(spoofed.status, 403, '直连伪造 XFF 本机地址不能绕过面板闸')
 })
 
+test('面板闸：同机反代转发的请求（回环 socket + 转发头）按远端处理', async () => {
+  for (const headers of [
+    { 'x-forwarded-for': '203.0.113.7' },
+    { 'x-real-ip': '203.0.113.7' },
+    { forwarded: 'for=203.0.113.7' },
+  ]) {
+    const proxied = await fake.call('/panel/connections', null, headers, '127.0.0.1')
+    assert.equal(proxied.status, 403, `${Object.keys(headers)[0]}：反代过来的外网请求不能当本机`)
+  }
+})
+
 test('面板闸：覆盖所有管理面，不只是 /panel/*（P1-1 回归）', async () => {
   const paths = ['/state', '/save', '/logs', '/modules', '/bridge/token', '/commands', '/diagnose']
   for (const p of paths) {

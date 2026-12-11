@@ -139,11 +139,11 @@ test('上线后按 OneBot action 发，私聊/群各自走对接口', async () =
 
   assert.deepEqual(calls[0], {
     action: 'send_group_msg',
-    params: { group_id: '123', message: 'hello' },
+    params: { group_id: '123', message: [{ type: 'text', data: { text: 'hello' } }] },
   })
   assert.deepEqual(calls[1], {
     action: 'send_private_msg',
-    params: { user_id: '456', message: 'hi' },
+    params: { user_id: '456', message: [{ type: 'text', data: { text: 'hi' } }] },
   })
   assert.equal(bot.id, '10001')
 })
