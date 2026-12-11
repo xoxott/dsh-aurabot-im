@@ -11,8 +11,9 @@
   border: 1px solid var(--ab-hair);
   border-radius: 14px;
   padding: 12px;
-  max-height: 65vh;
+  max-height: min(65vh, calc(100dvh - 14rem));
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .ab-db-nav > b {
   padding: 6px 10px;
@@ -73,8 +74,11 @@
   background-image: none;
 }
 .ab-db-table {
-  overflow-x: auto;
+  overflow: auto;
   max-width: 100%;
+  /* 表体自己滚，滚到头/底也不把外层工作台带着滚 */
+  max-height: min(60vh, calc(100dvh - 18rem));
+  overscroll-behavior: contain;
   border: 1px solid var(--ab-hair);
   border-radius: 10px;
 }
@@ -124,6 +128,9 @@
 .ab-db-table th {
   background: var(--ab-card-2);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 .ab-db-table td {
   white-space: nowrap;
