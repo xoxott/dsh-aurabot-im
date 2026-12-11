@@ -2,6 +2,12 @@ import type { PluginContext } from '../../../../src/types/plugin/ctx.ts'
 import { oneBotAccountId } from '../../../../src/core/config/state/onebot.ts'
 import type { AdapterSpec } from '../../../../src/types/adapter/adapter.ts'
 import { createOneBotConnection } from './connection.ts'
+import {
+  DEFAULT_REVERSE_HOST,
+  DEFAULT_REVERSE_PATH,
+  DEFAULT_REVERSE_PORT,
+  isReverse,
+} from './client.ts'
 import { faceService, stickerService } from '../../../../src/core/message/media/sticker.ts'
 import { createFaces } from './face/index.ts'
 import { stickerSource } from './stickers.ts'
@@ -21,6 +27,10 @@ import { registerLegacyTlsHosts } from '../../../../src/core/net/index.ts'
 export interface Config {
   expandForwards?: boolean
   imageTransport?: 'auto' | 'path' | 'upload'
+  mode?: 'forward' | 'reverse'
+  reverseHost?: string
+  reversePort?: number
+  reversePath?: string
   wsUrl: string
   httpEnabled?: boolean
   httpUrl: string
@@ -32,31 +42,70 @@ export interface Config {
 export const kind = 'adapter'
 export const reusable = true
 export const reloadOnConfig = true
+// 账号字段可填数字号、wxid 或昵称，由 connection 的 verify 核对，面板不做比对
+export const connect = { label: 'OneBot v11', verifiesAccount: true }
 export const name = 'adapter-onebot'
 export const usage =
-  '手动添加时，填写机器人在该网关上的账号标识和网关的**正向 WebSocket 地址**。网关设置了访问令牌时，请填写相同的令牌。OneBot 11 是通用协议，接 QQ、微信等任何提供该协议的服务端都能用这个适配器。'
-export const config = Schema.object({
-  selfId: Schema.string().title('机器人账号').description('填写后会核对网关当前登录的账号。'),
-  wsUrl: Schema.string()
-    .default('ws://127.0.0.1:3001')
-    .description('OneBot WebSocket 地址（正向）'),
-  wsToken: Schema.string().role('secret').description('WebSocket 访问令牌'),
-  httpEnabled: Schema.boolean().default(false).description('使用 HTTP 接口'),
-  httpUrl: Schema.string()
-    .default('http://127.0.0.1:3000')
-    .visibleWhen('httpEnabled')
-    .description('HTTP 接口地址（可选）'),
-  httpToken: Schema.string().visibleWhen('httpEnabled').role('secret').description('HTTP 访问令牌'),
-  expandForwards: Schema.boolean().default(true).description('展开接收到的合并转发'),
-  imageTransport: Schema.union([
-    Schema.const('auto').title('自动'),
-    Schema.const('path').title('优先发送路径'),
-    Schema.const('upload').title('直接上传'),
-  ])
-    .default('auto')
-    .title('本机图片投递方式')
-    .description('自动沿用已有设置，默认先发送路径。网关无法读取本机目录时可选择直接上传。'),
-})
+  '手动添加时，填写机器人在该网关上的账号标识，再选连接方式：**正向**填网关的 WebSocket 地址（DSH 主动去连）；**反向**由 DSH 监听一个端口，在网关里把反向 WebSocket（Universal）地址填成 `ws://DSH地址:端口/onebot/v11/ws`。网关设置了访问令牌时，请填写相同的令牌。OneBot 11 是通用协议，接 QQ（NapCat / LLOneBot / Lagrange / go-cqhttp）、微信（wxbot）等任何提供该协议的服务端都能用这个适配器。'
+// 正向 / 反向各自的字段放在 union 分支里，设置面板按 mode 的值显示（visibleWhen 只支持布尔开关）。
+// 旧配置没有 mode：第一个分支的 Schema.const('forward') 对 undefined 也能通过，按正向处理。
+export const config = Schema.intersect([
+  Schema.object({
+    selfId: Schema.string().title('机器人账号').description('填写后会核对网关当前登录的账号。'),
+    mode: Schema.union([
+      Schema.const('forward').title('正向（DSH 去连网关）'),
+      Schema.const('reverse').title('反向（网关连 DSH）'),
+    ])
+      .default('forward')
+      .title('连接方式')
+      .description('网关只支持反向 WebSocket，或网关在 DSH 访问不到的网络里时选反向。'),
+  }),
+  Schema.union([
+    Schema.object({
+      mode: Schema.const('forward'),
+      wsUrl: Schema.string()
+        .default('ws://127.0.0.1:3001')
+        .description('OneBot WebSocket 地址（正向）'),
+    }),
+    Schema.object({
+      mode: Schema.const('reverse').required(),
+      reverseHost: Schema.string()
+        .default(DEFAULT_REVERSE_HOST)
+        .title('监听地址')
+        .description('只让本机网关连就用 127.0.0.1；网关在 Docker / 其他机器上时填 0.0.0.0。'),
+      reversePort: Schema.natural()
+        .min(1)
+        .max(65535)
+        .default(DEFAULT_REVERSE_PORT)
+        .title('监听端口'),
+      reversePath: Schema.string()
+        .default(DEFAULT_REVERSE_PATH)
+        .title('监听路径')
+        .description('网关里的反向 WebSocket 地址要填到这个路径。'),
+    }),
+  ]),
+  Schema.object({
+    wsToken: Schema.string().role('secret').description('WebSocket 访问令牌'),
+    httpEnabled: Schema.boolean().default(false).description('使用 HTTP 接口'),
+    httpUrl: Schema.string()
+      .default('http://127.0.0.1:3000')
+      .visibleWhen('httpEnabled')
+      .description('HTTP 接口地址（可选）'),
+    httpToken: Schema.string()
+      .visibleWhen('httpEnabled')
+      .role('secret')
+      .description('HTTP 访问令牌'),
+    expandForwards: Schema.boolean().default(true).description('展开接收到的合并转发'),
+    imageTransport: Schema.union([
+      Schema.const('auto').title('自动'),
+      Schema.const('path').title('优先发送路径'),
+      Schema.const('upload').title('直接上传'),
+    ])
+      .default('auto')
+      .title('本机图片投递方式')
+      .description('自动沿用已有设置，默认先发送路径。网关无法读取本机目录时可选择直接上传。'),
+  }),
+])
 
 /**
  * QQ 的图片/文件 CDN 只接受 TLS 1.2，用默认（TLS 1.3 优先）Agent 握手会失败。
@@ -74,7 +123,11 @@ export function apply(ctx: PluginContext, config: Config) {
     ctx.instanceId,
     ctx.root.config.modules?.[name]?.legacyOneBotInstances,
   )
-  const warmup = createWarmup(() => activeConfig.wsUrl, ctx.logger)
+  const warmup = createWarmup(
+    () => activeConfig.wsUrl,
+    ctx.logger,
+    () => isReverse(activeConfig),
+  )
   registerOneBotPanel(
     ctx,
     () => activeConfig,
@@ -94,7 +147,9 @@ export function apply(ctx: PluginContext, config: Config) {
     },
     log: ctx.logger,
   })
-  if (!config.wsUrl) return
+  if (!isReverse(config) && !config.wsUrl) return
+  // 反向模式占着端口：插件卸载 / 重载时一定要关掉，不能只靠 disconnect
+  ctx.effect(() => () => connection?.client.stop())
   ctx.setInterval(() => warmup.probe().catch(() => {}), 2000)
   const spec: AdapterSpec = {
     platform: 'onebot',
@@ -132,7 +187,6 @@ export function apply(ctx: PluginContext, config: Config) {
             : source,
         endpoint: () => activeConfig,
         expectedAccount: () => activeConfig.selfId || undefined,
-        enabled: () => true,
         log: ctx.logger,
         onOnline(bot) {
           runtime.statusChanged?.()
@@ -158,8 +212,7 @@ export function apply(ctx: PluginContext, config: Config) {
                 `text=${String(raw.content ?? '').slice(0, 40)}`,
             )
             runtime.emitMessage({ ...inbound, sn: ++sn })
-          }
-          else {
+          } else {
             const raw = event as {
               post_type?: string
               notice_type?: string

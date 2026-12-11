@@ -1,26 +1,15 @@
-import net from 'node:net'
+import { portOpen, urlTarget } from './probe.ts'
 
 interface Logger {
   info(...args: unknown[]): void
   debug(...args: unknown[]): void
 }
 
-function portOpen(port: number, host = '127.0.0.1', timeoutMs = 800) {
-  return new Promise<boolean>((resolve) => {
-    const socket = new net.Socket()
-    const finish = (value: boolean) => {
-      socket.destroy()
-      resolve(value)
-    }
-    socket.setTimeout(timeoutMs)
-    socket.once('connect', () => finish(true))
-    socket.once('timeout', () => finish(false))
-    socket.once('error', () => finish(false))
-    socket.connect(port, host)
-  })
-}
-
-export function createWarmup(wsUrl: () => string, log: Logger) {
+export function createWarmup(
+  wsUrl: () => string,
+  log: Logger,
+  reverse: () => boolean = () => false,
+) {
   let since = 0
   let lastLogAt = 0
   let probing = false
@@ -50,14 +39,15 @@ export function createWarmup(wsUrl: () => string, log: Logger) {
     },
     async probe() {
       if (probing || !since || state === 'connected' || Date.now() - since > 300_000) return
+      if (reverse()) {
+        setPhase('reverse-wait', '正在等 OneBot 网关反向连进来')
+        return
+      }
       probing = true
       try {
-        let port = 0
-        try {
-          port = Number(new URL(wsUrl()).port) || 0
-        } catch {}
-        if (port && (await portOpen(port)))
-          setPhase('onebot-ready', `OneBot 已经在 ${port} 端口监听，正在握手`)
+        const target = urlTarget(wsUrl())
+        if (target && (await portOpen(target.port, target.host)))
+          setPhase('onebot-ready', `OneBot 已经在 ${target.port} 端口监听，正在握手`)
         else setPhase('onebot-wait', '正在等 OneBot 协议端监听')
       } catch (error) {
         setPhase('unknown', '正在等网关（' + (error as Error).message + '）')

@@ -11,6 +11,18 @@ export const MAX_FORWARD_IMAGES = 6
 const MAX_LINE = 500
 export const FORWARD_NOT_EXPANDED = '[合并转发·没展开（可能已过期 / 被风控 / 内层消息）]'
 
+/**
+ * get_forward_msg 的返回各家不一样：NapCat / LLOneBot 给 `messages`（带 sender/message），
+ * 标准 OneBot 11 与 go-cqhttp 给 `message`（node 段数组，content 在 data 里），
+ * 也有直接返回数组的。
+ */
+export function forwardNodes(data) {
+  if (Array.isArray(data)) return data
+  if (Array.isArray(data?.messages)) return data.messages
+  if (Array.isArray(data?.message)) return data.message
+  return []
+}
+
 export async function readForward(
   onebot,
   ref,
@@ -34,9 +46,9 @@ export async function readForward(
     const candidates = [...new Set([outerId, id].filter(Boolean))]
     for (const candidate of candidates) {
       try {
-        const got =
-          (await onebot.call('get_forward_msg', { id: candidate }, { timeoutMs }))?.messages || []
-
+        const got = forwardNodes(
+          await onebot.call('get_forward_msg', { id: candidate }, { timeoutMs }),
+        )
         if (got.length) {
           nodes = got
           break
@@ -47,17 +59,19 @@ export async function readForward(
       }
     }
   }
-  for (const node of nodes) {
+  for (const raw of nodes) {
     if (st.count >= MAX_FORWARD_LINES) break
     st.count++
+    const node = raw?.type === 'node' && raw.data ? raw.data : raw || {}
     const who =
       node.sender?.card ||
       node.sender?.nickname ||
-      String(node.sender?.user_id ?? node.user_id ?? '某人')
+      node.nickname ||
+      String(node.sender?.user_id ?? node.user_id ?? node.uin ?? '某人')
     const m = parseMessageEvent(
       {
         message_type: 'private',
-        user_id: node.sender?.user_id ?? node.user_id,
+        user_id: node.sender?.user_id ?? node.user_id ?? node.uin,
         message: node.message ?? node.content ?? [],
       },
       selfId,

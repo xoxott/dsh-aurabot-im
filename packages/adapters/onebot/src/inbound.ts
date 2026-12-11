@@ -14,6 +14,7 @@ interface MessageEvent {
 export function isMessageEvent(event: unknown): event is MessageEvent {
   if (!event || typeof event !== 'object') return false
   const value = event as Record<string, unknown>
+  // message_sent 回显不是收到的消息；user_id=self_id 的回显由 client 按 message_id 过滤
   return (
     value.post_type === 'message' &&
     value.user_id != null &&

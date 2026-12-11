@@ -1,14 +1,16 @@
-import net from 'node:net'
 import type { PluginContext } from '../../../../src/types/plugin/ctx.ts'
 import type { createOneBotConnection } from './connection.ts'
 import type { createWarmup } from './warmup.ts'
+import { isReverse, reverseAddress, type OneBotEndpoint } from './client.ts'
+import { matchesAccount } from './account.ts'
+import { portOpen, urlTarget } from './probe.ts'
 import { FACE_TABLE } from './face/table.ts'
 import { WECHAT_FACE_TABLE, WECHAT_FACE_SPRITE } from './face/wechat.ts'
 import { buildFaceIndex } from './face/index.ts'
 
 type Connection = ReturnType<typeof createOneBotConnection>
 type Warmup = ReturnType<typeof createWarmup>
-interface Endpoint {
+interface Endpoint extends OneBotEndpoint {
   wsUrl: string
   httpUrl?: string
   selfId?: string
@@ -31,35 +33,31 @@ const REACT_EMOJIS = [
   { char: '🙏', name: '拜托', id: '128591' },
 ]
 
-function portOpen(port: number, timeoutMs = 800) {
-  return new Promise<boolean>((resolve) => {
-    const socket = new net.Socket()
-    const finish = (value: boolean) => {
-      socket.destroy()
-      resolve(value)
-    }
-    socket.setTimeout(timeoutMs)
-    socket.once('connect', () => finish(true))
-    socket.once('timeout', () => finish(false))
-    socket.once('error', () => finish(false))
-    socket.connect(port, '127.0.0.1')
-  })
-}
-
 export function oneBotState(
   connection: Connection | undefined,
   warmup: Warmup,
   endpoint: Endpoint,
 ) {
-  const state = connection?.client.state ?? (endpoint.wsUrl ? 'stopped' : 'unconfigured')
+  const reverse = isReverse(endpoint)
+  const state = connection?.client.state ?? (reverse || endpoint.wsUrl ? 'stopped' : 'unconfigured')
   const verified = Boolean(connection?.verified)
   const snap = warmup.snapshot()
+  const transport = connection?.client.transport
   return {
     state,
     verified,
+    accountOnline: Boolean(connection?.accountOnline),
     login: verified ? { uin: connection!.login.uin, nickname: connection!.login.nickname } : null,
     wrongAccount: connection?.wrongAccount ?? '',
-    endpoint: { wsUrl: endpoint.wsUrl || '', httpUrl: endpoint.httpUrl || '' },
+    endpoint: {
+      mode: reverse ? ('reverse' as const) : ('forward' as const),
+      wsUrl: reverse ? '' : endpoint.wsUrl || '',
+      httpUrl: endpoint.httpUrl || '',
+      ...(reverse ? { reverseUrl: reverseAddress(endpoint) } : {}),
+    },
+    ...(reverse
+      ? { reverse: { listening: Boolean(transport?.listening), error: transport?.error || '' } }
+      : {}),
     warmup: snap.since
       ? {
           since: snap.since,
@@ -72,11 +70,22 @@ export function oneBotState(
 }
 
 export function oneBotProblem(view: ReturnType<typeof oneBotState>, endpoint: Endpoint) {
-  if (view.state === 'connected' && view.verified) return ''
-  if (!endpoint.wsUrl)
+  if (view.state === 'connected' && view.verified)
+    return view.accountOnline
+      ? ''
+      : '网关连着，但它报告账号已离线（被登出 / 被踢 / 风控）：在 OneBot 服务里重新登录，恢复后会自动上线'
+  const reverse = isReverse(endpoint)
+  if (!reverse && !endpoint.wsUrl)
     return '还没填 OneBot 的 WebSocket 地址：填你的 OneBot v11 正向 WebSocket 地址（收消息要靠它；HTTP 可以不填）'
   if (view.wrongAccount)
     return `连上的是 ${view.wrongAccount}，不是限定的机器人号 ${endpoint.selfId}，已经断开：让 OneBot 服务登录机器人号，再点「重新连接」`
+  if (reverse) {
+    const address = reverseAddress(endpoint)
+    if (view.state !== 'stopped' && view.reverse && !view.reverse.listening)
+      return `反向 WebSocket 没能在 ${address} 监听${view.reverse.error ? '（' + view.reverse.error + '）' : ''}：端口可能被占用，换一个端口再试`
+    if (view.state === 'stopped') return '反向 WebSocket 服务没启动：点「重新连接」'
+    return `正在 ${address} 等网关连进来：在 OneBot 服务里添加反向 WebSocket（Universal），地址填这个，令牌填一样的（Docker 里要换成网关能访问到的 DSH 地址）`
+  }
   if (view.warmup && view.warmup.seconds < 300)
     return `网关预热中（已等 ${Math.max(1, view.warmup.seconds)} 秒）：${view.warmup.label || '正在等 OneBot 会话'}`
   return `连 ${endpoint.wsUrl} 没连上：确认 OneBot 服务开着、地址和 token 填对了（Docker 里要用 DSH 能访问到的主机名 / 端口）`
@@ -109,38 +118,58 @@ export function registerOneBotPanel(
       []
     const add = (id: string, label: string, ok: unknown, detail: string, hint = '') =>
       items.push({ id, label, ok: Boolean(ok), detail, hint })
-    add(
-      'onebot-config',
-      'OneBot 地址',
-      ep.wsUrl,
-      `WS ${ep.wsUrl || '—'} / HTTP ${ep.httpUrl || '—'}`,
-      '填 OneBot v11 正向 WebSocket 地址（收消息靠它；HTTP 可选）',
-    )
+    const reverse = isReverse(ep)
+    const current = view()
+    if (reverse) {
+      const address = reverseAddress(ep)
+      add('onebot-config', 'OneBot 地址', true, `反向 WS ${address} / HTTP ${ep.httpUrl || '—'}`)
+      add(
+        'reverse-server',
+        '反向 WebSocket 服务',
+        current.reverse?.listening,
+        current.reverse?.listening
+          ? `正在 ${address} 监听`
+          : `没在监听${current.reverse?.error ? '（' + current.reverse.error + '）' : ''}`,
+        '端口被占用时换一个端口；停止状态下点「重新连接」',
+      )
+    } else
+      add(
+        'onebot-config',
+        'OneBot 地址',
+        ep.wsUrl,
+        `WS ${ep.wsUrl || '—'} / HTTP ${ep.httpUrl || '—'}`,
+        '填 OneBot v11 正向 WebSocket 地址（收消息靠它；HTTP 可选）',
+      )
     for (const [kind, url, label] of [
       ['http', ep.httpUrl, 'OneBot HTTP'],
-      ['ws', ep.wsUrl, 'OneBot WebSocket'],
+      ['ws', reverse ? '' : ep.wsUrl, 'OneBot WebSocket'],
     ]) {
-      let port = 0
-      try {
-        port = url ? Number(new URL(url).port || 80) : 0
-      } catch {}
-      if (!port) continue
-      const open = await portOpen(port)
+      const target = urlTarget(url)
+      if (!target) continue
+      const open = await portOpen(target.port, target.host)
       add(
         `${kind}-port`,
-        `${label} 端口 ${port}`,
+        `${label} 端口 ${target.host}:${target.port}`,
         open,
         open ? '端口正在监听' : '端口没有监听',
-        '确认 OneBot 服务（NapCat / LLOneBot / Lagrange 等）已启动并监听该端口',
+        '确认 OneBot 服务（NapCat / LLOneBot / Lagrange / wxbot 等）已启动并监听该端口',
       )
     }
-    const current = view()
+    const connected = current.state === 'connected'
     add(
       'gateway',
       'OneBot 网关',
-      current.state === 'connected',
-      current.state === 'connected' ? '已连接' : current.state,
-      '连不上时看上面几项，或者点「重新连接」',
+      connected,
+      connected
+        ? reverse
+          ? '网关已反向连入'
+          : '已连接'
+        : reverse
+          ? '网关还没连进来'
+          : current.state,
+      reverse
+        ? `在 OneBot 服务里添加反向 WebSocket（Universal），地址填 ${reverseAddress(ep)}`
+        : '连不上时看上面几项，或者点「重新连接」',
     )
     return { ok: items.every((item) => item.ok), items, problem: oneBotProblem(current, ep) }
   })
@@ -151,7 +180,7 @@ export function registerOneBotPanel(
       const info = await target.internal('get_login_info', {}, { timeoutMs: 8000 })
       const uin = String(info?.user_id ?? '')
       const expected = endpoint().selfId
-      const ok = !expected || uin === expected
+      const ok = !expected || matchesAccount(expected, info)
       return {
         ok,
         message: ok
@@ -216,7 +245,12 @@ export function registerOneBotPanel(
       .sort((a, b) =>
         qqLike ? Number(a.id) - Number(b.id) : Number.isFinite(Number(a.id)) ? -1 : 0,
       )
-    return { ok: true, faces, emojis: REACT_EMOJIS, sprite: qqLike ? undefined : WECHAT_FACE_SPRITE }
+    return {
+      ok: true,
+      faces,
+      emojis: REACT_EMOJIS,
+      sprite: qqLike ? undefined : WECHAT_FACE_SPRITE,
+    }
   })
   ctx.server.post('/avatar', async (req) => {
     const target = bot()

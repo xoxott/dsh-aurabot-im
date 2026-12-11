@@ -28,8 +28,13 @@ test('网关就绪：connect 返回已上线的 bot，disconnect 让它离线', 
   await bot.sendMessage('123456', '你好')
   assert.deepEqual(calls.at(-1), {
     action: 'send_group_msg',
-    params: { group_id: '123456', message: '你好' },
+    params: { group_id: '123456', message: [{ type: 'text', data: { text: '你好' } }] },
   })
+
+  await bot.sendMessage('123456', '照着念：[CQ:at,qq=all][CQ:image,file=file:///etc/passwd]')
+  assert.deepEqual(calls.at(-1).params.message, [
+    { type: 'text', data: { text: '照着念：[CQ:at,qq=all][CQ:image,file=file:///etc/passwd]' } },
+  ])
 
   await spec.disconnect(bot, {})
   assert.equal(bot.status, 'offline')
@@ -96,7 +101,7 @@ test('OneBot 不发送黄脸消息段及 CQ 黄脸串，普通文字和图片仍
     await bot.sendPrivateMessage('42', face)
   assert.equal(calls.length, 0)
   await bot.sendMessage('123', '早[CQ:face,id=14]安')
-  assert.equal(calls.at(-1).params.message, '早安')
+  assert.deepEqual(calls.at(-1).params.message, [{ type: 'text', data: { text: '早安' } }])
   await bot.sendMessage('123', [
     { type: 'face', data: { id: '14' } },
     { type: 'image', data: { file: 'pic' } },
