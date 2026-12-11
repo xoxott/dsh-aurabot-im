@@ -22,7 +22,8 @@
     "dev": "node scripts/dsh.mjs dev",
     "start": "node scripts/dsh.mjs start",
     "check": "node scripts/with-dsh-node.mjs --check",
-    "test": "node scripts/with-dsh-node.mjs --test"
+    "test": "node scripts/with-dsh-node.mjs --test",
+    "preview": "node --import ./scripts/ts-resolution.mjs scripts/preview-panel.mjs"
   },
   "dsh": {
     "bundle": {
@@ -74,6 +75,8 @@
     "@types/react": "^19.3.3",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "rollup": "^4.69.1",
     "rollup-plugin-dts": "^6.5.1",
     "typescript": "^5.9.3"
