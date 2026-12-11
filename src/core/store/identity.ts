@@ -364,7 +364,12 @@ export function createIdentityDirectory(
           message.type === 'group' || message.type === 'channel'
             ? String(message.channelId || '').trim()
             : ''
-        const userPatch: Patch = { seen, ...(message.userName && { name: message.userName }) }
+        const userPatch: Patch = {
+          seen,
+          // 不要把裸数字 ID 写进 name，否则平台权限页只会看到一串哈希
+          ...(message.userName &&
+            message.userName !== message.userId && { name: message.userName }),
+        }
         if (sharedChannel && !existingChannels.includes(sharedChannel)) {
           userPatch.channelId = [...existingChannels, sharedChannel]
         } else if (!existing) {
@@ -417,6 +422,20 @@ export function createIdentityDirectory(
         if (key.kind === 'user' && value !== null && value >= 4 && !owner(key))
           throw Error('管理员身份需要私聊验证')
         change(key, { alias, level: owner(key) ? null : value })
+      })
+    },
+    /** 用通讯录里的真名盖掉「名字=数字 ID」的旧记录，不改等级/备注 */
+    relabel(key: SubjectKey, name: string, nickname = '') {
+      const label = String(name || '').trim()
+      if (!label || label === key.id) return Promise.resolve()
+      return update((change) => {
+        const existing = rows.get(keyOf(key))
+        if (!existing) return
+        if (existing.name && existing.name !== key.id && existing.name !== label) return
+        change(key, {
+          name: label,
+          ...(nickname && nickname !== label ? { nickname } : {}),
+        })
       })
     },
     remove(key: SubjectKey) {

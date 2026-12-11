@@ -1238,9 +1238,10 @@ function installScopes(
         )
       },
       get(target, key, receiver) {
-        // PluginContext 自有根对象：优先闭包，避免 forked fiber 落到 Cordis Context.root
-        if (key === 'root') return Reflect.has(target, 'root') ? Reflect.get(target, 'root', receiver) : root
-        if (key === 'app') return Reflect.has(target, 'app') ? Reflect.get(target, 'app', receiver) : app
+        // PluginContext 自有 root/app：只从 view 上取，绝不落到 Cordis Context（会 without inject）
+        if (key === 'root' || key === 'app') {
+          return Reflect.has(target, key) ? Reflect.get(target, key, receiver) : undefined
+        }
         if (Reflect.has(target, key)) return Reflect.get(target, key, receiver)
         if (typeof key === 'string' && selection.get(availability(key))) return readService(key)
         const service = typeof key === 'string' ? selection.get(key) : undefined

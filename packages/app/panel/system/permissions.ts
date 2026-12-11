@@ -15,7 +15,7 @@ export function registerPermissionRoutes({
   bots,
   directory,
 }) {
-  registerIdentityRoutes(http, directory)
+  registerIdentityRoutes(http, directory, bots)
   const { route, query, readBody } = http
 
   route('/logs', async (req) => {

@@ -12,6 +12,9 @@ interface Entry {
   alias: string
   level: number | null
   name?: string
+  nickname?: string
+  /** 微信号或 wxid（接口从通讯录补上） */
+  account?: string
   effective?: number
   owner?: boolean
 }
@@ -195,25 +198,36 @@ export function IdentityDirectoryPage() {
       ) : !data.rows.length ? (
         <p className="ab-muted">没有匹配的记录</p>
       ) : null}
-      {(data?.rows ?? []).map((row: Entry) => (
-        <div
-          className="ab-identity-row"
-          key={JSON.stringify([row.platform, row.botId, row.kind, row.id])}
-        >
-          <b>{row.name || row.alias || row.id}</b>
-          <small>{row.platform + ' · ' + (row.botId || '所有实例')}</small>
-          <small>{kinds[row.kind] + ' · ' + row.id}</small>
-          <Btn small onClick={() => setEditor({ existing: true, value: row })}>
-            {row.owner
-              ? row.effective === 4
-                ? '管理员 · 4'
-                : '拥有者 · 5'
-              : row.effective === 0
-                ? '已封禁'
-                : '等级 ' + row.effective}
-          </Btn>
-        </div>
-      ))}
+      {(data?.rows ?? []).map((row: Entry) => {
+        const title = row.alias || row.name || row.id
+        const detail = [
+          row.alias && row.name && row.alias !== row.name ? row.name : '',
+          row.nickname && row.nickname !== title && row.nickname !== row.name ? row.nickname : '',
+          row.account || '',
+          row.id && row.id !== title && row.id !== row.account ? row.id : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        return (
+          <div
+            className="ab-identity-row"
+            key={JSON.stringify([row.platform, row.botId, row.kind, row.id])}
+          >
+            <b>{title}</b>
+            <small>{row.platform + ' · ' + (row.botId || '所有实例')}</small>
+            <small>{kinds[row.kind] + (detail ? ' · ' + detail : '')}</small>
+            <Btn small onClick={() => setEditor({ existing: true, value: row })}>
+              {row.owner
+                ? row.effective === 4
+                  ? '管理员 · 4'
+                  : '拥有者 · 5'
+                : row.effective === 0
+                  ? '已封禁'
+                  : '等级 ' + row.effective}
+            </Btn>
+          </div>
+        )
+      })}
       {offset || data?.more ? (
         <div className="ab-flex">
           <Btn small disabled={!offset} onClick={() => setOffset(Math.max(0, offset - pageSize))}>

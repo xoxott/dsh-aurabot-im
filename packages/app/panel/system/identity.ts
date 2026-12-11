@@ -3,6 +3,7 @@ import type {
   SubjectKey,
   SubjectKind,
 } from '../../../../src/core/store/identity.ts'
+import type { BotLike } from '../../../../src/types/adapter/bot.ts'
 
 const kinds = new Set<SubjectKind>(['user', 'group', 'private', 'channel'])
 const text = (input: unknown, max: number) =>
@@ -25,24 +26,110 @@ function keyOf(body): SubjectKey {
   return { platform, botId, kind: body.kind, id }
 }
 
-export function registerIdentityRoutes(http, directory: IdentityDirectory) {
-  http.route('/panel/identities', (req) => {
+/** 名字是否还只是裸 ID（早期 OneBot 把哈希写进了 name） */
+const bareIdName = (name: string | undefined, id: string) => !name || name === id
+
+type Label = { name?: string; nickname?: string; account?: string }
+
+export function registerIdentityRoutes(
+  http,
+  directory: IdentityDirectory,
+  bots?: { get(id: string, platform?: string): BotLike | undefined; list(): BotLike[] },
+) {
+  const friendCache = new Map<string, { at: number; byId: Map<string, Label> }>()
+
+  async function labelsFor(platform: string, botId: string): Promise<Map<string, Label>> {
+    const key = platform + '\0' + botId
+    const hit = friendCache.get(key)
+    if (hit && Date.now() - hit.at < 60_000) return hit.byId
+    const byId = new Map<string, Label>()
+    const bot = bots?.get(botId, platform)
+    if (bot?.status === 'online') {
+      try {
+        const friends = await bot.getFriendList()
+        for (const u of friends) {
+          const raw = (u.raw || {}) as { wxid?: unknown; alias?: unknown }
+          const account = String(raw.alias || raw.wxid || '').trim()
+          const name = String(u.name || u.nick || '').trim()
+          const nickname = String(u.nick || '').trim()
+          if (name || account)
+            byId.set(String(u.id), {
+              ...(name ? { name } : {}),
+              ...(nickname && nickname !== name ? { nickname } : {}),
+              ...(account ? { account } : {}),
+            })
+        }
+      } catch {
+        // 通讯录暂时读不到就继续用目录里已有的字段
+      }
+      if (bot.selfId) {
+        try {
+          const self = await bot.getSelf()
+          const raw = (self.raw || {}) as { wxid?: unknown; alias?: unknown }
+          const account = String(raw.alias || raw.wxid || '').trim()
+          const name = String(self.name || self.nick || '').trim()
+          byId.set(String(bot.selfId), {
+            ...(name ? { name } : {}),
+            ...(account ? { account } : {}),
+          })
+        } catch {
+          // getSelf 失败就跳过机器人自身那一行
+        }
+      }
+    }
+    friendCache.set(key, { at: Date.now(), byId })
+    return byId
+  }
+
+  http.route('/panel/identities', async (req) => {
     if (req.method !== 'GET') return { ok: false, message: '请使用 GET 查询' }
     const q = http.query(req)
     const table = q.table === 'channels' ? 'channels' : 'users'
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(q.limit)) || 30))
     const offset = Math.max(0, Math.trunc(Number(q.offset)) || 0)
-    return {
-      ok: true,
-      ...directory.list(
-        table,
-        text(q.platform, 128),
-        text(q.botId, 256),
-        text(q.q, 512),
-        limit,
-        offset,
-      ),
+    const listed = directory.list(
+      table,
+      text(q.platform, 128),
+      text(q.botId, 256),
+      text(q.q, 512),
+      limit,
+      offset,
+    )
+    if (table !== 'users' || !bots) return { ok: true, ...listed }
+
+    const groups = new Map<string, typeof listed.rows>()
+    for (const row of listed.rows) {
+      const key = row.platform + '\0' + row.botId
+      const bucket = groups.get(key) || []
+      bucket.push(row)
+      groups.set(key, bucket)
     }
+    const enriched = await Promise.all(
+      [...groups.entries()].map(async ([key, rows]) => {
+        const [platform, botId] = key.split('\0')
+        const labels = await labelsFor(platform, botId)
+        return rows.map((row) => {
+          const label = labels.get(row.id)
+          if (!label) return { ...row, account: '' }
+          if (bareIdName(row.name, row.id) && label.name) {
+            void directory
+              .relabel(
+                { platform: row.platform, botId: row.botId, kind: row.kind, id: row.id },
+                label.name,
+                label.nickname || '',
+              )
+              .catch(() => {})
+          }
+          return {
+            ...row,
+            name: bareIdName(row.name, row.id) ? label.name || row.name : row.name,
+            nickname: row.nickname || label.nickname || '',
+            account: label.account || '',
+          }
+        })
+      }),
+    )
+    return { ok: true, rows: enriched.flat(), more: listed.more }
   })
   http.route('/panel/identities/edit', async (req) => {
     if (
