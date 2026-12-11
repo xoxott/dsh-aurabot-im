@@ -11,8 +11,8 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 10px 26px;
-  padding-bottom: 10px;
+  gap: 8px 18px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--ab-line-2, var(--vp-c-divider, #dedfe3));
   min-width: 0;
 }
@@ -21,15 +21,15 @@
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  margin-bottom: -11px;
-  padding: 2px 2px 8px;
+  margin-bottom: -9px;
+  padding: 2px 1px 6px;
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 550;
   line-height: 1.35;
-  letter-spacing: -.01em;
+  letter-spacing: 0;
   color: var(--ab-sub, var(--vp-c-text-2, #61646a));
-  opacity: .85;
+  opacity: .9;
   cursor: pointer;
   white-space: normal;
   max-width: 100%;
@@ -166,8 +166,8 @@
 .ps-raw-box .ps-raw { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--ps-line); border-radius: 0; }
 .persona-square .ps-raw { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ps-ink); background: var(--ps-soft); border-radius: 9px; padding: clamp(14px, 3vw, 26px); font: 14px/1.8 ui-monospace, monospace; }
 @media(max-width:500px) {
-  .ab-market-tabs { gap: 8px 14px; }
-  .ab-market-tab { font-size: 14px; }
+  .ab-market-tabs { gap: 6px 12px; }
+  .ab-market-tab { font-size: 12.5px; }
   .ps-tools { gap: 8px; }
   .ps-search { flex-basis: 155px; }
   .ps-select { max-width: 44%; }
