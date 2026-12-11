@@ -1219,7 +1219,8 @@ function installScopes(
     }
     view.provide = (name, service) => {
       const key = serviceKey(selection, name)
-      // forked fiber 上读 Cordis Context.root 会抛 without inject，不能直接比 isolate
+      // forked fiber 上读 Cordis Context.root 会抛 without inject，不能直接比 isolate。
+      // 读不到时落到 PluginContext.provide（宿主服务表），不要写进 Cordis 全局。
       let isolated = false
       try {
         isolated =
@@ -1238,9 +1239,9 @@ function installScopes(
         )
       },
       get(target, key, receiver) {
-        // PluginContext 自有 root/app：只从 view 上取，绝不落到 Cordis Context（会 without inject）
+        // PluginContext 自有 root/app：优先 view，缺省回退到外层 ctx，绝不落到 Cordis Context
         if (key === 'root' || key === 'app') {
-          return Reflect.has(target, key) ? Reflect.get(target, key, receiver) : undefined
+          return Reflect.has(target, key) ? Reflect.get(target, key, receiver) : ctx[key]
         }
         if (Reflect.has(target, key)) return Reflect.get(target, key, receiver)
         if (typeof key === 'string' && selection.get(availability(key))) return readService(key)

@@ -16,7 +16,7 @@ import { createForwardExpansion, forwardBudget } from './message/project.ts'
 import { messageSource } from './message/source.ts'
 import { OneBotMessageEncoder } from './message/encoder.ts'
 import { fromOneBot, supportsOneBotElement } from './element.ts'
-import { contactDisplayName } from './contact-label.ts'
+import { contactDisplayName, contactPrimaryName } from './contact-label.ts'
 import { toText, type ElementSource } from '../../../../src/core/message/element/element.ts'
 import { type VoiceResolver } from '../../../../src/core/message/element/voice-element.ts'
 
@@ -237,7 +237,8 @@ export class OneBotBot extends Bot {
     })
     return {
       id: String(info?.user_id ?? userId),
-      name: contactDisplayName(info, String(info?.user_id ?? userId)),
+      // 面板/权限用主名；聊天展示另走 contactDisplayName
+      name: contactPrimaryName(info, String(info?.user_id ?? userId)),
       nick: String(info?.nickname || ''),
       raw: info,
     }
@@ -250,7 +251,7 @@ export class OneBotBot extends Bot {
     const list = await this.callApi('get_friend_list', { resolve: 0 })
     return (Array.isArray(list) ? list : []).map((item) => ({
       id: String(item?.user_id ?? ''),
-      name: contactDisplayName(item, String(item?.user_id ?? '')),
+      name: contactPrimaryName(item, String(item?.user_id ?? '')),
       nick: String(item?.nickname || ''),
       raw: item,
     }))
@@ -514,11 +515,22 @@ export class OneBotBot extends Bot {
 
 export function mapMessage(raw: any, channelId: string): Message {
   const elements = fromOneBot(raw?.message ?? raw?.raw_message ?? '')
+  const sender = raw?.sender || {}
+  const userId = String(raw?.user_id ?? sender?.user_id ?? '')
   return {
     id: String(raw?.message_id ?? ''),
     channelId: String(channelId),
-    userId: String(raw?.user_id ?? raw?.sender?.user_id ?? ''),
-    userName: String(raw?.sender?.card || raw?.sender?.nickname || raw?.nickname || ''),
+    userId,
+    userName: contactDisplayName(
+      {
+        card: sender?.card,
+        nickname: sender?.nickname ?? raw?.nickname,
+        remark: sender?.remark,
+        alias: sender?.alias,
+        wxid: sender?.wxid,
+      },
+      userId,
+    ),
     content: toText(elements),
     elements,
     createdAt: Number(raw?.time) ? Number(raw.time) * 1000 : undefined,

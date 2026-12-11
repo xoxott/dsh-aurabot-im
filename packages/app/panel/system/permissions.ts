@@ -162,18 +162,27 @@ export function registerPermissionRoutes({
         // 方便界面对"还没有名字"的条目做区分标注。
         // name 是"备注优先、其次昵称"的最终显示名；
         // remark/nick 分开给出，界面上可以同时展示。
-        friends: friends.map((u) => ({
-          id: u.id,
-          // 真实微信号在适配器的 raw 里（OneBot user_id 是哈希后的数字，不适合展示）
-          wxid: String((u.raw as { wxid?: unknown } | undefined)?.wxid ?? ''),
-          // 微信号（用户自己设的）；没设置过为空，界面就退回显示 wxid
-          alias: String((u.raw as { alias?: unknown } | undefined)?.alias ?? ''),
-          name: displayName(u.name, u.nick, u.id),
-          // 适配器里 name = remark || nickname，所以 name≠nick 时 name 就是备注
-          remark: u.name && u.name !== u.nick ? u.name : '',
-          nick: u.nick || '',
-          resolved: Boolean(u.name || u.nick),
-        })),
+        friends: friends.map((u) => {
+          const raw = (u.raw || {}) as {
+            wxid?: unknown
+            alias?: unknown
+            remark?: unknown
+            nickname?: unknown
+          }
+          // 必须读 raw：适配器 name 在未解析时会回退成数字 ID，不能当「已解析」
+          const remark = String(raw.remark ?? '').trim()
+          const nick = String(raw.nickname ?? u.nick ?? '').trim()
+          const resolved = Boolean(remark || nick)
+          return {
+            id: u.id,
+            wxid: String(raw.wxid ?? ''),
+            alias: String(raw.alias ?? ''),
+            name: displayName(remark, nick, u.id),
+            remark: remark && remark !== nick ? remark : '',
+            nick,
+            resolved,
+          }
+        }),
         groups: guilds.map((g) => ({
           id: g.id,
           wxid: String((g.raw as { wxid?: unknown } | undefined)?.wxid ?? ''),

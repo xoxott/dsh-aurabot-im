@@ -37,6 +37,8 @@ export function registerIdentityRoutes(
   bots?: { get(id: string, platform?: string): BotLike | undefined; list(): BotLike[] },
 ) {
   const friendCache = new Map<string, { at: number; byId: Map<string, Label> }>()
+  // 同一进程内每个主体只写一次 SQLite，避免面板 3.5s 轮询反复 relabel
+  const relabelOnce = new Set<string>()
 
   async function labelsFor(platform: string, botId: string): Promise<Map<string, Label>> {
     const key = platform + '\0' + botId
@@ -48,10 +50,17 @@ export function registerIdentityRoutes(
       try {
         const friends = await bot.getFriendList()
         for (const u of friends) {
-          const raw = (u.raw || {}) as { wxid?: unknown; alias?: unknown }
+          const raw = (u.raw || {}) as {
+            wxid?: unknown
+            alias?: unknown
+            remark?: unknown
+            nickname?: unknown
+          }
           const account = String(raw.alias || raw.wxid || '').trim()
-          const name = String(u.name || u.nick || '').trim()
-          const nickname = String(u.nick || '').trim()
+          // 主名只取备注/昵称；裸 ID 不算已解析，避免把哈希写进目录
+          const primary = String(raw.remark || raw.nickname || u.nick || '').trim()
+          const name = primary && primary !== String(u.id) ? primary : ''
+          const nickname = String(raw.nickname || u.nick || '').trim()
           if (name || account)
             byId.set(String(u.id), {
               ...(name ? { name } : {}),
@@ -65,11 +74,16 @@ export function registerIdentityRoutes(
       if (bot.selfId) {
         try {
           const self = await bot.getSelf()
-          const raw = (self.raw || {}) as { wxid?: unknown; alias?: unknown }
+          const raw = (self.raw || {}) as {
+            wxid?: unknown
+            alias?: unknown
+            nickname?: unknown
+          }
           const account = String(raw.alias || raw.wxid || '').trim()
-          const name = String(self.name || self.nick || '').trim()
+          const name = String(self.name || self.nick || raw.nickname || '').trim()
+          const clean = name && name !== String(bot.selfId) ? name : ''
           byId.set(String(bot.selfId), {
-            ...(name ? { name } : {}),
+            ...(clean ? { name: clean } : {}),
             ...(account ? { account } : {}),
           })
         } catch {
@@ -111,14 +125,18 @@ export function registerIdentityRoutes(
         return rows.map((row) => {
           const label = labels.get(row.id)
           if (!label) return { ...row, account: '' }
-          if (bareIdName(row.name, row.id) && label.name) {
+          const sk = row.platform + '\0' + row.botId + '\0' + row.id
+          if (bareIdName(row.name, row.id) && label.name && !relabelOnce.has(sk)) {
+            relabelOnce.add(sk)
             void directory
               .relabel(
                 { platform: row.platform, botId: row.botId, kind: row.kind, id: row.id },
                 label.name,
                 label.nickname || '',
               )
-              .catch(() => {})
+              .catch(() => {
+                relabelOnce.delete(sk)
+              })
           }
           return {
             ...row,

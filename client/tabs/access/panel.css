@@ -11,7 +11,7 @@
   width: 100%;
   min-width: 0;
 }
-.ab-binding-form.ab-inbound-form > label {
+.ab-binding-form.ab-inbound-form > .ab-binding-field {
   width: auto;
   max-width: none;
   min-width: 0;

@@ -83,6 +83,10 @@ pnpm run build
 pnpm test
 ```
 
+`pnpm run build` 会产出运行时需要的 `lib/`（`tsc`）和面板 `dist/client.js`。
+这两项在 `.gitignore` 里：用 `link:` / 本地目录装到 DSH 时，**每次改完服务端或面板都要重新 build**，
+再重启 DSH，否则面板仍是旧包、类型声明也对不上。
+
 CI（`.github/workflows/ci.yml`）跑这三步，另加一道**核心纯度门禁**：
 `src/core`、`src/types` 里出现具体平台名会让 CI 失败，防止平台代码渗回核心。
 

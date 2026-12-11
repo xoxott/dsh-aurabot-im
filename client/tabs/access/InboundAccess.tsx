@@ -228,8 +228,12 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           setId('')
         }}
       >
-        <label>
-          机器人
+        {/*
+          不要用 <label> 包自定义 Select：点击选项会冒泡触发 label 再点一次触发器，
+          菜单会立刻重新打开。用 div + ariaLabel 即可。
+        */}
+        <div className="ab-binding-field">
+          <span id="ab-inbound-bot-label">机器人</span>
           <Select
             ariaLabel="机器人"
             value={accountKey}
@@ -255,9 +259,9 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
               }
             }}
           />
-        </label>
-        <label>
-          {target}
+        </div>
+        <div className="ab-binding-field">
+          <span id="ab-inbound-target-label">{target}</span>
           {/*
             用项目自己的 Select（可搜索下拉）而不是原生 datalist：
             datalist 在这个自定义 UI 里不会渲染成下拉，用户只能盲填 ID。
@@ -336,7 +340,7 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             }}
             onChange={(next) => setId(String(next))}
           />
-        </label>
+        </div>
         <button type="submit" className="ab-btn" disabled={!add}>
           添加
         </button>

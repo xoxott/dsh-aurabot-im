@@ -30,3 +30,13 @@ test('白名单 UI：机器人下拉改用可搜索的 Select', () => {
   assert.doesNotMatch(source, /<option value="">所有账号<\/option>/, '机器人下拉不再用原生 option')
   assert.match(source, /所有账号（不限机器人）/, '空选项要说明含义')
 })
+
+test('白名单 UI：自定义 Select 不能包在 label 里', () => {
+  // label 会把选项点击再激活一次触发器，菜单关了又开
+  assert.doesNotMatch(
+    source,
+    /<label>\s*(?:\{[^}]+\}|机器人)/,
+    '机器人/目标选择不要用 label 包裹 Select',
+  )
+  assert.match(source, /ab-binding-field/, '用 binding-field 做表单项容器')
+})
