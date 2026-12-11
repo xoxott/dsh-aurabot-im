@@ -212,6 +212,7 @@ function Select<T>({
   onOpen,
   customOption,
   disabled = false,
+  emptyLabel,
 }: {
   value: T
   options: Choice<T>[]
@@ -225,6 +226,8 @@ function Select<T>({
   disabled?: boolean
   /** 返回 null 表示"这次不提供自定义项"（例如输入的是名字而不是 ID） */
   customOption?: (text: string) => Choice<T> | null
+  /** 无选项 / 无筛选结果时的提示；默认「没有匹配的选项」 */
+  emptyLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const [act, setAct] = useState(-1)
@@ -481,7 +484,13 @@ function Select<T>({
           role="listbox"
           aria-label={ariaLabel}
         >
-          {items.length ? items : <div className="ab-sel-group">没有匹配的选项</div>}
+          {items.length ? (
+            items
+          ) : (
+            <div className="ab-sel-group">
+              {emptyLabel || (needle ? '没有匹配的选项' : '暂无可选项')}
+            </div>
+          )}
         </div>
       ) : null}
     </div>

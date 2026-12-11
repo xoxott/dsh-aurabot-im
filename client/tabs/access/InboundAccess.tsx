@@ -267,6 +267,20 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             ariaLabel={target}
             value={id}
             showIdentity
+            emptyLabel={
+              !selected
+                ? '先选择机器人'
+                : loading
+                  ? `正在读取${kindLabel}…`
+                  : loadError
+                    ? loadError
+                    : candidates.length
+                      ? '没有匹配的选项'
+                      : `没有可选的${kindLabel}，可粘贴数字 ID / wxid`
+            }
+            onOpen={() => {
+              if (selected && !loading && !candidates.length) void loadContacts(selected)
+            }}
             placeholder={
               !selected
                 ? '先选择机器人'
