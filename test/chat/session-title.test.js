@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   dirtyPrivateSessionTitle,
+  peerFromSessionTitle,
+  preferSessionPeerLabel,
   privateSessionTitleScore,
   sessionPeerLabel,
 } from '../../packages/modules/chat/session/title.ts'
@@ -45,6 +47,22 @@ test('dirtyPrivateSessionTitle：纯 ID 与 wxid_ 为脏', () => {
   )
   assert.equal(dirtyPrivateSessionTitle('onebot 私聊 · 温', '1186774797'), false)
   assert.equal(dirtyPrivateSessionTitle('onebot 私聊 · 温 · wen_real88', '1186774797'), false)
+})
+
+test('preferSessionPeerLabel：旧脏标题可就地剥 wxid_，通讯录可补可搜号', () => {
+  assert.equal(peerFromSessionTitle('onebot 私聊 · 温 · wxid_q224iliwq4nb22（调试）'), '温 · wxid_q224iliwq4nb22')
+  assert.equal(
+    preferSessionPeerLabel('onebot 私聊 · 温 · wxid_q224iliwq4nb22', '1186774797'),
+    '温',
+  )
+  assert.equal(
+    preferSessionPeerLabel('onebot 私聊 · 3336893712', '3336893712', '阿花 · hua88'),
+    '阿花 · hua88',
+  )
+  assert.equal(
+    preferSessionPeerLabel('onebot 私聊 · 温', '1', '温 · wen_real88'),
+    '温 · wen_real88',
+  )
 })
 
 test('contactAccountLabel：绝不把 wxid_* 当成可搜微信号', () => {

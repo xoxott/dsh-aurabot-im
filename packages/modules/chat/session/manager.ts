@@ -1,4 +1,4 @@
-import { scopeOfRoom } from '../../../../src/core/bot/room.ts'
+import { isPrivateRoom, scopeOfRoom, userOf } from '../../../../src/core/bot/room.ts'
 import { openHarnessSession } from './reset-guard.ts'
 import { recordHarnessSession, rememberSessions, sameLogin } from './ownership.ts'
 import { isOwnerRoom } from '../../../../src/core/config/owners.ts'
@@ -16,7 +16,11 @@ import { dataDir } from '../../../../src/core/store/index.ts'
 import { presetFor, levelFor } from '../../../../src/chat/policy/rules/access.ts'
 import { SESSION_BACKOFF } from '../../../../src/chat/session-backoff.ts'
 import { createSessionModels } from './models.ts'
-import { privateSessionTitleScore, sessionPeerLabel } from './title.ts'
+import {
+  preferSessionPeerLabel,
+  privateSessionTitleScore,
+  sessionPeerLabel,
+} from './title.ts'
 
 import type { createSessionStore } from '../store/sessions.ts'
 
@@ -36,6 +40,7 @@ export function createSessionManager({
   availableModels,
   hooks,
   mount,
+  contactLabel,
 }) {
   const { pnow, map, saveMap, sessionPersona }: ReturnType<typeof createSessionStore> = store
   const sessionFailures = new Map()
@@ -464,6 +469,67 @@ export function createSessionManager({
       .filter((row) => row.message)
   const isCreating = (chatId) =>
     ['live', 'debug'].some((mode) => sessionCreating.has(pnow() + '|' + chatId + ':' + mode))
+
+  /**
+   * 扫 sessions.json 里已落盘的脏私聊标题：剥 wxid_、尽量用通讯录可搜微信号补齐。
+   * 好友表刷新后调用，把侧栏里历史脏数据一并清掉。
+   */
+  async function scrubStoredPrivateTitles() {
+    if (isDisposed?.()) return { updated: 0 }
+    const cfg = getConfig()
+    const mm = map()
+    const chats = mm.chats || {}
+    let updated = 0
+    for (const [chatId, rec] of Object.entries(chats) as [string, any][]) {
+      if (!isPrivateRoom(chatId) || isOwnerRoom(cfg, chatId)) continue
+      const uid = userOf(chatId)
+      const prevTitle = String(rec?.title || '')
+      if (!prevTitle) continue
+      const prevScore = privateSessionTitleScore(prevTitle, uid)
+      if (prevScore >= 3) continue
+
+      let lookedUp = ''
+      if (typeof contactLabel === 'function') {
+        try {
+          lookedUp = String((await contactLabel(uid)) || '').trim()
+        } catch (error) {
+          log.debug('清理标题时补查微信号失败：', error instanceof Error ? error.message : error)
+        }
+      }
+      if (isDisposed?.()) return { updated }
+      const peer = preferSessionPeerLabel(prevTitle, uid, lookedUp)
+      const platform = scopeOfRoom(chatId)?.platform || String(prevTitle).split(/\s+/)[0] || 'onebot'
+      const who = personaDataDir(cfg, pnow()) === dataDir() ? '' : `${selfName(cfg)} · `
+      const nextBare = `${platform} 私聊 · ${who}${peer}`
+      const keepDebug = /（调试）$/.test(prevTitle) || Boolean(cfg.debug)
+      const nextTitle = nextBare + (keepDebug ? '（调试）' : '')
+      if (
+        nextTitle === prevTitle ||
+        privateSessionTitleScore(nextTitle, uid) < prevScore ||
+        (privateSessionTitleScore(nextTitle, uid) === prevScore &&
+          nextBare === prevTitle.replace(/（调试）$/, ''))
+      )
+        continue
+
+      const sid = String(rec.sessionId || rec.sessions?.live || rec.sessions?.debug || '')
+      if (sid) {
+        try {
+          await controller().rename({ sessionId: sid, title: nextTitle })
+        } catch (error) {
+          log.debug('清理会话标题失败：', error instanceof Error ? error.message : error)
+        }
+      }
+      chats[chatId] = { ...rec, title: nextTitle }
+      updated++
+    }
+    if (updated) {
+      mm.chats = chats
+      saveMap(mm)
+      log.info(`已清理 ${updated} 条脏私聊会话标题`)
+    }
+    return { updated }
+  }
+
   const dispose = () => {
     sessionFailures.clear()
     sessionCreating.clear()
@@ -477,6 +543,7 @@ export function createSessionManager({
     backoffError,
     applyModel,
     targetModel,
+    scrubStoredPrivateTitles,
     health,
     isCreating,
     dispose,

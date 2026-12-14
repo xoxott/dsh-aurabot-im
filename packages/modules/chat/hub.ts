@@ -420,6 +420,7 @@ export function createHub({
     availableModels,
     hooks,
     mount,
+    contactLabel,
   })
   const sessions = { ...manager, agentFor }
   const {
@@ -427,10 +428,20 @@ export function createHub({
     chatCooldown,
     systemSessionCooldown,
     targetModel,
+    scrubStoredPrivateTitles,
     health: sessionHealth,
     isCreating,
     dispose: disposeSessions,
   } = sessions
+
+  async function refreshFriendsAndScrubTitles() {
+    await refreshFriends()
+    try {
+      await scrubStoredPrivateTitles?.()
+    } catch (error) {
+      log.debug('批量清理私聊标题失败：', error instanceof Error ? error.message : error)
+    }
+  }
 
   const deliverMod = createDeliver({
     getConfig,
@@ -742,7 +753,7 @@ export function createHub({
     conversation: {
       stats,
       logChat,
-      refreshFriends,
+      refreshFriends: refreshFriendsAndScrubTitles,
       contactLabel,
       repliedToBot,
       sendSegments,
@@ -884,7 +895,8 @@ export function createHub({
     speakersOf: (sessionId) => turnState.get(sessionKey(sessionId))?.speakers || [],
     logChat,
     chatLogRevision: () => chatLog.revision(),
-    refreshFriends,
+    refreshFriends: refreshFriendsAndScrubTitles,
+    scrubStoredPrivateTitles,
     isFriend: (id) => isFriend(String(id)),
     localTranscribe,
     ensureWorkspace,
