@@ -114,8 +114,12 @@ function setup(
   return { hub, fake, cfg, calls, sent }
 }
 
-test('本机时间包含日期、星期、时分和时段，跨日重新生成', () => {
-  assert.match(currentTimeLine(new Date(2026, 10, 4, 14, 5)), /2026-11-04 星期三 下午 14:05/)
+test('本机时间按小时桶粗化：含日期、星期、时段与约整点，不含分钟', () => {
+  assert.match(
+    currentTimeLine(new Date(2026, 10, 4, 14, 5)),
+    /2026-11-04 星期三 下午（约 14 点）/,
+  )
+  assert.doesNotMatch(currentTimeLine(new Date(2026, 10, 4, 14, 5)), /14:05/)
   for (const [h, period] of [
     [0, '凌晨'],
     [8, '上午'],
@@ -125,11 +129,14 @@ test('本机时间包含日期、星期、时分和时段，跨日重新生成',
   ]) {
     assert.ok(
       currentTimeLine(new Date(2026, 10, 4, h, 7)).includes(
-        `${period} ${String(h).padStart(2, '0')}:07`,
+        `${period}（约 ${String(h).padStart(2, '0')} 点）`,
       ),
     )
   }
-  assert.match(currentTimeLine(new Date(2026, 10, 5, 0, 1)), /2026-11-05 星期四 凌晨 00:01/)
+  assert.match(
+    currentTimeLine(new Date(2026, 10, 5, 0, 1)),
+    /2026-11-05 星期四 凌晨（约 00 点）/,
+  )
 })
 
 for (const kind of ['private', 'group'])
@@ -156,7 +163,7 @@ for (const kind of ['private', 'group'])
     t.mock.timers.tick(15001)
     await until(() => s.fake.turns.length === 2)
     assert.ok(s.fake.turns[1].ctxText.includes(currentTimeLine()))
-    assert.match(s.fake.turns[1].ctxText, /晚上 19:05/)
+    assert.match(s.fake.turns[1].ctxText, /晚上（约 19 点）/)
     assert.equal(s.fake.turns[1].images, 1)
     assert.doesNotMatch(s.fake.turns[1].userText, /当前本机时间/)
   })

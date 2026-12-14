@@ -681,11 +681,14 @@ export function isAgreementMemory(it) {
 export const EVENT_QUERY =
   /(B站|b站|视频|看了|看过|刷到|番剧|番|电影|直播|UP主|弹幕|做法|教程|音乐|歌曲|唱歌|抖音|空间|日记)/i
 
+/** 近期事件相对时间：按日历日粗化，避免「N 小时前」每小时改写打断缓存。 */
 export function agoText(at, now = Date.now()) {
-  const m = Math.max(0, Math.round((now - at) / 60000))
-  if (m < 30) return '刚才'
-  if (m < 60 * 20) return `${Math.max(1, Math.round(m / 60))} 小时前`
-  return '昨天'
+  const when = whenText(at, now)
+  if (when === '今天') {
+    const m = Math.max(0, Math.round((now - at) / 60000))
+    return m < 60 ? '刚才' : '今天'
+  }
+  return when || '昨天'
 }
 
 export function whenText(at, now = Date.now()) {

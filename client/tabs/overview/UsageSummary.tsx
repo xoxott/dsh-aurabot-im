@@ -106,7 +106,13 @@ export function UsageSummary() {
         <p role="alert">请填写有效的起止日期。</p>
       ) : current ? (
         <div className="ab-usage-body">
-          <TokenDonut totals={current} runs={current.runs || 0} hitRate={hit(current)} />
+          <TokenDonut
+            totals={current}
+            runs={current.runs || 0}
+            hitRate={hit(current)}
+            chatHitRate={hit(current.chat || {})}
+            backgroundHitRate={hit(current.background || {})}
+          />
           {byDay ? (
             <DailyColumns keys={keys} byDay={byDay} selected={selected} today={day} />
           ) : null}

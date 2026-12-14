@@ -402,6 +402,15 @@ export async function usageReport({
   const days = (await store?.rows(first, now)) || []
   const [start, end] = bounds[range]
   const rows = days.filter((r) => r.at >= start && r.at <= end)
+  const conversation = (row: UsageRow) => Boolean(row.chat && !row.chat.startsWith('system:'))
+  const withChatSplit = (slice: UsageRow[]) => {
+    const chatRows = slice.filter(conversation)
+    return {
+      ...totalsOf(slice),
+      chat: totalsOf(chatRows),
+      background: totalsOf(slice.filter((row) => !conversation(row))),
+    }
+  }
   const ranges = Object.fromEntries(
     Object.entries({
       today: 'today',
@@ -411,10 +420,10 @@ export async function usageReport({
       all: 'all',
     }).map(([key, id]) => {
       const [a, b] = bounds[id]
-      return [key, totalsOf(days.filter((d) => d.at >= a && d.at <= b))]
+      return [key, withChatSplit(days.filter((d) => d.at >= a && d.at <= b))]
     }),
   )
-  const conversation = (row: UsageRow) => Boolean(row.chat && !row.chat.startsWith('system:'))
+  const chatRows = rows.filter(conversation)
   return {
     range,
     days: KEEP_DAYS,
@@ -423,9 +432,8 @@ export async function usageReport({
     writeFailed,
     ranges,
     current: {
-      ...totalsOf(rows),
-      byChat: groupBy(rows.filter(conversation), (row) => row.chat),
-      background: totalsOf(rows.filter((row) => !conversation(row))),
+      ...withChatSplit(rows),
+      byChat: groupBy(chatRows, (row) => row.chat),
       byModule: groupBy(rows, moduleOf),
       byMemoryTask: groupBy(
         rows.filter((row) => moduleOf(row) === '记忆'),

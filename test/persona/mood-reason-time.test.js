@@ -27,18 +27,18 @@ function setup(t, patch = {}, dsh) {
   return { mood: createMood({ getConfig: () => cfg, dsh }), cfg, file: join(dir, 'mood.json') }
 }
 
-test('心情理由记录发生时间，重启后按分钟/小时展示，三小时后隐藏', (t) => {
+test('心情理由记录发生时间，重启后按桶展示（刚才/今天早些时候），三小时后隐藏', (t) => {
   const { mood, cfg, file } = setup(t)
   mood.nudge(30, '主人调侃她存图')
   const state = JSON.parse(readFileSync(file, 'utf8'))
   assert.equal(state.reasonAt, now)
   assert.equal(state.reasonAt, state.at)
-  assert.match(mood.contextLine(), /1 分钟前因为主人调侃她存图/)
+  assert.match(mood.contextLine(), /刚才因为主人调侃她存图/)
   t.mock.timers.setTime(now + 25 * 60_000)
   const restored = createMood({ getConfig: () => cfg })
-  assert.match(restored.contextLine(), /25 分钟前因为主人调侃她存图/)
+  assert.match(restored.contextLine(), /刚才因为主人调侃她存图/)
   t.mock.timers.setTime(now + 2 * HOUR)
-  assert.match(restored.contextLine(), /2 小时前因为主人调侃她存图/)
+  assert.match(restored.contextLine(), /今天早些时候因为主人调侃她存图/)
   t.mock.timers.setTime(now + 3 * HOUR)
   assert.match(restored.contextLine(), /开心/)
   assert.doesNotMatch(restored.contextLine(), /因为|调侃|存图/)
@@ -61,7 +61,7 @@ test('内联标签 delta=0 且无情绪变动时不刷新旧理由，有实际�
   assert.equal(mood.applyReplyTag('<message>嗯嗯</message>'), null)
   assert.equal(mood.applyReplyTag('<message>好</message><mood delta="0" reason="没波动" />'), null)
   assert.equal(mood.state().reasonAt, now)
-  assert.match(mood.contextLine(), /1 小时前因为被调侃了/)
+  assert.match(mood.contextLine(), /今天早些时候因为被调侃了/)
   t.mock.timers.setTime(now + 3 * HOUR)
   assert.doesNotMatch(mood.contextLine(), /因为|被调侃/)
   const applied = mood.applyReplyTag(
@@ -69,13 +69,13 @@ test('内联标签 delta=0 且无情绪变动时不刷新旧理由，有实际�
   )
   assert.ok(applied)
   assert.equal(mood.state().reasonAt, now + 3 * HOUR)
-  assert.match(mood.contextLine(), /1 分钟前因为主人夸她/)
+  assert.match(mood.contextLine(), /刚才因为主人夸她/)
 })
 
 test('旧 mood.json 使用原 at，缺失或无效时间不把旧理由当作新事件', (t) => {
   const { mood, file } = setup(t)
   writeFileSync(file, JSON.stringify({ value: 95, at: now - HOUR, reason: '旧事', history: [] }))
-  assert.match(mood.contextLine(), /1 小时前因为旧事/)
+  assert.match(mood.contextLine(), /今天早些时候因为旧事/)
   writeFileSync(
     file,
     JSON.stringify({ value: 95, at: now - 4 * HOUR, reason: '旧事', history: [] }),
@@ -128,7 +128,7 @@ test('普通聊天和主动搭话共用有时效的心情提示，统一通过 c
   for (const kind of ['private', 'group']) {
     const chat = { kind, chatId: 'private:10001#onebot/adapter-onebot' }
     const result = reminders[0]({ chat })
-    assert.match(result, /1 小时前因为被主人夸了/)
+    assert.match(result, /今天早些时候因为被主人夸了/)
     t.mock.timers.setTime(now + 3 * HOUR)
     assert.doesNotMatch(reminders[0]({ chat }), /因为|被主人夸了/)
     t.mock.timers.setTime(now + HOUR)

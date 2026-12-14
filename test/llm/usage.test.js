@@ -65,15 +65,27 @@ test('纯缓存用量不丢失；错误数值不会污染统计', async () => {
   assert.equal((await report()).current.runs, 2)
   assert.equal((await report()).current.cacheHitRate, 0.8)
 })
-test('全部对话展示，不再截断前12；后台未归属量不丢失', async () => {
+test('全部对话展示，不再截断前12；后台未归属量不丢失；聊天/后台命中率分列', async () => {
   for (let i = 0; i < 25; i++) u.recordUsage({ chat: 'group:' + i, usage: sample, at: now })
   u.recordUsage({ module: '记忆', usage: sample, at: now })
+  u.recordUsage({
+    chat: 'system:memory',
+    module: '记忆',
+    usage: { inputTokens: 100, cacheReadTokens: 900 },
+    at: now,
+  })
   const r = (await report()).current
   assert.equal(r.byChat.length, 25)
   assert.equal(
     r.byChat.reduce((n, x) => n + x.totalTokens, 0) + r.background.totalTokens,
     r.totalTokens,
   )
+  assert.equal(r.chat.cacheHitRate, 0.8)
+  assert.ok(r.background.cacheHitRate != null)
+  assert.equal(r.background.runs, 2)
+  const today = (await report()).ranges.today
+  assert.equal(today.chat.cacheHitRate, r.chat.cacheHitRate)
+  assert.ok(Object.hasOwn(today, 'background'))
 })
 test('settlement替换、重试累计、失败流用量、压缩和重复事件；重启后仍去重', async () => {
   const e = (seq, type, data) =>

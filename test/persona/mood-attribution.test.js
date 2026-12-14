@@ -42,7 +42,7 @@ test('内联心情标签记下的原因只在产生它的聊天里出现', (t) =
   assert.equal(state.emotionTop?.key, 'happy')
   assert.match(
     mood.contextLine({ kind: 'group', chatId: 'group:777#onebot/adapter-onebot' }),
-    /1 分钟前因为小明夸了我/,
+    /刚才因为小明夸了我/,
   )
   assert.doesNotMatch(
     mood.contextLine({ kind: 'private', chatId: 'private:20002#onebot/adapter-onebot' }),

@@ -34,10 +34,14 @@ export function TokenDonut({
   totals,
   runs,
   hitRate,
+  chatHitRate,
+  backgroundHitRate,
 }: {
   totals: Totals
   runs: number
   hitRate: string
+  chatHitRate?: string
+  backgroundHitRate?: string
 }) {
   const slices = usageSlices(totals)
   const total = slices.reduce((sum, s) => sum + s.value, 0)
@@ -93,7 +97,15 @@ export function TokenDonut({
             </li>
           ))}
         </ul>
-        <p className="ab-usage-meta">{exact(runs) + ' 次调用 · 缓存命中率 ' + hitRate}</p>
+        <p className="ab-usage-meta">
+          {exact(runs) + ' 次调用 · 缓存命中率 ' + hitRate}
+          {chatHitRate != null || backgroundHitRate != null ? (
+            <>
+              <br />
+              {'聊天 ' + (chatHitRate ?? '—') + ' · 后台 ' + (backgroundHitRate ?? '—')}
+            </>
+          ) : null}
+        </p>
       </div>
     </div>
   )

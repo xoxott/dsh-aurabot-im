@@ -1,7 +1,9 @@
 import { cleanText } from '../../../src/core/support/util/text.ts'
 
 const REASON_TTL_MS = 3 * 3600_000
+const HOUR = 3600_000
 
+/** 理由时效按桶粗化（刚才 / 今天早些时候），避免每分钟改写打断前缀缓存。 */
 export function moodReason(state, value, base, now = Date.now()) {
   const at = Number(state.reasonAt ?? state.at)
   const age = now - at
@@ -14,9 +16,6 @@ export function moodReason(state, value, base, now = Date.now()) {
     Math.abs(value - base) <= 1
   )
     return ''
-  const elapsed =
-    age < 3600_000
-      ? `${Math.max(1, Math.floor(age / 60_000))} 分钟前`
-      : `${Math.floor(age / 3600_000)} 小时前`
+  const elapsed = age < HOUR ? '刚才' : '今天早些时候'
   return `，${elapsed}因为${cleanText(state.reason)}`
 }
