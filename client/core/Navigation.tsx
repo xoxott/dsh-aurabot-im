@@ -323,8 +323,13 @@ function NavBar({
     } catch {}
   }
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width:640px)').matches)
+  const [coarse, setCoarse] = useState(
+    () => window.matchMedia('(hover: none), (pointer: coarse)').matches,
+  )
+  const [organizing, setOrganizing] = useState(false)
   const [context, setContext] = useState('')
   const collapsed = collapsedFor(false, narrow, manual)
+  const touchUi = narrow || coarse
   const [openDrawer, setDrawer] = useState(false)
   const dock = (open: boolean) => {
     setManual(open ? null : true)
@@ -344,14 +349,24 @@ function NavBar({
   }, [tour, narrow])
   useEffect(() => {
     const media = window.matchMedia('(max-width:640px)')
+    const pointerMedia = window.matchMedia('(hover: none), (pointer: coarse)')
     const update = () => {
       setNarrow(media.matches)
       drawer.current?.close()
       setDrawer(false)
+      setOrganizing(false)
     }
+    const updatePointer = () => setCoarse(pointerMedia.matches)
     media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
+    pointerMedia.addEventListener('change', updatePointer)
+    return () => {
+      media.removeEventListener('change', update)
+      pointerMedia.removeEventListener('change', updatePointer)
+    }
   }, [])
+  useEffect(() => {
+    if (!touchUi || collapsed) setOrganizing(false)
+  }, [touchUi, collapsed])
   const toggle = (id) =>
     setFolded((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -373,6 +388,7 @@ function NavBar({
     go(t.id)
     drawer.current?.close()
     palette.current?.close()
+    setOrganizing(false)
     setQuery('')
     setContext('')
   }
@@ -393,7 +409,7 @@ function NavBar({
     const group = settingsGroupOfTab(t)
     defaults[group].push(t.id)
   }
-  const sorting = useNavOrdering(root, defaults)
+  const sorting = useNavOrdering(root, defaults, { touchHandleOnly: touchUi })
   const archiveEntry = (id: string) => {
     updateArchived((prev) => (prev.includes(id) ? prev : [...prev, id]))
   }
@@ -459,7 +475,7 @@ function NavBar({
     observer.observe(el)
     el.querySelectorAll('.v2-group').forEach((group) => observer.observe(group))
     return () => observer.disconnect()
-  }, [cur.id, narrow, collapsed, folded, openDrawer, sorting.order, tabs, archived])
+  }, [cur.id, narrow, collapsed, folded, openDrawer, organizing, sorting.order, tabs, archived])
   const icons = {
     overview: '◉',
     'page:/sandbox': '◌',
@@ -491,6 +507,21 @@ function NavBar({
       ⠿
     </span>
   )
+  const dragHandleIcon = 'M5 9h14M5 15h14'
+  const dragHandle = (label: string) => (
+    <button
+      type="button"
+      className="v2-drag-handle"
+      title="按住上下拖动排序"
+      aria-label={'拖动排序 ' + label}
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
+      {navIcon(dragHandleIcon)}
+    </button>
+  )
   const archiveBoxIcon =
     'M3.5 4h17a.5.5 0 0 1 .5.5v3H3v-3a.5.5 0 0 1 .5-.5zM4.5 7.5h15l-1 11.5a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19L4.5 7.5zM9.5 12h5'
   const item = (id, scope?) => {
@@ -515,8 +546,14 @@ function NavBar({
           title={t.pageTitle || label}
           aria-label={label}
           aria-current={cur.id === id ? 'page' : undefined}
-          onContextMenu={menu.events(t, m, Boolean(t.page)).onContextMenu}
-          onClick={() => select(t)}
+          onContextMenu={organizing ? undefined : menu.events(t, m, Boolean(t.page)).onContextMenu}
+          onClick={(e) => {
+            if (organizing) {
+              e.preventDefault()
+              return
+            }
+            select(t)
+          }}
         >
           {(!scope || scope === 'workbench') && (
             <span className="v2-symbol" aria-hidden>
@@ -543,22 +580,43 @@ function NavBar({
           {community && <small className="v2-community">社区</small>}
           {!isEntry(id) && mark(t)}
         </button>
-        {archivable ? (
-          <button
-            type="button"
-            className="v2-archive-grip"
-            title="点击归档到收纳箱，按住上下拖动排序"
-            aria-label={'归档或拖动 ' + label}
-            onClick={(e) => {
-              e.stopPropagation()
-              archiveEntry(id)
-            }}
-          >
-            {navIcon(archiveBoxIcon)}
-          </button>
-        ) : (
-          scope && grip
-        )}
+        {organizing && scope ? (
+          <div className="v2-item-actions">
+            {archivable && (
+              <button
+                type="button"
+                className="v2-archive-action"
+                data-nosort
+                title="归档到收纳箱"
+                aria-label={'归档 ' + label}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  archiveEntry(id)
+                }}
+              >
+                {navIcon(archiveBoxIcon)}
+              </button>
+            )}
+            {dragHandle(label)}
+          </div>
+        ) : !touchUi ? (
+          archivable ? (
+            <button
+              type="button"
+              className="v2-archive-grip"
+              title="点击归档到收纳箱，按住上下拖动排序"
+              aria-label={'归档或拖动 ' + label}
+              onClick={(e) => {
+                e.stopPropagation()
+                archiveEntry(id)
+              }}
+            >
+              {navIcon(archiveBoxIcon)}
+            </button>
+          ) : (
+            scope && grip
+          )
+        ) : null}
       </div>
     )
   }
@@ -602,6 +660,9 @@ function NavBar({
       aria-label="功能导航"
       ref={root}
       data-collapsed={collapsed || undefined}
+      data-touch-ui={touchUi ? 'true' : undefined}
+      data-organizing={organizing ? 'true' : undefined}
+      data-dragging={sorting.drag ? 'true' : undefined}
       data-invalid={sorting.drag?.valid === false || undefined}
     >
       <header>
@@ -615,6 +676,17 @@ function NavBar({
           <LivingEyes size={34} mood={mood} />
         </button>
         <b>AuraBot</b>
+        {touchUi && !collapsed && (
+          <button
+            type="button"
+            className="v2-sort-toggle"
+            aria-pressed={organizing}
+            title={organizing ? '退出菜单整理' : '整理菜单顺序与归档'}
+            onClick={() => setOrganizing((v) => !v)}
+          >
+            {organizing ? '完成' : '整理'}
+          </button>
+        )}
         {!narrow && (
           <button
             type="button"
@@ -630,17 +702,31 @@ function NavBar({
           </button>
         )}
       </header>
-      <button
-        type="button"
-        className="v2-search"
-        title="查找功能（Ctrl K）"
-        aria-label="查找功能"
-        onClick={openPalette}
-      >
-        {navIcon('M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8')}
-        <span>查找页面或设置</span>
-        <kbd>Ctrl K</kbd>
-      </button>
+      {organizing ? (
+        <div className="v2-organize-bar" role="status">
+          <span>按住右侧手柄拖动排序</span>
+          <button
+            type="button"
+            className="v2-organize-reset"
+            data-nosort
+            onClick={() => sorting.reset()}
+          >
+            恢复默认
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="v2-search"
+          title="查找功能（Ctrl K）"
+          aria-label="查找功能"
+          onClick={openPalette}
+        >
+          {navIcon('M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8')}
+          <span>查找页面或设置</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      )}
       <div className="v2-nav-scroll">
         <section data-region="workbench">
           {indicator('workbench')}
@@ -700,7 +786,11 @@ function NavBar({
                     <b className="v2-label">{g}</b>
                     <small aria-hidden>{navIcon('M9.5 6.5 15 12l-5.5 5.5')}</small>
                   </button>
-                  {grip}
+                  {organizing ? (
+                    <div className="v2-item-actions">{dragHandle(g)}</div>
+                  ) : !touchUi ? (
+                    grip
+                  ) : null}
                 </div>
                 {resetMenu(g)}
                 <div
@@ -789,6 +879,7 @@ function NavBar({
             }}
             onClose={() => {
               setDrawer(false)
+              setOrganizing(false)
               launcher.current?.focus()
             }}
           >

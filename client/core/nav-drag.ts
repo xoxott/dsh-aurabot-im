@@ -9,13 +9,19 @@ import {
   writeOrder,
 } from './nav-order.ts'
 
-export function useNavOrdering(root, defaults) {
+export function useNavOrdering(
+  root,
+  defaults,
+  options: { touchHandleOnly?: boolean } = {},
+) {
   const [order, setOrder] = useState(readOrder)
   const [drag, setDrag] = useState(null)
   const [announcement, announce] = useState('')
   const pending = useRef(null),
     gesture = useRef(null),
-    blockClick = useRef(false)
+    blockClick = useRef(false),
+    touchHandleOnly = useRef(Boolean(options.touchHandleOnly))
+  touchHandleOnly.current = Boolean(options.touchHandleOnly)
   const cancelTimer = () => {
     clearTimeout(pending.current?.timer)
     pending.current = null
@@ -64,7 +70,9 @@ export function useNavOrdering(root, defaults) {
       if (!g) return
       const box = g.area.getBoundingClientRect()
       if (g.x < box.left || g.x > box.right || g.y < box.top || g.y > box.bottom) return
-      const distance = g.y - box.top < 36 ? g.y - box.top - 36 : Math.max(0, g.y - box.bottom + 36)
+      const edge = g.touch ? 56 : 36
+      const distance =
+        g.y - box.top < edge ? g.y - box.top - edge : Math.max(0, g.y - box.bottom + edge)
       if (!distance) return
       const prev = g.area.scrollTop
       g.area.scrollTop += Math.sign(distance) * Math.ceil(Math.abs(distance) / 4)
@@ -87,6 +95,21 @@ export function useNavOrdering(root, defaults) {
       update(g)
       if (!frame) frame = requestAnimationFrame(scroll)
     }
+    const clearSelection = () => {
+      try {
+        window.getSelection?.()?.removeAllRanges?.()
+      } catch {}
+    }
+    const setDraggingUi = (active: boolean) => {
+      document.documentElement?.classList?.toggle('v2-nav-dragging', active)
+      if (active) clearSelection()
+    }
+    const preventSelect = (e) => {
+      if (gesture.current) e.preventDefault()
+    }
+    const preventTouchScroll = (e) => {
+      if (gesture.current) e.preventDefault()
+    }
     const end = (e) => {
       if (e.type === 'keydown' && e.key !== 'Escape') return
       if (e.pointerId != null && (gesture.current || pending.current)?.pointer !== e.pointerId)
@@ -103,14 +126,17 @@ export function useNavOrdering(root, defaults) {
       cancelAnimationFrame(frame)
       frame = 0
       g.ghost.remove()
+      setDraggingUi(false)
       setDrag(null)
       if (e.type !== 'pointerup' || !g.over || g.over === g.id) return
       commit(moveEntry(g.base, g.scope, g.id, g.scope, g.over, g.ids))
       announce('已移到第 ' + (g.ids.indexOf(g.over) + 1) + ' 位')
     }
     document.addEventListener('pointermove', move, { passive: false })
+    document.addEventListener('touchmove', preventTouchScroll, { passive: false })
     document.addEventListener('pointerup', end)
     document.addEventListener('pointercancel', end)
+    document.addEventListener('selectstart', preventSelect)
     document.addEventListener('keydown', end)
     window.addEventListener('blur', end)
     return () => {
@@ -118,9 +144,12 @@ export function useNavOrdering(root, defaults) {
       cancelAnimationFrame(frame)
       gesture.current?.ghost.remove()
       gesture.current = null
+      setDraggingUi(false)
       document.removeEventListener('pointermove', move)
+      document.removeEventListener('touchmove', preventTouchScroll)
       document.removeEventListener('pointerup', end)
       document.removeEventListener('pointercancel', end)
+      document.removeEventListener('selectstart', preventSelect)
       document.removeEventListener('keydown', end)
       window.removeEventListener('blur', end)
     }
@@ -141,6 +170,8 @@ export function useNavOrdering(root, defaults) {
         y = e.clientY,
         pointer = e.pointerId,
         touch = e.pointerType === 'touch'
+      const handle = e.target.closest('.v2-grip, .v2-drag-handle')
+      if (touch && touchHandleOnly.current && !handle) return
       const start = () => {
         cancelTimer()
         const nav = root.current
@@ -152,6 +183,7 @@ export function useNavOrdering(root, defaults) {
           scaleY = box.height / nav.offsetHeight
         const ghost = document.createElement('div')
         ghost.className = 'v2-drag-ghost'
+        if (touch) ghost.dataset.touchDrag = 'true'
         ghost.textContent = button.querySelector('.v2-label')?.textContent || button.textContent
         ghost.setAttribute('aria-hidden', 'true')
         Object.assign(ghost.style, {
@@ -161,6 +193,10 @@ export function useNavOrdering(root, defaults) {
         })
         nav.append(ghost)
         blockClick.current = true
+        document.documentElement?.classList?.add('v2-nav-dragging')
+        try {
+          window.getSelection?.()?.removeAllRanges?.()
+        } catch {}
         if (touch) navigator.vibrate?.(10)
         gesture.current = {
           scope,
@@ -168,6 +204,7 @@ export function useNavOrdering(root, defaults) {
           x,
           y,
           pointer,
+          touch,
           ghost,
           area: nav.querySelector('.v2-nav-scroll'),
           offset: (y - rect.top) / scaleY,
@@ -177,10 +214,11 @@ export function useNavOrdering(root, defaults) {
         }
         setDrag({ scope, id, over: id, valid: true })
       }
-      if (e.target.closest('.v2-grip')) {
+      if (handle) {
         e.preventDefault()
         start()
       } else if (e.target.closest('.v2-archive-grip')) {
+        if (!touch) e.preventDefault()
         pending.current = {
           x,
           y,

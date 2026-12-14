@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   emptyOrder,
   mergedOrder,
@@ -85,4 +87,55 @@ test('13 套主题与默认明暗的色值完整，正文和状态文字对比�
       )
     }
   }
+})
+
+test('导航菜单拖拽禁用文本选中，且触屏二级菜单不依赖 hover 显隐触发二次点击', () => {
+  const root = process.cwd()
+  const redesignCss = readFileSync(resolve(root, 'client/core/ui/redesign.css'), 'utf8')
+  const tideCss = readFileSync(resolve(root, 'client/core/ui/tide.css'), 'utf8')
+  const dragTs = readFileSync(resolve(root, 'client/core/nav-drag.ts'), 'utf8')
+  const navTsx = readFileSync(resolve(root, 'client/core/Navigation.tsx'), 'utf8')
+
+  // 1) 菜单与拖拽态禁用文本选中，同时保留导航内输入框的文本选择
+  assert.match(redesignCss, /\.v2-nav\{[^}]*user-select:\s*none/)
+  assert.match(redesignCss, /\.v2-nav\{[^}]*-webkit-touch-callout:\s*none/)
+  assert.match(redesignCss, /\.v2-nav input,\.v2-nav textarea\{[^}]*user-select:\s*text/)
+  assert.match(redesignCss, /\.v2-nav-dragging,\.v2-nav-dragging \*\{[^}]*user-select:\s*none/)
+  assert.match(redesignCss, /\.v2-nav\[data-dragging\] \.v2-nav-scroll\{[^}]*touch-action:\s*none/)
+  assert.match(dragTs, /v2-nav-dragging/)
+  assert.match(dragTs, /selectstart/)
+  assert.match(dragTs, /removeAllRanges/)
+  assert.match(navTsx, /data-dragging=\{sorting\.drag \? 'true' : undefined\}/)
+
+  // 2) :hover 显隐归档/拖拽手柄必须限定在 (hover:hover) and (pointer:fine) 下，防止移动端二级菜单首击被吞
+  assert.doesNotMatch(
+    redesignCss,
+    /(?:^|\n)\.v2-item:hover>\.v2-archive-grip/,
+    '不可在顶层无条件使用 .v2-item:hover>.v2-archive-grip，否则移动端 WebKit 需点击两次',
+  )
+  assert.doesNotMatch(
+    redesignCss,
+    /(?:^|\n)\.v2-item:hover>\.v2-grip/,
+    '不可在顶层无条件使用 .v2-item:hover>.v2-grip',
+  )
+  assert.match(
+    redesignCss,
+    /@media\(hover:hover\) and \(pointer:fine\)\{[^\n]*\.v2-item:hover>\.v2-archive-grip/,
+  )
+  assert.match(
+    redesignCss,
+    /@media\(hover:none\),\(pointer:coarse\)\{[^\n]*\.v2-grip,\.v2-archive-grip\{display:none\}/,
+  )
+
+  // 3) 移动端「整理」编辑模式：独立 36px 拖拽手柄与归档按钮分离，touchmove 防滚动且浏览态不抢触屏手势
+  assert.match(navTsx, /className="v2-sort-toggle"/)
+  assert.match(navTsx, /className="v2-organize-bar"/)
+  assert.match(navTsx, /className="v2-drag-handle"/)
+  assert.match(navTsx, /className="v2-archive-action"/)
+  assert.match(navTsx, /touchHandleOnly:\s*touchUi/)
+  assert.match(dragTs, /addEventListener\('touchmove',\s*preventTouchScroll,\s*\{\s*passive:\s*false\s*\}/)
+  assert.match(dragTs, /closest\('\.v2-grip,\s*\.v2-drag-handle'\)/)
+  assert.match(redesignCss, /\.v2-archive-action,\.v2-drag-handle\{[^}]*width:\s*36px;height:\s*36px/)
+  assert.match(redesignCss, /\.v2-drag-handle\{[^}]*touch-action:\s*none/)
+  assert.match(tideCss, /\.v2-sort-toggle\+\.v2-sidebar-toggle\{margin-left:0\}/)
 })

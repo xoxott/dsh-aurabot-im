@@ -81,6 +81,9 @@
   flex:none;margin-left:auto;width:34px;height:34px;padding:0;display:grid;place-items:center;
   border-radius:10px;color:var(--sub);transition:background-color 120ms,color 120ms;
 }
+.ab-root .v2-nav>header>.v2-sort-toggle+.v2-sidebar-toggle{margin-left:0}
+.ab-root .v2-nav>header>.v2-sort-toggle{border-color:var(--t-line);background:var(--surface);color:var(--sub)}
+.ab-root .v2-nav>header>.v2-sort-toggle[aria-pressed=true]{background:var(--acc-fill);border-color:transparent;color:var(--acc-ink)}
 .ab-root .v2-nav>header>.v2-sidebar-toggle:hover,
 .ab-root .v2-nav>header>.v2-sidebar-toggle:focus-visible{background:var(--t-tint);color:var(--ink)}
 .ab-root .v2-nav>header>.v2-sidebar-toggle:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -140,11 +143,17 @@
 .ab-root .v2-nav .v2-group-head .v2-label{font-weight:560}
 /* 右侧留给拖拽手柄，折叠箭头不会被它盖住 */
 .ab-root .v2-nav .v2-group-head>button:first-child{padding-right:28px}
-.ab-root .v2-nav .v2-item>button:first-child:hover,.ab-root .v2-nav .v2-group-head>button:hover{background:var(--t-tint);color:var(--ink)}
+.ab-root .v2-nav[data-touch-ui]:not([data-organizing]) .v2-group-head>button:first-child{padding-right:10px}
+.ab-root .v2-nav[data-organizing] .v2-item>button:first-child,
+.ab-root .v2-nav[data-organizing] .v2-group-head>button:first-child{padding-right:6px}
+@media(hover:hover) and (pointer:fine){
+  .ab-root .v2-nav .v2-item>button:first-child:hover,.ab-root .v2-nav .v2-group-head>button:hover{background:var(--t-tint);color:var(--ink)}
+  .ab-root .v2-nav :is(.v2-item>button:first-child:hover,.v2-group-head>button:hover) .v2-symbol{color:var(--sub)}
+  .ab-root .v2-nav .v2-archive-grip:hover{background:var(--acc-wash);color:var(--acc)}
+}
 .ab-root .v2-nav .v2-item>button:first-child[aria-current=page]{background:transparent;color:var(--ink);font-weight:600}
 .ab-root .v2-nav .v2-symbol{flex:0 0 18px;color:var(--dim);transition:color 120ms}
 .ab-root .v2-nav .v2-symbol svg{width:18px;height:18px}
-.ab-root .v2-nav :is(.v2-item>button:first-child:hover,.v2-group-head>button:hover) .v2-symbol{color:var(--sub)}
 .ab-root .v2-nav [aria-current=page] .v2-symbol{color:var(--acc)}
 /* 选中：浅强调底（和悬停的灰底区分开）；分组里的子项再加一根压在树线上的竖条 */
 .ab-root .v2-nav .v2-indicator{
@@ -164,7 +173,6 @@
 .ab-root .v2-nav .v2-community{border-radius:5px;background:var(--t-tint)}
 .ab-root .v2-nav .v2-grip{background:var(--canvas);color:var(--dim)}
 .ab-root .v2-nav .v2-archive-grip{width:22px;height:22px;min-height:22px;padding:0;background:var(--canvas);color:var(--dim);border-radius:6px}
-.ab-root .v2-nav .v2-archive-grip:hover{background:var(--acc-wash);color:var(--acc)}
 .ab-root .v2-nav .v2-archive-count{background:var(--t-tint);color:var(--sub)}
 .ab-root .v2-nav footer{display:flex;align-items:center;gap:6px;border-top:1px solid var(--t-line);margin-top:4px;padding:10px 2px 6px}
 .ab-root .v2-nav footer .ab-runtime{position:relative;inset:auto;flex:1;min-width:0;width:auto}
