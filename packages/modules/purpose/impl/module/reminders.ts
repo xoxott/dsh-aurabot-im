@@ -1,6 +1,7 @@
 import { followUpStatus } from './follow-up.ts'
 import { isOn } from '../../../../../src/core/config/state/switch.ts'
 import { ownerId, personRoom } from '../../../../../src/core/config/owners.ts'
+import { roomKey } from '../../../../../src/core/bot/room.ts'
 
 import type { OwnerChannel } from '../../owners.ts'
 import { randomUUID } from 'node:crypto'
@@ -208,23 +209,37 @@ export function createReminders({
         return { ok: false, error: '缺少 botId' }
       }
       if (channel?.busy()) return { ok: false, error: '私聊忙或账号离线' }
-      const turn = channel
-        ? { ok: true, raw: await channel.generate(prompt) }
-        : await hub.runTurnInChat(room, prompt, {
-            noTools: true,
-            timeoutMs: REMINDER_WAIT_MS,
-            kind: 'reminder',
-            suppressDelivery: true,
-          })
-      if (!turn.ok) return { ok: false, error: turn.error || turn.reason }
+      const targetRoom = room || (channel ? roomKey(channel.target) : '')
+      if (!targetRoom) {
+        log.warn(`小闹钟：缺少 botId，无法投递（主人 ${owner}）`)
+        return { ok: false, error: '缺少 botId' }
+      }
+      const turn =
+        typeof hub.runTurnInChat === 'function'
+          ? await hub.runTurnInChat(targetRoom, prompt, {
+              noTools: true,
+              timeoutMs: REMINDER_WAIT_MS,
+              kind: 'reminder',
+              suppressDelivery: true,
+            })
+          : null
+      // Chat facade always exposes runTurnInChat; nullish means not wired → fall back.
+      const generatedInChat = turn != null
+      const resolved = generatedInChat
+        ? turn
+        : channel
+          ? { ok: true, raw: await channel.generate(prompt) }
+          : { ok: false, error: '无法生成提醒' }
+      if (!resolved.ok) return { ok: false, error: resolved.error || resolved.reason }
       if (!stillPending()) return { ok: false, error: '提醒已撤销或目标已变更' }
-      const text = clean(turn.raw || '')
+      const text = clean(resolved.raw || '')
       if (!text || (channel && followUpStatus(channel.recent(), text, 0) === 'declined'))
         return { ok: true }
       sendingId = reminder.id
-      const sent = channel
-        ? await channel.send(text)
-        : (await hub.deliver(room, text, { userText: '小闹钟', modelReply: true }))?.sent
+      const sent =
+        channel && !generatedInChat
+          ? await channel.send(text)
+          : (await hub.deliver(targetRoom, text, { userText: '小闹钟', modelReply: true }))?.sent
       return { ok: Boolean(sent), error: '投递未确认' }
     }
     const outcome = await dispatch().catch((error) => ({ ok: false, error: error.message }))

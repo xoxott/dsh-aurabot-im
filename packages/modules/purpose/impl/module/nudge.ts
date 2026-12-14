@@ -106,13 +106,38 @@ export function createNudge(deps: Record<string, any>) {
   }
 
   async function runNudgeTurn(cfg, prompt) {
+    if (channel?.busy()) return 'busy'
+    const chatId = chatIdOf(cfg)
+    // With room-timeline channel, prefer live private session so DSH sidebar records the turn.
+    // Chat facade always exposes runTurnInChat; nullish means not wired → fall back to channel.
     if (channel) {
-      if (channel.busy()) return 'busy'
+      const r =
+        typeof hub.runTurnInChat === 'function'
+          ? await hub.runTurnInChat(chatId, prompt, {
+              noTools: true,
+              timeoutMs: 120000,
+              userText: MOOD_PREFIX,
+              kind: 'purpose-nudge',
+              suppressDelivery: true,
+            })
+          : null
+      if (r != null) {
+        if (r.ok === false && r.reason === 'busy') return 'busy'
+        if (r.ok === false) return 'unknown'
+        const text = cleanPurposeMessages(
+          String(r.raw || ''),
+          { warn: (message) => log.warn?.(`目的：${message}`) },
+          getConfig(),
+        )
+        if (!text) return 'silent'
+        const sent = (await hub.deliver(chatId, text, { userText: MOOD_PREFIX, modelReply: true }))
+          ?.sent
+        return sent ? 'sent' : 'silent'
+      }
       const text = cleanPurposeMessages(await channel.generate(prompt), {}, getConfig())
       if (!text) return 'silent'
       return (await channel.send(text)) ? 'sent' : 'unknown'
     }
-    const chatId = chatIdOf(cfg)
     if (typeof hub.runTurnInChat !== 'function') {
       const raw = await hub.runSystemTurn('purpose-nudge', '主动搭话（追问）', prompt, {
         timeoutMs: 120000,

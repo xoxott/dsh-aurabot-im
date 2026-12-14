@@ -612,28 +612,35 @@ export function createPurpose({
 
     let raw = ''
     let genError = null
-    const inChat = !channel && typeof hub.runTurnInChat === 'function'
+    // Prefer the live private session so DSH sidebar shows this turn.
+    // Chat facade always exposes runTurnInChat; treat a nullish result as "not wired" and fall back.
+    // room-timeline channel still gates availability / follow-up, and deliver→logChat keeps it in sync.
+    let generatedInChat = false
     try {
       log.info?.(`目的（${reason}）：${picked.purpose.text}`)
-      if (channel) {
-        raw = await channel.generate(prompt)
-      } else if (inChat) {
-        const r = await hub.runTurnInChat(chatIdOf(cfg, friend), prompt, {
-          noTools: true,
-          timeoutMs: 180000,
-          kind: 'purpose',
-          suppressDelivery: true,
-          userText: MOOD_PREFIX,
-        })
-        if (r && r.ok === false && r.reason === 'busy') {
+      const r =
+        typeof hub.runTurnInChat === 'function'
+          ? await hub.runTurnInChat(chatIdOf(cfg, friend), prompt, {
+              noTools: true,
+              timeoutMs: 180000,
+              kind: 'purpose',
+              suppressDelivery: true,
+              userText: MOOD_PREFIX,
+            })
+          : null
+      if (r != null) {
+        generatedInChat = true
+        if (r.ok === false && r.reason === 'busy') {
           Object.assign(state, beforeAttempt)
           saveState(state, friend)
           log.info?.(`目的（${reason}）：主人在说话，这一轮让位`)
           return { outcome: 'skipped-busy' }
         }
-        if (r && r.ok === false)
+        if (r.ok === false)
           throw Object.assign(new Error(r.error || '在私聊里生成失败'), { code: 'IN_CHAT_FAILED' })
-        raw = String(r?.raw || '')
+        raw = String(r.raw || '')
+      } else if (channel) {
+        raw = await channel.generate(prompt)
       } else {
         raw = await hub.runSystemTurn('purpose', '主动搭话（目的回合）', prompt, {
           timeoutMs: 180000,
@@ -677,7 +684,7 @@ export function createPurpose({
         saveState(state, friend)
         return { outcome: 'unavailable' }
       }
-      if (channel) {
+      if (channel && !generatedInChat) {
         const sent = await channel.send(text).catch((error) => {
           log.warn('主动投递失败', error.message)
           return false
