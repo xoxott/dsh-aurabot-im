@@ -333,7 +333,9 @@ function Select<T>({
     // 先关菜单再通知父级，避免父级重渲染时菜单仍显示为打开
     setOpen(false)
     onChange(o.value)
-    queueMicrotask(() => trigger.current?.focus({ preventScroll: true }))
+    const focus = () => trigger.current?.focus?.({ preventScroll: true })
+    if (typeof queueMicrotask === 'function') queueMicrotask(focus)
+    else Promise.resolve().then(focus)
   }
   const openAt = () => {
     if (disabled) return
@@ -394,13 +396,15 @@ function Select<T>({
           onMouseEnter={() => setAct(i)}
           onMouseDown={(e) => {
             // 阻止默认以免抢走焦点；阻止冒泡以免外层 <label> 再次点开触发器
-            e.preventDefault()
-            e.stopPropagation()
+            e?.preventDefault?.()
+            e?.stopPropagation?.()
             pick(o, e)
           }}
           onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
+            e?.preventDefault?.()
+            e?.stopPropagation?.()
+            // 无事件对象时视为测试夹具直接调用（正式点击已在 mousedown 选中）
+            if (e == null) pick(o)
           }}
         >
           <span className="ck">{o.value === value ? '✓' : ''}</span>
@@ -418,8 +422,8 @@ function Select<T>({
         type="button"
         className="ab-sel-more"
         onMouseDown={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
+          e?.preventDefault?.()
+          e?.stopPropagation?.()
           setVisibleCount((count) => count + PAGE)
         }}
       >

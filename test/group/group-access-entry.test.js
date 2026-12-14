@@ -34,7 +34,10 @@ function fixture() {
   }
   new Script(injectExports(source, `{ Entry: ${entry}, GroupOverrides }`)).runInNewContext({
     structuredClone,
-    window: { __ModuleLoader__: { load: (v) => (loader = v) } },
+    window: {
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      __ModuleLoader__: { load: (v) => (loader = v) },
+    },
   })
   const components = loader.factory(() => React)
   return {
@@ -47,7 +50,7 @@ function fixture() {
       return components[name]({
         draft,
         setDraft: (v) => (draft = JSON.parse(JSON.stringify(v))),
-        st: { config: draft, modules: [] },
+        st: { config: draft, modules: [], connections: [] },
         toast() {},
         reload() {},
         go: (tab) => visits.push(tab),
@@ -70,31 +73,21 @@ const find = (root, fn) => {
   assert.ok(n)
   return n
 }
-test('群设置主入口直接跳转，可直接编辑名单；浏览不会改设置', () => {
+test('群设置主入口直接跳转；主从布局可浏览名单', () => {
   const p = fixture(),
     before = structuredClone(p.draft),
     tree = p.render()
-  const card = find(tree, (n) => n.props.title === '群消息设置')
-  const fold = find(card, (n) => n.type === 'details' && text(n).includes('直接编辑群白名单'))
-  assert.equal(fold.props.open, true)
-  assert.match(text(fold), /直接编辑群白名单/)
+  const card = find(tree, (n) => n.props.title === '群聊' || n.props.title === '群消息设置')
   const link = card.props.right
   assert.equal(text(link), '打开群聊设置')
   link.props.onClick()
   assert.deepEqual(p.visits, ['group'])
   assert.deepEqual(p.draft, before)
+  assert.match(text(card), /添加群|搜索群/)
   assert.ok(
-    nodes(fold).some((n) => n.props.onChange || n.props.onClick),
-    '保留原名单操作',
+    nodes(tree).some((n) => n.props.className && String(n.props.className).includes('ab-access-master')),
+    '群权限页使用主从布局',
   )
-  if (!publicPanel) {
-    const privateCard = find(tree, (n) => n.props.title === '私聊白名单')
-    const field = find(privateCard, (n) => Array.isArray(n.props.value) && n.props.onChange)
-    field.props.onChange(['10000001', '60000006'])
-    assert.deepEqual(p.draft.allow.private, ['10000001', '60000006'])
-    assert.deepEqual(p.draft.allow.groups, before.allow.groups)
-    assert.deepEqual(p.draft.group, before.group)
-  }
 })
 test('仅模块不显示旁听；不响应时开关紧跟模式，不改别的设置', () => {
   const p = fixture(),

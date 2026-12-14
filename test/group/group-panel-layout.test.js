@@ -44,7 +44,10 @@ function panel() {
   }
   new Script(injectExports(source, '{ GroupOverrides, Group }')).runInNewContext({
     structuredClone,
+    Promise,
+    queueMicrotask: (fn) => Promise.resolve().then(fn),
     window: {
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
       __ModuleLoader__: {
         load: (v) => {
           loader = v
@@ -135,20 +138,30 @@ test('只有不响应可切换旁听，经过 AI 和仅模块后仍记住原选�
   const p = panel(),
     before = structuredClone(p.draft)
   const toggle = (n) => n.props.title === `群 ${G} 不响应时仍旁听`
-  const mode = (n) => n.props['aria-label'] === `群 ${G} 响应模式`
-  const choose = (label) => {
-    find(p.render(), mode).props.onClick()
-    find(p.render(), (n) => n.props.role === 'option' && text(n).includes(label)).props.onClick()
+  const choose = (value) => {
+    const root = p.render()
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return null
+      if (n.props?.ariaLabel === `群 ${G} 响应模式` && n.props.onChange) return n
+      for (const c of [].concat(n.children || []).flat(Infinity)) {
+        const hit = walk(c)
+        if (hit) return hit
+      }
+      return null
+    }
+    const sel = walk(root)
+    assert.ok(sel, 'mode select')
+    sel.props.onChange(value)
   }
   assert.equal(nodes(p.render()).some(toggle), false)
-  choose('不响应群消息')
+  choose('off')
   find(p.render(), toggle).props.onClick()
-  for (const label of ['仅模块', '允许 AI 聊天']) {
-    choose(label)
+  for (const value of ['modules', 'chat']) {
+    choose(value)
     assert.equal(nodes(p.render()).some(toggle), false)
     assert.deepEqual(p.draft.memory.passiveGroups, [P, G])
   }
-  choose('不响应群消息')
+  choose('off')
   assert.equal(find(p.render(), toggle).props['aria-checked'], true)
   find(p.render(), toggle).props.onClick()
   assert.deepEqual(p.draft.memory.passiveGroups, [P])

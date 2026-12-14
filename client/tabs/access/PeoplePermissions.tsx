@@ -1,0 +1,536 @@
+import React, { Fragment, useEffect, useRef, useState } from '../../core/ui/react.ts'
+import { get } from '../../core/api/api.ts'
+import { isChatId, ownerIds } from '../../core/ui/format.ts'
+import { modOn } from '../../core/nav.ts'
+import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
+import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
+import { usePermissionSave } from './permission-save.ts'
+
+const PAGE = 40
+type FriendRow = {
+  id: string
+  name?: string
+  remark?: string
+  nick?: string
+  wxid?: string
+  alias?: string
+  account?: string
+  resolved?: boolean
+}
+
+export function PrivatePermissions({ st, toast, reload }) {
+  const [catalog, setCatalog] = useState(null)
+  const [friendResult, setFriendResult] = useState({ account: '', rows: [] })
+  const [friendAccount, setFriendAccount] = useState('')
+  const [loadingFriends, setLoadingFriends] = useState(false)
+  const friendRequest = useRef(0)
+  const [accountNames, setAccountNames] = useState({})
+  const onlineAccounts = (st.connections || []).filter((row) => row.status === 'online' && row.id)
+  const accountKey = onlineAccounts
+    .map((row) => row.platform + '/' + row.id + '/' + (row.selfId || ''))
+    .join(',')
+  useEffect(() => {
+    let alive = true
+    const missing = onlineAccounts.filter((row) => row.selfId && !accountNames[row.selfId])
+    if (!missing.length) return
+    ;(async () => {
+      const patch: Record<string, { name?: string; wxid?: string }> = {}
+      for (const row of missing) {
+        try {
+          const r = await get(
+            `/permissions/names?platform=${encodeURIComponent(row.platform)}&botId=${encodeURIComponent(row.id)}&ids=${encodeURIComponent(row.selfId)}`,
+          )
+          if (r?.ok) {
+            const name = r.names?.[row.selfId]
+            const wxid = r.wxids?.[row.selfId]
+            const alias = r.aliases?.[row.selfId]
+            if (name || wxid || alias) patch[row.selfId] = { name, wxid: alias || wxid }
+          }
+        } catch {
+          // 解析不到就用 selfId 兜底
+        }
+      }
+      if (alive && Object.keys(patch).length)
+        setAccountNames((prev) => ({ ...(prev as object), ...patch }))
+    })()
+    return () => {
+      alive = false
+    }
+  }, [accountKey])
+
+  const nameMap = accountNames as Record<string, { name?: string; wxid?: string }>
+  const accounts = onlineAccounts.map((row) => {
+    const hit = nameMap[row.selfId] || {}
+    const label = hit.name || hit.wxid || row.appId || row.selfId || row.id
+    return {
+      value: JSON.stringify([row.platform, row.id]),
+      label,
+      desc: row.platform,
+    }
+  })
+  const selectedAccount = accounts.some((row) => row.value === friendAccount)
+    ? friendAccount
+    : accounts.length === 1
+      ? accounts[0].value
+      : ''
+  const friendRows = (friendResult as { account: string; rows: FriendRow[] }).rows || []
+  const friends =
+    (friendResult as { account: string }).account === selectedAccount ? friendRows : []
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('allowed')
+  const [selected, setSelected] = useState('')
+  const [view, setView] = useState('list')
+  const [visibleCount, setVisibleCount] = useState(PAGE)
+  const [quickId0, setQuickId] = useState('')
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [batchText, setBatchText] = useState('')
+  const { busy, apply, applyMany } = usePermissionSave(toast, reload)
+  const modules = (st.modules || []).map(({ id, running, commands }) => [id, running, commands])
+  const catalogVersion = JSON.stringify(modules)
+
+  useEffect(() => {
+    let active = true
+    get('/permissions/catalog').then((r) => {
+      if (active) setCatalog(r)
+    })
+    return () => {
+      active = false
+    }
+  }, [catalogVersion])
+
+  const loadFriends = async (force = false) => {
+    if (!selectedAccount) return
+    if (!force && friendResult.account === selectedAccount && friends.length) return
+    const [platform, botId] = JSON.parse(selectedAccount)
+    const request = ++friendRequest.current
+    setLoadingFriends(true)
+    try {
+      const r = await get('/permissions/friends?' + new URLSearchParams({ platform, botId }))
+      if (request !== friendRequest.current) return
+      if (r.ok) setFriendResult({ account: selectedAccount, rows: r.friends || [] })
+      else toast(r.message || '读取好友失败', 'err')
+    } catch (error) {
+      if (request === friendRequest.current) toast(error.message || '读取好友失败', 'err')
+    } finally {
+      if (request === friendRequest.current) setLoadingFriends(false)
+    }
+  }
+
+  useEffect(() => {
+    if (selectedAccount) void loadFriends()
+  }, [selectedAccount])
+
+  useEffect(() => {
+    setVisibleCount(PAGE)
+  }, [query, filter, selectedAccount])
+
+  const cfg = st.config
+  const owners = ownerIds(cfg)
+  const privateAllow = (cfg.allow.private || []).map(String)
+  const isOpen = (userId) => privateAllow.includes(String(userId))
+  const saved = [
+    cfg.allow.private,
+    ...Object.values(cfg.capabilityAllow || {}),
+    ...Object.values(cfg.commandAllow || {}),
+  ]
+  const ids = [...new Set(saved.flat().map(String))].filter((id) => !owners.has(id))
+  const friendMap = new Map<string, FriendRow>(
+    (friends as FriendRow[]).map((row) => [String(row.id), row]),
+  )
+  const names = new Map<string, string>(
+    (friends as FriendRow[])
+      .filter((row) => row.resolved !== false && row.name && String(row.name) !== String(row.id))
+      .map(({ id, name }): [string, string] => [String(id), String(name)]),
+  )
+  const subOf = (userId: string) => {
+    const f = friendMap.get(userId)
+    const parts = [
+      f?.remark && f?.nick && f.remark !== f.nick ? f.nick : '',
+      f?.alias || f?.wxid || f?.account || '',
+      names.get(userId) ? userId : '',
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }
+  const statusOf = (userId: string) =>
+    isOpen(userId) ? 'allowed' : ids.includes(userId) ? 'paused' : 'none'
+  const q = query.trim().toLowerCase()
+  const pool = [...new Set([...ids, ...friendMap.keys()])].filter((userId) => !owners.has(userId))
+  const matching = pool.filter((userId) => {
+    const status = statusOf(userId)
+    if (!q) {
+      if (filter === 'allowed') return status === 'allowed' || status === 'paused'
+      if (filter === 'friends') return friendMap.has(userId)
+      return true
+    }
+    const f = friendMap.get(userId)
+    const hit = [userId, f?.name, f?.remark, f?.nick, f?.alias, f?.wxid, f?.account].some((v) =>
+      String(v || '')
+        .toLowerCase()
+        .includes(q),
+    )
+    if (!hit) return false
+    if (filter === 'allowed') return status === 'allowed' || status === 'paused'
+    if (filter === 'friends') return friendMap.has(userId)
+    return true
+  })
+  const entries = matching.slice(0, visibleCount)
+  const hasMore = matching.length > entries.length
+  const id = selected
+  const open = Boolean(id && isOpen(id))
+  const has = (key) =>
+    key === 'chat'
+      ? open
+      : (cfg.capabilityAllow?.[key] || cfg.commandAllow?.[key] || []).includes(id)
+  const permissions = catalog?.list || []
+  const known = new Set(permissions.map(({ key }) => key))
+  const inactive = Object.keys(cfg.commandAllow || {}).filter((key) => has(key) && !known.has(key))
+  const quickId = quickId0.trim()
+  const canQuickAdd = isChatId(quickId) && !owners.has(quickId) && !isOpen(quickId)
+  const addPrivate = async (userId) => {
+    if (!isChatId(userId) || owners.has(String(userId))) return
+    if (await apply(String(userId), 'private', { chat: true })) {
+      setSelected(String(userId))
+      setQuickId('')
+      setView('detail')
+    }
+  }
+  const batchTokens = batchText.split(/[\s,，;；、]+/).filter(Boolean)
+  const batchValid: string[] = batchTokens.filter(isChatId)
+  const batchUnique = [...new Set(batchValid)]
+  const ownerCount = batchUnique.filter((value) => owners.has(value)).length
+  const batchIds = batchUnique.filter((value) => !owners.has(value))
+  const batchAdd = batchIds.filter((value) => !isOpen(value))
+  const tooManyBatchAdd = batchAdd.length > 500
+  const batchDuplicates = batchValid.length - batchUnique.length
+  const batchInvalid = batchTokens.length - batchValid.length
+
+  const openDetail = (userId: string) => {
+    setSelected(userId)
+    setView('detail')
+  }
+  const backToList = () => setView('list')
+
+  const toggle = ({ key, label, description }) => {
+    const publicFeature =
+      (key === 'image' && cfg.imageGen.ownerOnly === false) ||
+      (key === 'song' && cfg.song.ownerOnly === false)
+    const hint = publicFeature ? `${description}。当前功能对所有白名单会话开放。` : description
+    return (
+      <Row key={key} label={label} hint={hint}>
+        <Switch
+          on={has(key)}
+          title={label}
+          disabled={busy || !id}
+          onChange={(value) => apply(id, 'private', { [key]: value })}
+        />
+      </Row>
+    )
+  }
+
+  const badge = (userId: string) => {
+    const status = statusOf(userId)
+    if (status === 'allowed') return <span className="ab-access-badge on">允许私聊</span>
+    if (status === 'paused') return <span className="ab-access-badge warn">已暂停</span>
+    return <span className="ab-access-badge off">未授权</span>
+  }
+
+  const directory = (
+    <Card title="私聊用户" className="ab-access-dir" desc="选好友管理授权；添加与查看分开。">
+      <div className="ab-access-toolbar">
+        <Select
+          ariaLabel="好友所属机器人"
+          options={accounts}
+          value={selectedAccount}
+          placeholder={accounts.length ? '选择机器人' : '暂无在线机器人'}
+          onChange={(value) => {
+            friendRequest.current++
+            setLoadingFriends(false)
+            setSelected('')
+            setView('list')
+            setFriendAccount(value)
+          }}
+        />
+        <Btn
+          small
+          kind="ghost"
+          disabled={!selectedAccount || loadingFriends}
+          onClick={() => loadFriends(true)}
+        >
+          {loadingFriends ? '读取中…' : '刷新'}
+        </Btn>
+      </div>
+      <input
+        className="ab-input wide"
+        style={{ width: '100%', marginTop: 8 }}
+        value={query}
+        aria-label="搜索已授权用户或好友昵称"
+        placeholder="搜索备注 / 昵称 / ID"
+        onChange={(e) => setQuery(e.target.value)}
+        data-empty={(query ?? '') === '' || undefined}
+      />
+      <div className="ab-access-filters" style={{ marginTop: 8 }}>
+        <Seg
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'allowed', label: '已授权' },
+            { value: 'friends', label: '好友' },
+            { value: 'all', label: '全部' },
+          ]}
+        />
+        <span className="ab-muted ab-small">{matching.length} 人</span>
+      </div>
+      <div
+        className="ab-access-list"
+        onScroll={(e) => {
+          if (!hasMore) return
+          const el = e.currentTarget
+          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+            setVisibleCount((n) => n + PAGE)
+          }
+        }}
+      >
+        {entries.map((userId) => (
+          <div key={userId} className="ab-access-row">
+            <button
+              type="button"
+              className={cx('ab-access-item', userId === id && view === 'detail' && 'on')}
+              aria-pressed={userId === id}
+              disabled={busy}
+              onClick={() => openDetail(userId)}
+            >
+              <span className="ab-access-item-main">
+                <b>{names.get(userId) || userId}</b>
+                {subOf(userId) ? <small>{subOf(userId)}</small> : null}
+              </span>
+              {badge(userId)}
+            </button>
+            {statusOf(userId) === 'none' ? (
+              <Btn small kind="ghost" disabled={busy} onClick={() => addPrivate(userId)}>
+                授权
+              </Btn>
+            ) : null}
+          </div>
+        ))}
+        {!entries.length ? (
+          <p className="ab-muted ab-small">
+            {loadingFriends
+              ? '正在读取好友…'
+              : q
+                ? '没有匹配的用户'
+                : filter === 'allowed'
+                  ? '还没有授权用户。点下方添加，或切到「好友」从通讯录选。'
+                  : '读取好友后可按昵称授权；也可直接添加用户 ID。'}
+          </p>
+        ) : null}
+        {hasMore ? (
+          <div className="ab-access-more">
+            <Btn small kind="ghost" onClick={() => setVisibleCount((n) => n + PAGE)}>
+              加载更多（还剩 {matching.length - entries.length}）
+            </Btn>
+          </div>
+        ) : null}
+      </div>
+      <div className="ab-access-footer-cta">
+        <Btn kind="primary" onClick={() => setView('add')}>
+          添加用户
+        </Btn>
+      </div>
+      <div className="ab-access-desk-add" style={{ marginTop: 10 }}>
+        <Btn small kind="primary" onClick={() => setView(view === 'add' ? 'list' : 'add')}>
+          {view === 'add' ? '收起添加' : '添加用户'}
+        </Btn>
+      </div>
+      {view === 'add' ? (
+        <div className="ab-access-add-panel">
+          <b>添加私聊用户</b>
+          <ContactPicker
+            ariaLabel="选择好友添加"
+            value={quickId0}
+            showIdentity
+            placeholder={
+              !selectedAccount
+                ? '先选择机器人'
+                : loadingFriends
+                  ? '正在读取好友…'
+                  : friends.length
+                    ? '搜索好友备注/昵称，或粘贴 ID'
+                    : '粘贴用户 ID'
+            }
+            emptyLabel="可直接粘贴数字 ID 或微信号"
+            onOpen={() => {
+              if (selectedAccount && !loadingFriends) void loadFriends()
+            }}
+            options={[
+              ...friends.map((f) => ({
+                value: f.id,
+                label: f.resolved === false ? f.id + '（名字未解析）' : f.name || f.id,
+                desc:
+                  f.resolved === false
+                    ? f.wxid || undefined
+                    : [
+                        f.remark && f.nick && f.remark !== f.nick ? f.nick : '',
+                        f.alias || f.wxid || f.id,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || undefined,
+              })),
+            ]}
+            customOption={(text) => {
+              const raw = text.trim()
+              if (!isChatId(raw) || owners.has(raw)) return null
+              return { value: raw, label: raw, desc: '按输入的 ID 添加' }
+            }}
+            onChange={(next) => setQuickId(String(next))}
+          />
+          <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <Btn kind="primary" disabled={busy || !canQuickAdd} onClick={() => addPrivate(quickId)}>
+              添加私聊
+            </Btn>
+            <Btn small kind="ghost" onClick={() => setBatchOpen(!batchOpen)}>
+              {batchOpen ? '收起批量' : '批量粘贴'}
+            </Btn>
+            <Btn small kind="ghost" onClick={backToList}>
+              取消
+            </Btn>
+          </div>
+          {batchOpen ? (
+            <Fragment>
+              <textarea
+                className="ab-textarea"
+                style={{ width: '100%', minHeight: 76, boxSizing: 'border-box' }}
+                value={batchText}
+                aria-label="批量用户 ID 列表"
+                placeholder="粘贴用户 ID，支持换行、空格、逗号或顿号"
+                onChange={(e) => setBatchText(e.target.value)}
+                data-empty={(batchText ?? '') === '' || undefined}
+              />
+              <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <span className="ab-muted ab-small">{`可新增 ${batchAdd.length} · 重复 ${batchDuplicates} · 跳过主人 ${ownerCount} · 无效 ${batchInvalid}`}</span>
+                <div className="ab-spacer" />
+                <Btn
+                  small
+                  kind="primary"
+                  disabled={busy || !batchAdd.length || tooManyBatchAdd}
+                  onClick={async () => {
+                    if (await applyMany(batchAdd)) {
+                      setBatchText('')
+                      setView('list')
+                    }
+                  }}
+                >{`批量添加 ${batchAdd.length} 人`}</Btn>
+              </div>
+            </Fragment>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  )
+
+  const detail = !id ? (
+    <Card className="ab-access-detail">
+      <Empty text="从左侧选择一位用户来管理授权" />
+    </Card>
+  ) : (
+    <Card className="ab-access-detail">
+      <div className="ab-access-detail-head">
+        <button type="button" className="ab-btn sm ab-access-mobile-only" onClick={backToList}>
+          返回
+        </button>
+        <div className="ab-access-detail-title">
+          <b>{names.get(id) || id}</b>
+          {subOf(id) ? <small>{subOf(id)}</small> : <small>{id}</small>}
+        </div>
+        {badge(id)}
+      </div>
+      <div className="ab-access-hero">
+        <div className="ab-label">
+          <b>允许私聊</b>
+          <small>关闭会暂停其他授权，重新开启即可恢复。</small>
+        </div>
+        <Switch
+          on={open}
+          title="允许私聊"
+          disabled={busy}
+          onChange={(value) => apply(id, 'private', { chat: value })}
+        />
+      </div>
+      {!open ? (
+        <p className="ab-muted ab-small">这个人目前无法私聊。可以先选好功能，开启私聊后生效。</p>
+      ) : null}
+      {catalog?.ok === false ? (
+        <p className="ab-note err">{catalog.message || '读取可授权项失败'}</p>
+      ) : null}
+      {catalog?.ok ? (
+        <Fragment>
+          <div className="ab-flex" style={{ margin: '4px 0 10px', flexWrap: 'wrap', gap: 8 }}>
+            <Btn
+              small
+              disabled={busy || (open && has('help') && has('reset'))}
+              onClick={() => apply(id, 'private', { chat: true, help: true, reset: true })}
+            >
+              {open ? '授予会话自助' : '开放私聊和会话自助'}
+            </Btn>
+            <span className="ab-muted ab-small">包含 /help、/reset</span>
+          </div>
+          {['功能', '命令', '扩展命令'].map((group) => {
+            const items = permissions.filter((item) => item.group === group)
+            if (!items.length) return null
+            if (group === '功能') {
+              return (
+                <section key={group} className="ab-access-section">
+                  <h4>{group}</h4>
+                  <div className="ab-access-options">{items.map(toggle)}</div>
+                </section>
+              )
+            }
+            return (
+              <details key={group} className="ab-access-section">
+                <summary>
+                  {group}
+                  <span className="ab-muted"> · {items.length}</span>
+                </summary>
+                <div className="ab-access-options">{items.map(toggle)}</div>
+              </details>
+            )
+          })}
+          {inactive.length ? (
+            <section className="ab-access-section">
+              <h4>当前不可用的授权</h4>
+              <div className="ab-access-options">
+                {inactive.map((key) =>
+                  toggle({
+                    key,
+                    label: key,
+                    description: '此模块命令未启用或已停止开放，可以撤销原授权。',
+                  }),
+                )}
+              </div>
+            </section>
+          ) : null}
+        </Fragment>
+      ) : null}
+      {modOn(st, 'memory') ? (
+        <section className="ab-access-section">
+          <h4>用户记忆</h4>
+          <Row label="清理记忆">
+            <PersonMemoryReset key={id} qq={id} toast={toast} />
+          </Row>
+        </section>
+      ) : null}
+    </Card>
+  )
+
+  return (
+    <div
+      className={cx(
+        'ab-access-master',
+        view === 'detail' && 'is-detail',
+        view === 'add' && 'is-add',
+      )}
+    >
+      {directory}
+      {detail}
+    </div>
+  )
+}

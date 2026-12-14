@@ -1,5 +1,4 @@
-import React from '../../core/ui/react.ts'
-import { useEffect, useState } from '../../core/ui/react.ts'
+import React, { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { Btn, Card, Row, Seg, Select } from '../../core/ui/ui.ts'
 
@@ -13,7 +12,6 @@ interface Entry {
   level: number | null
   name?: string
   nickname?: string
-  /** 微信号或 wxid（接口从通讯录补上） */
   account?: string
   effective?: number
   owner?: boolean
@@ -29,7 +27,7 @@ const empty = (kind: Kind): Entry => ({
   level: null,
 })
 
-function Editor({ initial, existing, connections = [], onClose, onSave }) {
+function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
   const [value, setValue] = useState(initial as Entry)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -58,7 +56,7 @@ function Editor({ initial, existing, connections = [], onClose, onSave }) {
   }
   const botKey = value.platform && value.botId ? JSON.stringify([value.platform, value.botId]) : ''
   return (
-    <Card title={existing ? '编辑权限' : '添加权限'}>
+    <div className="ab-grid">
       <Row label="对象">
         <Select
           ariaLabel="对象"
@@ -124,7 +122,7 @@ function Editor({ initial, existing, connections = [], onClose, onSave }) {
         />
       </Row>
       {error ? <p role="alert">{error}</p> : null}
-      <div className="ab-flex">
+      <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
         <Btn kind="primary" disabled={busy} onClick={() => write('save')}>
           保存
         </Btn>
@@ -137,7 +135,40 @@ function Editor({ initial, existing, connections = [], onClose, onSave }) {
           </Btn>
         ) : null}
       </div>
-    </Card>
+    </div>
+  )
+}
+
+function EditorSheet({ open, title, children, onClose }) {
+  const sheet = useRef(null)
+  useEffect(() => {
+    const node = sheet.current
+    if (!open || !node) return
+    if (!node.open) node.showModal()
+    return () => {
+      if (node.open) node.close()
+    }
+  }, [open])
+  if (!open) return null
+  return (
+    <dialog
+      ref={sheet}
+      className="ab-identity-sheet"
+      aria-label={title}
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <header className="ab-contact-sheet-head">
+        <b>{title}</b>
+        <button type="button" className="ab-btn sm" onClick={onClose}>
+          关闭
+        </button>
+      </header>
+      <div className="ab-identity-sheet-body">{children}</div>
+    </dialog>
   )
 }
 
@@ -179,102 +210,130 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
       clearTimeout(timer)
     }
   }, [table, debouncedQuery, offset, revision])
-  if (editor)
-    return (
-      <Editor
-        initial={editor.value}
-        existing={editor.existing}
-        connections={connections}
-        onClose={() => setEditor(null)}
-        onSave={() => {
-          setEditor(null)
-          refresh((n) => n + 1)
-        }}
-      />
-    )
+
+  const totalHint = data?.total != null ? `共 ${data.total} 条` : data?.more ? '还有更多' : ''
+  const pageIndex = Math.floor(offset / pageSize) + 1
+
   return (
-    <Card title="平台权限" desc="收到消息时自动登记用户和频道。同一平台内按机器人实例区分。">
-      <div className="ab-flex">
-        <Seg
-          value={table}
-          options={[
-            { value: 'users', label: '用户' },
-            { value: 'channels', label: '频道' },
-          ]}
-          onChange={(next) => {
-            setData(null)
-            setTable(next)
-            setOffset(0)
-          }}
-        />
-        <input
-          className="ab-input"
-          aria-label="搜索身份"
-          placeholder="查找 ID、名称或备注"
-          value={q}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setOffset(0)
-          }}
-          data-empty={(q ?? '') === '' || undefined}
-        />
-        <Btn
-          onClick={() =>
-            setEditor({ existing: false, value: empty(table === 'users' ? 'user' : 'group') })
-          }
-        >
-          添加
-        </Btn>
-      </div>
-      {error ? <p role="alert">{error}</p> : null}
-      {!data && loading ? (
-        <p className="ab-muted">读取中…</p>
-      ) : data && !data.rows.length ? (
-        <p className="ab-muted">没有匹配的记录</p>
-      ) : null}
-      {(data?.rows ?? []).map((row: Entry) => {
-        // 历史数据里 name 可能残留聊天展示串「备注 · wxid」；标题只留主名
-        const primary = String(row.name || '')
-          .split(' · ')[0]
-          .trim()
-        const title = row.alias || primary || row.id
-        const detail = [
-          row.nickname && row.nickname !== title && row.nickname !== primary ? row.nickname : '',
-          row.account && row.account !== title ? row.account : '',
-          row.id && row.id !== title && row.id !== row.account ? row.id : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
-        return (
-          <div
-            className="ab-identity-row"
-            key={JSON.stringify([row.platform, row.botId, row.kind, row.id])}
+    <div className="ab-access-page">
+      <Card title="平台权限" desc="收到消息时自动登记用户和频道。同一平台内按机器人实例区分。">
+        <div className="ab-identity-toolbar">
+          <Seg
+            value={table}
+            options={[
+              { value: 'users', label: '用户' },
+              { value: 'channels', label: '频道' },
+            ]}
+            onChange={(next) => {
+              setData(null)
+              setTable(next)
+              setOffset(0)
+            }}
+          />
+          <input
+            className="ab-input"
+            aria-label="搜索身份"
+            placeholder="查找 ID、名称或备注"
+            value={q}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setOffset(0)
+            }}
+            data-empty={(q ?? '') === '' || undefined}
+          />
+          <Btn
+            kind="primary"
+            onClick={() =>
+              setEditor({ existing: false, value: empty(table === 'users' ? 'user' : 'group') })
+            }
           >
-            <b>{title}</b>
-            <small>{row.platform + ' · ' + (row.botId || '所有实例')}</small>
-            <small>{kinds[row.kind] + (detail ? ' · ' + detail : '')}</small>
-            <Btn small onClick={() => setEditor({ existing: true, value: row })}>
-              {row.owner
-                ? row.effective === 4
-                  ? '管理员 · 4'
-                  : '拥有者 · 5'
-                : row.effective === 0
-                  ? '已封禁'
-                  : '等级 ' + row.effective}
-            </Btn>
-          </div>
-        )
-      })}
-      {offset || data?.more ? (
-        <div className="ab-flex">
-          <Btn small disabled={!offset} onClick={() => setOffset(Math.max(0, offset - pageSize))}>
-            上一页
-          </Btn>
-          <Btn small disabled={!data?.more} onClick={() => setOffset(offset + pageSize)}>
-            下一页
+            添加
           </Btn>
         </div>
-      ) : null}
-    </Card>
+        {error ? <p role="alert">{error}</p> : null}
+        <div className="ab-access-list" style={{ marginTop: 10, maxHeight: 'min(70vh, 560px)' }}>
+          {!data && loading ? <p className="ab-muted">读取中…</p> : null}
+          {data && !data.rows.length ? <p className="ab-muted">没有匹配的记录</p> : null}
+          {(data?.rows ?? []).map((row: Entry) => {
+            const primary = String(row.name || '')
+              .split(' · ')[0]
+              .trim()
+            const title = row.alias || primary || row.id
+            const detail = [
+              row.nickname && row.nickname !== title && row.nickname !== primary ? row.nickname : '',
+              row.account && row.account !== title ? row.account : '',
+              row.id && row.id !== title && row.id !== row.account ? row.id : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            const levelLabel = row.owner
+              ? row.effective === 4
+                ? '管理员 · 4'
+                : '拥有者 · 5'
+              : row.effective === 0
+                ? '已封禁'
+                : '等级 ' + row.effective
+            return (
+              <div
+                className="ab-identity-row"
+                key={JSON.stringify([row.platform, row.botId, row.kind, row.id])}
+              >
+                <div className="ab-identity-row-main">
+                  <b>{title}</b>
+                  <small>{row.platform + ' · ' + (row.botId || '所有实例')}</small>
+                  <small>{kinds[row.kind] + (detail ? ' · ' + detail : '')}</small>
+                </div>
+                <div className="ab-identity-row-actions">
+                  <span
+                    className={
+                      'ab-access-badge' +
+                      (row.effective === 0 ? ' warn' : row.owner ? ' on' : '')
+                    }
+                  >
+                    {levelLabel}
+                  </span>
+                  <Btn small onClick={() => setEditor({ existing: true, value: row })}>
+                    编辑
+                  </Btn>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        {offset || data?.more || data?.total != null ? (
+          <div className="ab-identity-pager">
+            <span className="ab-muted ab-small">
+              第 {pageIndex} 页{totalHint ? ` · ${totalHint}` : ''}
+            </span>
+            <div className="ab-flex" style={{ gap: 8 }}>
+              <Btn small disabled={!offset} onClick={() => setOffset(Math.max(0, offset - pageSize))}>
+                上一页
+              </Btn>
+              <Btn small disabled={!data?.more} onClick={() => setOffset(offset + pageSize)}>
+                下一页
+              </Btn>
+            </div>
+          </div>
+        ) : null}
+      </Card>
+      <EditorSheet
+        open={Boolean(editor)}
+        title={editor?.existing ? '编辑权限' : '添加权限'}
+        onClose={() => setEditor(null)}
+      >
+        {editor ? (
+          <EditorForm
+            initial={editor.value}
+            existing={editor.existing}
+            connections={connections}
+            onClose={() => setEditor(null)}
+            onSave={() => {
+              setEditor(null)
+              refresh((n) => n + 1)
+            }}
+          />
+        ) : null}
+      </EditorSheet>
+    </div>
   )
 }

@@ -54,26 +54,13 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-deep:#9cc4f5;--ab-sea:#6
 .ab-voice-options>summary{padding:8px 0;cursor:pointer;font-weight:560}
 .ab-market-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
 .ab-market-grid>.ab-card{content-visibility:auto;contain-intrinsic-block-size:auto 180px}
-.ab-permission-grid{display:grid;grid-template-columns:minmax(0,min(22rem,42%)) minmax(0,1fr);gap:12px;align-items:start}
-.ab-permission-grid>.ab-card{padding:14px 16px;min-width:0}
-.ab-permission-grid>.ab-card h3{margin-bottom:2px}
-.ab-permission-grid>.ab-card .ab-desc{margin:3px 0 8px;line-height:1.45}
-.ab-permission-people{display:grid;gap:3px;margin:8px 0 0;max-height:370px;overflow:auto}
-.ab-permission-person-row{display:flex;align-items:center;gap:6px;min-width:0}
-.ab-permission-person{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ab-text);font:inherit;cursor:pointer}
-.ab-permission-person-row>.ab-permission-person{flex:1;min-width:0;width:100%}
-.ab-permission-person:hover,.ab-permission-person.on{border-color:var(--ab-line);background:var(--ab-foam)}
-.ab-permission-person small{display:block;color:var(--ab-sub)}
-.ab-permission-bulk{margin-top:8px;padding:10px 12px;border:1px solid var(--ab-line);border-radius:10px;background:var(--ab-foam)}
-.ab-permission-bulk>p{margin:4px 0 8px}
+/* 旧 permission 样式保留兼容；会话限制主布局见 tabs/access/panel.css */
 .ab-permission-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .ab-permission-options .ab-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 10px;padding:10px 12px;border:1px solid var(--ab-line);border-radius:10px}
 .ab-permission-options .ab-row .ab-label{flex:none;min-width:0;padding-top:0}
 .ab-permission-options .ab-row .ab-label small{max-width:none}
 .ab-permission-options .ab-row .ab-ctl{flex:none;grid-column:2;grid-row:1;justify-content:flex-end}
-.ab-permission-group-row .ab-ctl{justify-content:flex-end}
 .ab-permission-section h4{margin:10px 0 4px}
-@media(max-width:800px){.ab-permission-grid{grid-template-columns:1fr}.ab-permission-people{max-height:190px}}
 .ab-g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .ab-g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .ab-card{background:var(--ab-card);border:1px solid var(--ab-line);border-radius:14px;padding:16px 18px}
@@ -522,7 +509,7 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-shadow:0 1px 2px rgba(0,
 .ab-guide{display:grid;gap:14px}
 .ab-guide-intro{display:grid;gap:16px;justify-items:start;padding:10px 22px 22px}.ab-guide-intro p{margin:0;color:var(--ab-sub);line-height:1.7}
 .ab-guide-actions a{color:var(--ab-deep);text-decoration:none}.ab-guide-actions a:hover{text-decoration:underline}
-@media(max-width:600px){.ab-restrictions-nav .ab-seg{display:flex;flex-wrap:wrap;border:0;gap:4px}.ab-restrictions-nav .ab-seg button{white-space:nowrap;border:1px solid var(--ab-line);border-radius:7px;padding:6px 8px;font-size:12px}}
+/* 会话限制顶栏改为横向滑动，不再 wrap 成钮阵（见 panel.css） */
 .ab-guide-progress{display:flex;gap:4px}.ab-guide-progress i{height:3px;border-radius:2px;background:var(--ab-hair);flex:1}.ab-guide-progress .filled{background:var(--ab-sea)}
 .ab-guide h3{display:flex;gap:10px;align-items:center;margin:4px 0;font-size:17px}.ab-guide h3 small{font-size:12px;color:var(--ab-sub);font-weight:500}
 .ab-guide-fields{display:grid;gap:8px}.ab-guide-option{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--ab-hair);border-radius:9px;cursor:pointer}.ab-guide-option:has(:checked){background:var(--ab-accent-wash);border-color:var(--ab-sea)}.ab-guide-fields .ab-textarea{width:100%;box-sizing:border-box}

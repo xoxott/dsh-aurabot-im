@@ -41,7 +41,13 @@ test('白名单 UI：自定义 Select 不能包在 label 里', () => {
     /<label>\s*(?:\{[^}]+\}|机器人)/,
     '机器人/目标选择不要用 label 包裹 Select',
   )
-  assert.match(source, /ab-binding-field/, '用 binding-field 做表单项容器')
+  assert.match(source, /ab-access-add-panel|ab-access-toolbar/, '添加区用独立工具条/面板')
+})
+
+test('白名单名单：支持筛选与分页加载', () => {
+  assert.match(source, /加载更多/, '名单应支持加载更多')
+  assert.match(source, /setVisibleCount|visibleCount/, '名单应分页懒加载')
+  assert.match(source, /筛选已添加条目|listQuery/, '应能筛选已添加条目')
 })
 
 test('可搜索下拉：空查询时限制大列表 DOM，避免几百好友卡顿', () => {
