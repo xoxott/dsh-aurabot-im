@@ -233,11 +233,14 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
         <p className="ab-muted">没有匹配的记录</p>
       ) : null}
       {(data?.rows ?? []).map((row: Entry) => {
-        const title = row.alias || row.name || row.id
+        // 历史数据里 name 可能残留聊天展示串「备注 · wxid」；标题只留主名
+        const primary = String(row.name || '')
+          .split(' · ')[0]
+          .trim()
+        const title = row.alias || primary || row.id
         const detail = [
-          row.alias && row.name && row.alias !== row.name ? row.name : '',
-          row.nickname && row.nickname !== title && row.nickname !== row.name ? row.nickname : '',
-          row.account || '',
+          row.nickname && row.nickname !== title && row.nickname !== primary ? row.nickname : '',
+          row.account && row.account !== title ? row.account : '',
           row.id && row.id !== title && row.id !== row.account ? row.id : '',
         ]
           .filter(Boolean)

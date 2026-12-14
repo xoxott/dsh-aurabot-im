@@ -36,4 +36,9 @@ test('全局设置：OwnersField 解析主人名字，待办通知提供 noticeT
 test('身份目录：搜索去抖且不清空列表导致闪烁，添加权限支持快捷选机器人', () => {
   assert.match(directorySource, /debouncedQuery/, '搜索应去抖')
   assert.match(directorySource, /快捷选机器人/, '添加权限应支持快捷选择机器人实例')
+  assert.match(
+    directorySource,
+    /split\(' · '\)\[0\]/,
+    '标题应剥掉聊天展示串里的「 · 微信号」，避免和副信息重复',
+  )
 })

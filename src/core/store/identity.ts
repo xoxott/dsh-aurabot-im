@@ -27,6 +27,23 @@ type Incoming = {
   userName?: string
   channelName?: string
 }
+
+/**
+ * 聊天侧 userName 常是「备注 · 微信号」展示串；身份目录只要主名。
+ * 不识别具体平台字段，只按已约定的 ` · ` 分隔符取前半段。
+ */
+export function directoryPrimaryName(userName: string | undefined, userId: string): string {
+  const raw = String(userName || '').trim()
+  if (!raw || raw === userId) return ''
+  const cut = raw.indexOf(' · ')
+  const primary = (cut > 0 ? raw.slice(0, cut) : raw).trim()
+  return primary && primary !== userId ? primary : ''
+}
+
+/** 目录里是否还残留聊天展示串（例如「温 · wxid_xxx」），可用通讯录主名覆盖 */
+export function looksLikeCompositeDisplayName(name: string | undefined): boolean {
+  return String(name || '').includes(' · ')
+}
 type OwnerConfig = { owners?: Owner[]; inboundAccess?: InboundAccess }
 
 declare module 'minato' {
@@ -364,11 +381,11 @@ export function createIdentityDirectory(
           message.type === 'group' || message.type === 'channel'
             ? String(message.channelId || '').trim()
             : ''
+        const label = directoryPrimaryName(message.userName, message.userId)
         const userPatch: Patch = {
           seen,
-          // 不要把裸数字 ID 写进 name，否则平台权限页只会看到一串哈希
-          ...(message.userName &&
-            message.userName !== message.userId && { name: message.userName }),
+          // 不要把裸数字 ID 写进 name，也不要把「备注 · 微信号」聊天展示串写进目录
+          ...(label ? { name: label } : {}),
         }
         if (sharedChannel && !existingChannels.includes(sharedChannel)) {
           userPatch.channelId = [...existingChannels, sharedChannel]
@@ -424,14 +441,20 @@ export function createIdentityDirectory(
         change(key, { alias, level: owner(key) ? null : value })
       })
     },
-    /** 用通讯录里的真名盖掉「名字=数字 ID」的旧记录，不改等级/备注 */
+    /** 用通讯录里的真名盖掉「名字=数字 ID」或「名 · 微信号」旧记录，不改等级/备注 */
     relabel(key: SubjectKey, name: string, nickname = '') {
       const label = String(name || '').trim()
       if (!label || label === key.id) return Promise.resolve()
       return update((change) => {
         const existing = rows.get(keyOf(key))
         if (!existing) return
-        if (existing.name && existing.name !== key.id && existing.name !== label) return
+        const current = String(existing.name || '').trim()
+        const stale =
+          !current ||
+          current === key.id ||
+          current === label ||
+          looksLikeCompositeDisplayName(current)
+        if (!stale) return
         change(key, {
           name: label,
           ...(nickname && nickname !== label ? { nickname } : {}),

@@ -5,6 +5,7 @@ import type {
 } from '../../../../src/core/store/identity.ts'
 import type { BotLike } from '../../../../src/types/adapter/bot.ts'
 import { bareIdName, normalizeContactUser, normalizeGuild } from './contact-fields.ts'
+import { looksLikeCompositeDisplayName } from '../../../../src/core/store/identity.ts'
 
 const kinds = new Set<SubjectKind>(['user', 'group', 'private', 'channel'])
 const text = (input: unknown, max: number) =>
@@ -135,7 +136,11 @@ export function registerIdentityRoutes(
           const label = labels.get(row.id)
           if (!label) return table === 'users' ? { ...row, account: '' } : row
           const sk = table + '\0' + row.platform + '\0' + row.botId + '\0' + row.id
-          if (bareIdName(row.name, row.id) && label.name && !relabelOnce.has(sk)) {
+          if (
+            (bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name)) &&
+            label.name &&
+            !relabelOnce.has(sk)
+          ) {
             relabelOnce.add(sk)
             void directory
               .relabel(
@@ -149,7 +154,10 @@ export function registerIdentityRoutes(
           }
           return {
             ...row,
-            name: bareIdName(row.name, row.id) ? label.name || row.name : row.name,
+            name:
+              bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name)
+                ? label.name || row.name
+                : row.name,
             nickname: row.nickname || label.nickname || '',
             ...(table === 'users' ? { account: label.account || '' } : {}),
           }
