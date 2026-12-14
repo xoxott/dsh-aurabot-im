@@ -427,38 +427,36 @@ function MemoryPage({ st, draft, setDraft, toast }) {
           ' 条关联'
         }
       >
-        <div className="ab-note">
-          联想 =
-          按意思把相关的事连起来（「睡不好」能带出「熬夜」，再带出「考试焦虑」），靠本地向量建边，不花钱、不联网。A→B→C
-          就是「多跳」，下面能调跳数和总量上限，防止无限套娃。记忆加深 =
-          常被想起的事（含被联想带出来的）慢慢变重要、档位往上走。
+        <div className="ab-note-stack">
+          <div className="ab-note">
+            联想 =
+            按意思把相关的事连起来（「睡不好」能带出「熬夜」，再带出「考试焦虑」），靠本地向量建边，不花钱、不联网。A→B→C
+            就是「多跳」，下面能调跳数和总量上限，防止无限套娃。记忆加深 =
+            常被想起的事（含被联想带出来的）慢慢变重要、档位往上走。
+          </div>
+          {stats &&
+          stats.vectorLocal?.wanted &&
+          !stats.vectorLocal.ready &&
+          draft.memory.assoc?.enabled !== false ? (
+            <div className="ab-note">
+              ⚠️
+              记忆联想现在还没生效：本地向量模型还没就绪（记忆本身仍能按关键词找）。模型第一次用到时会自动下载（约
+              23 MB），就绪后会自动开始建关联，不用再改设置。
+            </div>
+          ) : null}
+          {stats &&
+          stats.vectorLocal?.wanted &&
+          stats.vectorLocal.ready &&
+          stats.assoc === 0 &&
+          stats.count > 0 &&
+          draft.memory.assoc?.enabled !== false ? (
+            <div className="ab-note">
+              {'⏳ 还没有可用的关联：已经有 ' +
+                stats.count +
+                ' 条记忆，系统会在下一分钟自动建边。'}
+            </div>
+          ) : null}
         </div>
-        {stats &&
-        stats.vectorLocal?.wanted &&
-        !stats.vectorLocal.ready &&
-        draft.memory.assoc?.enabled !== false
-          ? [
-              <div className="ab-note">
-                ⚠️
-                记忆联想现在还没生效：本地向量模型还没就绪（记忆本身仍能按关键词找）。模型第一次用到时会自动下载（约
-                23 MB），就绪后会自动开始建关联，不用再改设置。
-              </div>,
-            ]
-          : []}
-        {stats &&
-        stats.vectorLocal?.wanted &&
-        stats.vectorLocal.ready &&
-        stats.assoc === 0 &&
-        stats.count > 0 &&
-        draft.memory.assoc?.enabled !== false
-          ? [
-              <div className="ab-note">
-                {'⏳ 还没有可用的关联：已经有 ' +
-                  stats.count +
-                  ' 条记忆，系统会在下一分钟自动建边。'}
-              </div>,
-            ]
-          : []}
         <div className="ab-preference-rows">
           <Row
             label="记忆联想"
@@ -570,17 +568,19 @@ function MemoryPage({ st, draft, setDraft, toast }) {
             stats ? '已同步 ' + (stats.vector || 0) + ' / ' + (stats.count || 0) + ' 条' : ''
           }
         >
-          <div className="ab-note">
-            默认关闭。打开后可以按意思找记忆：推荐用自带的本地小模型（纯离线、不联网、不花钱）；也可以改成自己的在线服务，那时会把记忆文字和查询文字发给你填的地址。
-          </div>
-          {stats?.vectorLastError && stats.vectorLastErrorAt != null ? (
+          <div className="ab-note-stack">
             <div className="ab-note">
-              {'最近失败（' +
-                new Date(stats.vectorLastErrorAt).toLocaleString() +
-                '）：' +
-                stats.vectorLastError}
+              默认关闭。打开后可以按意思找记忆：推荐用自带的本地小模型（纯离线、不联网、不花钱）；也可以改成自己的在线服务，那时会把记忆文字和查询文字发给你填的地址。
             </div>
-          ) : null}
+            {stats?.vectorLastError && stats.vectorLastErrorAt != null ? (
+              <div className="ab-note">
+                {'最近失败（' +
+                  new Date(stats.vectorLastErrorAt).toLocaleString() +
+                  '）：' +
+                  stats.vectorLastError}
+              </div>
+            ) : null}
+          </div>
           <Row
             label="向量检索（实验性）"
             hint={
@@ -712,76 +712,67 @@ function MemoryPage({ st, draft, setDraft, toast }) {
                   「测试」用已保存的设置；改完先点底部保存，再测试/重建。
                 </div>,
               ]
-            : [
-                <div className="ab-note">
-                  本地模型：bge-small-zh-v1.5（512 维），第一次使用时自动下载（约 23
-                  MB，存到插件数据目录的 models
-                  文件夹）。没装向量运行时会自动退回关键词检索，不影响其他功能。
-                </div>,
-                ...(stats && stats.vectorModel && stats.vectorModel.running
-                  ? [
-                      <div className="ab-note">
-                        {'⏳ 正在下载本地模型：' +
-                          (stats.vectorModel.file || '准备中') +
-                          '（' +
-                          Math.round((stats.vectorModel.bytes || 0) / 1048576) +
-                          ' MB）。下完会自动开始建索引，期间先按关键词找记忆。'}
-                      </div>,
-                    ]
-                  : []),
-                ...(stats && stats.vectorModel && stats.vectorModel.error && !stats.vectorReady
-                  ? [
-                      <div className="ab-note">
-                        {'⚠️ ' +
-                          stats.vectorModel.error +
-                          '。现在会按关键词找记忆，装好模型后会自动开始索引；也可以自己把 model_int8.onnx / vocab.txt 放进数据目录的 models 文件夹。'}
-                      </div>,
-                    ]
-                  : []),
-
-                ...(stats &&
-                stats.vectorLocal?.wanted &&
-                !stats.vectorLocal.ready &&
-                !(stats.vectorModel && stats.vectorModel.running) &&
-                !(stats.vectorModel && stats.vectorModel.error) &&
-                draft.memory.vector?.enabled
-                  ? [
-                      <div className="ab-note">
-                        ⏳
-                        本地模型还没下载好：记忆能用（按关键词找），但「记忆联想」要等模型就绪才会生效。第一次用到时会自动下载（约
-                        23 MB），下一分钟开始。
-                      </div>,
-                    ]
-                  : []),
-                ...(draft.memory.vector?.enabled &&
-                stats &&
-                (stats.vector || 0) === 0 &&
-                (stats.count || 0) > 0 &&
-                stats.vectorReady
-                  ? [
-                      <div className="ab-note">
-                        {'⏳ 等待开始建索引：' +
-                          (stats.count || 0) +
-                          ' 条记忆还没同步，下一分钟会自动开始。'}
-                      </div>,
-                    ]
-                  : []),
-                ...(draft.memory.vector?.enabled &&
-                (stats
-                  ? (stats.vector || 0) < (stats.count || 0) && (stats.vector || 0) > 0
-                  : false)
-                  ? [
-                      <div className="ab-note">
-                        {'⏳ 正在后台建立索引：' +
-                          (stats.vector || 0) +
-                          ' / ' +
-                          (stats.count || 0) +
-                          ' 条。分批进行，不影响聊天；索引没建完时先按关键词找记忆。'}
-                      </div>,
-                    ]
-                  : []),
-                <div className="ab-note">空间占用约每万条记忆 26 MB；换模型后需要重新索引。</div>,
-              ]}
+            : (
+                <div className="ab-note-stack">
+                  <div className="ab-note">
+                    本地模型：bge-small-zh-v1.5（512 维），第一次使用时自动下载（约 23
+                    MB，存到插件数据目录的 models
+                    文件夹）。没装向量运行时会自动退回关键词检索，不影响其他功能。
+                  </div>
+                  {stats && stats.vectorModel && stats.vectorModel.running ? (
+                    <div className="ab-note">
+                      {'⏳ 正在下载本地模型：' +
+                        (stats.vectorModel.file || '准备中') +
+                        '（' +
+                        Math.round((stats.vectorModel.bytes || 0) / 1048576) +
+                        ' MB）。下完会自动开始建索引，期间先按关键词找记忆。'}
+                    </div>
+                  ) : null}
+                  {stats && stats.vectorModel && stats.vectorModel.error && !stats.vectorReady ? (
+                    <div className="ab-note">
+                      {'⚠️ ' +
+                        stats.vectorModel.error +
+                        '。现在会按关键词找记忆，装好模型后会自动开始索引；也可以自己把 model_int8.onnx / vocab.txt 放进数据目录的 models 文件夹。'}
+                    </div>
+                  ) : null}
+                  {stats &&
+                  stats.vectorLocal?.wanted &&
+                  !stats.vectorLocal.ready &&
+                  !(stats.vectorModel && stats.vectorModel.running) &&
+                  !(stats.vectorModel && stats.vectorModel.error) &&
+                  draft.memory.vector?.enabled ? (
+                    <div className="ab-note">
+                      ⏳
+                      本地模型还没下载好：记忆能用（按关键词找），但「记忆联想」要等模型就绪才会生效。第一次用到时会自动下载（约
+                      23 MB），下一分钟开始。
+                    </div>
+                  ) : null}
+                  {draft.memory.vector?.enabled &&
+                  stats &&
+                  (stats.vector || 0) === 0 &&
+                  (stats.count || 0) > 0 &&
+                  stats.vectorReady ? (
+                    <div className="ab-note">
+                      {'⏳ 等待开始建索引：' +
+                        (stats.count || 0) +
+                        ' 条记忆还没同步，下一分钟会自动开始。'}
+                    </div>
+                  ) : null}
+                  {draft.memory.vector?.enabled &&
+                  (stats
+                    ? (stats.vector || 0) < (stats.count || 0) && (stats.vector || 0) > 0
+                    : false) ? (
+                    <div className="ab-note">
+                      {'⏳ 正在后台建立索引：' +
+                        (stats.vector || 0) +
+                        ' / ' +
+                        (stats.count || 0) +
+                        ' 条。分批进行，不影响聊天；索引没建完时先按关键词找记忆。'}
+                    </div>
+                  ) : null}
+                  <div className="ab-note">空间占用约每万条记忆 26 MB；换模型后需要重新索引。</div>
+                </div>
+              )}
         </Fold>,
 
         <Fold title="重排候选（Reranker，可选）" icon="🎯">

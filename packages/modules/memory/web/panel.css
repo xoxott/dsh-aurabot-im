@@ -6,6 +6,12 @@
   gap: 16px;
 }
 
+.ab-memory-panel .ab-note-stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
 .ab-memory-panel .ab-card > .ab-preference-rows > .ab-row:first-child {
   padding-top: 4px;
 }
@@ -290,7 +296,11 @@
 }
 
 @media (max-width: 760px) {
-  .ab-memory-panel .ab-fold-body > .ab-note + .ab-note {
+  .ab-memory-panel .ab-note-stack {
+    gap: 12px;
+  }
+  .ab-memory-panel .ab-fold-body > .ab-note + .ab-note,
+  .ab-memory-panel .ab-fold-body > .ab-note-stack {
     margin-top: 12px;
   }
   .ab-memory-panel .ab-fold-sub > .ab-card + .ab-card {

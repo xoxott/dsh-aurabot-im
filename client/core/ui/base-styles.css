@@ -344,13 +344,14 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-deep:#9cc4f5;--ab-sea:#6
 .ab-fold:hover{color:var(--ab-text)}
 .ab-fold-arrow{width:12px;display:inline-block;flex:0 0 12px}
 .ab-fold-body{margin-top:12px;display:flex;flex-direction:column;gap:0}
-.ab-note+.ab-note{margin-top:10px}
-.ab-fold-body>.ab-note{margin-top:10px}
-.ab-fold-body>.ab-note:first-child{margin-top:0}
-.ab-fold-body>.ab-row+.ab-note,
-.ab-fold-body>.ab-flex+.ab-note,
-.ab-fold-body>.ab-muted+.ab-note{margin-top:10px}
-.ab-fold-body>.ab-note+.ab-row{margin-top:4px}
+.ab-note-stack{display:grid;gap:10px;min-width:0}
+.ab-note+.ab-note,.ab-note-stack+.ab-note,.ab-note+.ab-note-stack{margin-top:10px}
+.ab-fold-body>.ab-note,.ab-fold-body>.ab-note-stack{margin-top:10px}
+.ab-fold-body>:is(.ab-note,.ab-note-stack):first-child{margin-top:0}
+.ab-fold-body>.ab-row+:is(.ab-note,.ab-note-stack),
+.ab-fold-body>.ab-flex+:is(.ab-note,.ab-note-stack),
+.ab-fold-body>.ab-muted+:is(.ab-note,.ab-note-stack){margin-top:10px}
+.ab-fold-body>:is(.ab-note,.ab-note-stack)+.ab-row{margin-top:4px}
 .ab-fold-sub>.ab-card+.ab-card{margin-top:12px}
 /* token 用量面板：指标卡 + 小标签 + 数字右对齐，别糊成一坨 */
 .ab-plugin-markdown{min-width:0;overflow-x:auto;overflow-wrap:anywhere}
@@ -599,9 +600,10 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-shadow:0 1px 2px rgba(0,
 	.ab-sel-pop{max-width:calc(100vw - 16px);box-sizing:border-box}
 	.ab-sel-opt{white-space:normal;overflow-wrap:anywhere}
 	.ab-sel-search{width:100%}
-	.ab-note+.ab-note{margin-top:12px}
-	.ab-fold-body>.ab-note{margin-top:12px}
-	.ab-fold-body>.ab-note:first-child{margin-top:0}
+	.ab-note-stack{gap:12px}
+	.ab-note+.ab-note,.ab-note-stack+.ab-note,.ab-note+.ab-note-stack{margin-top:12px}
+	.ab-fold-body>.ab-note,.ab-fold-body>.ab-note-stack{margin-top:12px}
+	.ab-fold-body>:is(.ab-note,.ab-note-stack):first-child{margin-top:0}
 	.ab-fold-sub>.ab-card+.ab-card,.ab-card>.ab-card+.ab-card{margin-top:14px}
 	.ab-fold-sub{padding:12px 12px}
 }
