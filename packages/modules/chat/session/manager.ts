@@ -511,8 +511,14 @@ export function createSessionManager({
       )
         continue
 
-      const sid = String(rec.sessionId || rec.sessions?.live || rec.sessions?.debug || '')
-      if (sid) {
+      const sids = [
+        ...new Set(
+          [rec.sessionId, rec.sessions?.live, rec.sessions?.debug]
+            .map((id) => String(id || '').trim())
+            .filter(Boolean),
+        ),
+      ]
+      for (const sid of sids) {
         try {
           await controller().rename({ sessionId: sid, title: nextTitle })
         } catch (error) {

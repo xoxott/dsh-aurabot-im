@@ -434,14 +434,43 @@ export function createHub({
     dispose: disposeSessions,
   } = sessions
 
-  async function refreshFriendsAndScrubTitles() {
-    await refreshFriends()
+  async function scrubPrivateTitlesNow(reason = '') {
+    // 先本地剥 wxid_（不依赖网关），再刷好友表补可搜微信号
     try {
       await scrubStoredPrivateTitles?.()
     } catch (error) {
-      log.debug('批量清理私聊标题失败：', error instanceof Error ? error.message : error)
+      log.debug(
+        `清理私聊标题失败${reason ? `（${reason}）` : ''}：`,
+        error instanceof Error ? error.message : error,
+      )
+    }
+    try {
+      await refreshFriends()
+      await scrubStoredPrivateTitles?.()
+    } catch (error) {
+      log.debug(
+        `刷好友后清理私聊标题失败${reason ? `（${reason}）` : ''}：`,
+        error instanceof Error ? error.message : error,
+      )
     }
   }
+
+  async function refreshFriendsAndScrubTitles() {
+    await scrubPrivateTitlesNow('消息触发')
+  }
+
+  const titleScrubTimers = new Set<ReturnType<typeof setTimeout>>()
+  const scheduleTitleScrub = (delayMs: number, reason: string) => {
+    const timer = setTimeout(() => {
+      titleScrubTimers.delete(timer)
+      if (disposed) return
+      void scrubPrivateTitlesNow(reason)
+    }, delayMs)
+    titleScrubTimers.add(timer)
+  }
+  // 启动后扫两次：尽快去掉 wxid_ 脏后缀；稍后网关上线再补名字/可搜号
+  scheduleTitleScrub(1_500, '启动')
+  scheduleTitleScrub(8_000, '启动重试')
 
   const deliverMod = createDeliver({
     getConfig,
@@ -777,6 +806,8 @@ export function createHub({
   function dispose() {
     if (disposed) return
     disposed = true
+    for (const timer of titleScrubTimers) clearTimeout(timer)
+    titleScrubTimers.clear()
     deliveryLifetime.abort(disposedError())
 
     stats.save(true)
