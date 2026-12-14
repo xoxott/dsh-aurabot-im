@@ -1,3 +1,4 @@
+import { isWechatServiceAccount } from '../../../../src/core/config/wechat-service-account.ts'
 import { normalizeContactUser, normalizeGuild } from './contact-fields.ts'
 import { registerIdentityRoutes } from './identity.ts'
 import {
@@ -38,9 +39,13 @@ export function registerPermissionRoutes({
     getFriendList: () => Promise<unknown[]>
   }) => {
     const cached = await cachedContactList(friendListKey(bot), async () => {
-      const friends = (await bot.getFriendList().catch(() => [])).map((user) =>
-        normalizeContactUser(user as never),
-      )
+      // wxbot 的 get_friend_list 本质是「通讯录」：已滤 gh_/部分系统号，
+      // 但仍会漏进 mphelper、公众号助手、银行客服等；面板选人时再滤一层。
+      const friends = (await bot.getFriendList().catch(() => []))
+        .map((user) => normalizeContactUser(user as never))
+        .filter(
+          (f) => !isWechatServiceAccount(f.id, f.account, f.wxid, f.alias, f.name, f.nick),
+        )
       return { ok: true, friends }
     })
     return Array.isArray(cached.friends) ? cached.friends : []

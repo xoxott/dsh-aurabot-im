@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerPermissionRoutes } from '../../packages/app/panel/system/permissions.ts'
 
+// 服务号/助手号不应出现在面板好友候选里
+
 function createHarness(bot) {
   const routes = new Map()
   const http = {
@@ -106,6 +108,30 @@ test('/permissions/friends：与 contacts 共享归一化逻辑，返回 resolve
   assert.equal(res.friends[1].resolved, true)
   assert.equal(res.friends[1].alias, 'chen_id')
   assert.equal(res.friends[1].wxid, 'wxid_c')
+})
+
+test('/permissions/contacts：过滤助手号/公众号/银行客服，不当事好友候选', async () => {
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => [
+      { id: '1', name: '真人', nick: '真人', raw: { nickname: '真人', wxid: 'wxid_real' } },
+      { id: '2', name: '2', nick: '', raw: { wxid: 'mphelper' } },
+      { id: '3', name: '3', nick: '', raw: { wxid: 'weixinguanhaozhushou' } },
+      { id: '4', name: '4', nick: '', raw: { wxid: 'cmb4008205555' } },
+      { id: '5', name: '乾坤', nick: '乾坤', raw: { nickname: '乾坤', wxid: 'gh_c7e6050a63bd' } },
+      { id: '6', name: '6', nick: '', raw: { wxid: 'nana986262' } },
+    ],
+    getGuildList: async () => [],
+  })
+  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(res.ok, true)
+  assert.deepEqual(
+    res.friends.map((f) => f.wxid || f.id),
+    ['wxid_real', 'nana986262'],
+  )
 })
 
 test('/permissions/contacts：短时间内重复请求应命中服务端缓存，不重复打适配器', async () => {
