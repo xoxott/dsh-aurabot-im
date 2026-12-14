@@ -200,7 +200,9 @@ export function createOutbox({
         if (error?.uncertain) {
           remove(item.id)
           dropped++
-          log?.warn?.(`补发结果不确定，丢弃避免重复：${item.note || item.chatId}`)
+          log?.warn?.(
+            `补发结果不确定，丢弃避免重复（可能已发出也可能没有）：${item.note || item.chatId}`,
+          )
           continue
         }
         if (!error?.transport) {

@@ -269,11 +269,15 @@ export function createOutbound(deps: OutboundDeps) {
         log.warn(`发到 ${chatId} 失败，且无法入队（${q.message}）：`, error.message)
       }
       bump('errors')
+      const definite = isDefiniteFailure(error)
       const detail = sensitive ? '敏感命令回执发送失败' : error.message
-      log.warn(`发到 ${chatId} 失败：`, detail)
-      settleOutbound(verdict, isDefiniteFailure(error) ? 'failed' : 'uncertain')
+      const ownerHint = definite
+        ? detail
+        : `发送结果不确定（可能已发出也可能没有），未重发以免重复：${detail}`
+      log.warn(`发到 ${chatId}${definite ? ' 失败' : ' 结果不确定'}：`, detail)
+      settleOutbound(verdict, definite ? 'failed' : 'uncertain')
       if (throwOnError) throw error
-      if (!quiet) failStore.getStore()?.push(detail)
+      if (!quiet) failStore.getStore()?.push(ownerHint)
       return null
     }
   }
@@ -412,7 +416,9 @@ export function createOutbound(deps: OutboundDeps) {
         await sendText(chatId, body, replyId, undefined, userId)
       } else {
         log.warn('语音发送结果不确定，不再改发文字：', error.message)
-        failStore.getStore()?.push(error.message)
+        failStore.getStore()?.push(
+          `语音发送结果不确定（可能已发出也可能没有），未改发文字以免重复：${error.message}`,
+        )
       }
       return false
     }
@@ -546,7 +552,12 @@ export function createOutbound(deps: OutboundDeps) {
     try {
       return (await sendSegments(chatId, [...head, ...nodes], '[结构化消息]', options)) ? nodes : []
     } catch (error) {
-      failStore.getStore()?.push(error.message)
+      const definite = isDefiniteFailure(error)
+      failStore.getStore()?.push(
+        definite
+          ? error.message
+          : `发送结果不确定（可能已发出也可能没有），未重发以免重复：${error.message}`,
+      )
       return []
     }
   }
@@ -597,11 +608,16 @@ export function createOutbound(deps: OutboundDeps) {
       if (isDisposed()) return null
       if (outputScope.getStore()?.replyToken?.superseded) return null
       bump('errors')
+      const definite = isDefiniteFailure(error)
       log.warn(
-        `${chatId}：发文件「${label}」失败${isDefiniteFailure(error) ? '' : '，发送结果不确定，不再重发'}：`,
+        `${chatId}：发文件「${label}」${definite ? '失败' : '结果不确定，不再重发以免重复'}：`,
         error.message,
       )
-      throw new Error(`发文件失败：${error.message}`)
+      throw new Error(
+        definite
+          ? `发文件失败：${error.message}`
+          : `发文件结果不确定（可能已发出也可能没有）：${error.message}`,
+      )
     }
   }
 
@@ -675,6 +691,9 @@ export function createOutbound(deps: OutboundDeps) {
     } catch (error) {
       if (!isDefiniteFailure(error)) {
         log.warn(`${chatId}：图片发送结果不确定，不再重发：`, error.message)
+        failStore.getStore()?.push(
+          `图片发送结果不确定（可能已发出也可能没有），未重发以免重复：${error.message}`,
+        )
         if (opts.strict) throw new Error('图片可能已经发出去了，但网关没确认：' + error.message)
       }
       if (opts.strict) throw error

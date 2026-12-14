@@ -815,7 +815,7 @@ export function apply(ctx, config) {
               return {
                 ok: false,
                 message:
-                  '出站治理没开成 broker 档，这句话送不出去（要主人把 outboundPolicy.tier 设为 broker）',
+                  '出站档位不是「门闸 + 代发」，这句话交不出去站排程。请主人在面板「插件主动推送策略」把纳管档位改成「门闸 + 代发」（或一键改成代发）。',
               }
             if (r.state === 'dropped')
               return {

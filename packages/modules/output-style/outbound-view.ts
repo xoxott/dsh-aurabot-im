@@ -1,15 +1,15 @@
 const TIER_VIEW = {
   pass: {
     label: '不纳管（旧行为直发）',
-    hint: '模块想发就发，只记录不拦截。刷完东西仍会直接私聊你。',
+    hint: '模块想发就发，只记录不拦截。刷完东西仍会直接私聊你。主动搭话 / 目的引擎想说话需要「门闸 + 代发」。',
   },
   gate: {
     label: '门闸（该不该说由引擎定）',
-    hint: '主动私聊主人要先过引擎判定；引擎说不发就不发，不会排队改约。',
+    hint: '主动私聊主人要先过引擎判定；引擎说不发就不发。主动搭话提交仍需「门闸 + 代发」才能代发。',
   },
   broker: {
     label: '门闸 + 代发（能改约）',
-    hint: '引擎可以压后再说；模块可用 api.proactive 提交由宿主统筹投递。',
+    hint: '引擎可以压后再说；主动搭话与模块可用 api.proactive 提交，由宿主统筹投递。',
   },
 }
 const SOURCE_STATE_VIEW = {
@@ -41,6 +41,8 @@ export function outboundPanelView(status: any) {
       sources: [],
       stats: [],
       ledger: [],
+      needsBroker: true,
+      uncertainCount: 0,
     }
   }
   const tierInfo = TIER_VIEW[status.tier] || TIER_VIEW.pass
@@ -65,16 +67,21 @@ export function outboundPanelView(status: any) {
   if (status.tier === 'pass') {
     headline = '尚未纳管'
     summary =
-      '当前档位是「不纳管」：刷抖音、逛小黑盒这类模块刷完仍会直接私聊你，不经过主动发言决策。想让它们守规矩，把档位改成「门闸」或「门闸 + 代发」。'
+      '当前档位是「不纳管」：刷抖音、逛小黑盒这类模块刷完仍会直接私聊你。主动搭话 / 目的引擎的「想说一句」需要改成「门闸 + 代发」才能交出去站排程；只想让模块守规矩可先改成「门闸」。'
     tone = 'warn'
   } else if (!sources.length) {
     headline = '没有可用的策略源'
     summary =
       '档位已经开了，但主动搭话和目的引擎都没启用，没有人来决定该不该说。先去把其中一个引擎打开。'
     tone = 'warn'
+  } else if (status.tier === 'gate' && status.managed) {
+    headline = '已纳管（门闸）'
+    summary =
+      '主动私聊主人会先过引擎判定；主动搭话要提交代发，还需把档位改成「门闸 + 代发」。'
+    tone = 'ok'
   } else if (status.managed) {
     headline = '已纳管'
-    summary = `主动私聊主人会先问「${POLICY_NAME_VIEW[status.activePolicy] || status.activePolicy || '引擎'}」的意见，它说此刻不适合开口就不发。`
+    summary = `主动私聊主人会先问「${POLICY_NAME_VIEW[status.activePolicy] || status.activePolicy || '引擎'}」的意见，它说此刻不适合开口就不发。主动搭话也可交给出站排程。`
     tone = 'ok'
   } else {
     const bad = sources.find((s) => s.state === 'error')
@@ -84,12 +91,16 @@ export function outboundPanelView(status: any) {
       : '档位已经开了，但策略源还没就绪，这期间主动私聊会被拦下而不是放行。'
     tone = 'bad'
   }
+  const uncertainCount = Number(status.ledger?.byState?.uncertain || 0)
   const stats = [
     ['经过判定', status.stats?.admitted ?? 0, '有主动发送请求进入判定的次数'],
     ['放行', status.stats?.allowed ?? 0, '最终允许发出的次数'],
     ['拦下', status.stats?.denied ?? 0, '被引擎否掉的次数'],
     ['未纳管放行', status.stats?.passThrough ?? 0, '不归治理范围、直接放行的次数'],
     ['账本待投递', status.ledger?.pending ?? 0, '已提交但还没发出去的'],
+    ...(uncertainCount > 0
+      ? [['结果未明', uncertainCount, '网关未确认成败；未重发以免重复，请对照聊天记录']]
+      : []),
   ].map(([label, value, hint]) => ({ label, value, hint }))
   const ledger = Object.entries<number>((status.ledger?.byState || {}) as Record<string, number>)
     .filter(([, n]) => n > 0)
@@ -99,6 +110,8 @@ export function outboundPanelView(status: any) {
     tone,
     headline,
     summary,
+    needsBroker: status.tier !== 'broker',
+    uncertainCount,
     tier: status.tier,
     tierLabel: tierInfo.label,
     tierHint: tierInfo.hint,

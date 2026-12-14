@@ -1131,6 +1131,9 @@ test('面板路由：/panel/outbound-policy 能读能写，且只认合法档位
   assert.equal(st.outbound.managed, false, '默认未纳管')
   assert.ok(st.outbound.ledger && typeof st.outbound.ledger.pending === 'number')
   assert.ok(st.outbound.sources && typeof st.outbound.sources === 'object')
+  assert.equal(st.view?.needsBroker, true)
+  assert.match(String(st.view?.summary || ''), /门闸 \+ 代发/)
+  assert.equal(st.view?.uncertainCount, 0)
 
   const gate = await call('/panel/outbound-policy', { tier: 'gate' })
   assert.equal(gate.ok, true)
@@ -1144,4 +1147,9 @@ test('面板路由：/panel/outbound-policy 能读能写，且只认合法档位
   const back = await call('/panel/outbound-policy', { tier: 'pass' })
   assert.equal(back.ok, true)
   assert.equal(back.outbound.tier, 'pass')
+
+  const broker = await call('/panel/outbound-policy', { tier: 'broker' })
+  assert.equal(broker.ok, true)
+  assert.equal(broker.outbound.tier, 'broker')
+  assert.equal(broker.view?.needsBroker, false)
 })

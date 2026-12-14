@@ -105,3 +105,14 @@ test('仅模块不显示旁听；不响应时开关紧跟模式，不改别的�
   find(label, (n) => n.props.title === title).props.onChange(true)
   assert.deepEqual(p.draft, { ...before, memory: { ...before.memory, passiveGroups: [gid] } })
 })
+test('仅模块隐藏 AI 聊天设置；改回允许 AI 聊天后重新出现', () => {
+  const p = fixture(),
+    gid = '30000003'
+  let tree = p.render('GroupOverrides')
+  assert.match(text(tree), /AI 聊天设置已隐藏/)
+  assert.ok(!nodes(tree).some((n) => n.props['aria-label'] === '群 ' + gid + ' 插话概率'))
+  find(tree, (n) => n.props.ariaLabel === '群 ' + gid + ' 响应模式').props.onChange('chat')
+  tree = p.render('GroupOverrides')
+  assert.ok(find(tree, (n) => n.props['aria-label'] === '群 ' + gid + ' 插话概率'))
+  assert.doesNotMatch(text(tree), /AI 聊天设置已隐藏/)
+})

@@ -59,6 +59,25 @@ export function OutboundPolicy({ toast }) {
       <div className="ab-muted ab-small" style={{ margin: '-4px 0 8px 2px' }}>
         {d.tierLabel}
       </div>
+      {d.needsBroker && d.tier !== 'broker' ? (
+        <div className="ab-note warn" style={{ marginBottom: 10 }}>
+          主动搭话 / 目的引擎要把「想说一句」交出去站排程，档位需是「门闸 + 代发」。
+          <button
+            type="button"
+            className="ab-btn sm"
+            style={{ marginLeft: 8 }}
+            disabled={busy === 'tier'}
+            onClick={() => save({ tier: 'broker' }, 'tier')()}
+          >
+            一键改成代发
+          </button>
+        </div>
+      ) : null}
+      {d.uncertainCount > 0 ? (
+        <div className="ab-note warn" style={{ marginBottom: 10 }}>
+          账本里有 {d.uncertainCount} 条「结果未明」：网关没确认成败，系统不会重发以免重复。请对照聊天记录确认对方是否收到。
+        </div>
+      ) : null}
       <Row label="谁来判该不该说" hint="自动 = 用当前就绪的那个引擎">
         <Select
           value={d.activeMode}

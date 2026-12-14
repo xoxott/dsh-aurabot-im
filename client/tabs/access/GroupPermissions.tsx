@@ -129,7 +129,7 @@ function GroupDetail({ gid, draft, setDraft, labels, titleOf }) {
       {mode !== 'chat' ? (
         <div className="ab-note">
           {mode === 'modules'
-            ? '群消息只交给模块；是否回应仍看各模块的开关、权限和时段。AI 聊天设置暂不生效。'
+            ? '群消息只交给模块；是否回应仍看各模块的开关、权限和时段。AI 聊天设置已隐藏，改成「允许 AI 聊天」后才会出现。'
             : '群消息不触发模块或 AI。' +
               (!draft.enabled
                 ? '总开关已关闭，旁听暂不记录。'
@@ -144,89 +144,91 @@ function GroupDetail({ gid, draft, setDraft, labels, titleOf }) {
           被 @、引用或叫名字时按规则回复，仍受总开关、暂停和次数限制。
         </p>
       )}
-      <details className="ab-access-section" open={mode === 'chat'}>
-        <summary>{mode === 'chat' ? 'AI 聊天设置' : 'AI 聊天设置（开启 AI 聊天后生效）'}</summary>
-        {[
-          ['proactiveEnabled', '没人叫时主动插话'],
-          ['engagedEnabled', '聊起来后继续回应'],
-        ].map(([key, label]) => (
-          <Row
-            key={key}
-            label={label}
-            hint={
-              key === 'proactiveEnabled'
-                ? '没人叫它时，是否偶尔加入话题。'
-                : '最近 3 分钟聊过，可以继续接话，不必每次 @。'
-            }
-          >
-            <Select
-              ariaLabel={'群 ' + gid + ' ' + label}
-              value={typeof o[key] === 'boolean' ? (o[key] ? 'on' : 'off') : ''}
-              options={[
-                { value: '', label: '使用群聊通用设置' },
-                { value: 'on', label: '开' },
-                { value: 'off', label: '关' },
-              ]}
-              onChange={(v) => change(key, v)}
-            />
-          </Row>
-        ))}
-        <div className="ab-muted ab-small" style={{ margin: '8px 0' }}>
-          {`接话规则：主动插话${proactive ? '开' : '关'}（基础 ${pct(chance)}%），继续回应${engaged ? '开' : '关'}。`}
-        </div>
-        {chance === 0 ? (
-          <div className="ab-note warn">
-            概率为 0，不会主动插话；想继续接话，可以单独打开「聊起来后继续回应」。
-          </div>
-        ) : null}
-        <details open>
-          <summary style={{ cursor: 'pointer', margin: '12px 0' }}>插话频率与次数</summary>
-          <Row label="主动插话概率" hint="留空使用通用概率；0 表示不主动插话。">
-            <input
-              className="ab-input sm"
-              aria-label={'群 ' + gid + ' 插话概率'}
-              type="number"
-              min={0}
-              max={100}
-              placeholder={String(pct(draft.group.interjectChance))}
-              value={o.interjectChance == null ? '' : pct(o.interjectChance)}
-              onChange={(e) => {
-                const next = { ...o }
-                if (e.target.value === '') delete next.interjectChance
-                else next.interjectChance = Math.max(0, Math.min(100, Number(e.target.value))) / 100
-                setDraft(setPath(draft, 'group.overrides', { ...overrides, [gid]: next }))
-              }}
-              data-empty={
-                (o.interjectChance == null ? '' : (pct(o.interjectChance) ?? '')) === '' ||
-                undefined
+      {mode === 'chat' ? (
+        <details className="ab-access-section" open>
+          <summary>AI 聊天设置</summary>
+          {[
+            ['proactiveEnabled', '没人叫时主动插话'],
+            ['engagedEnabled', '聊起来后继续回应'],
+          ].map(([key, label]) => (
+            <Row
+              key={key}
+              label={label}
+              hint={
+                key === 'proactiveEnabled'
+                  ? '没人叫它时，是否偶尔加入话题。'
+                  : '最近 3 分钟聊过，可以继续接话，不必每次 @。'
               }
-            />
-            <span className="ab-muted">%</span>
-          </Row>
-          <p className="ab-muted ab-small">
-            继续回应不使用主动插话概率，也不受主动插话间隔和每小时上限影响。
-          </p>
-          <p className="ab-muted ab-small">
-            {(() => {
-              const q = o.quietHours || draft.group.quietHours
-              return `不主动说话：${q[0] === q[1] ? '未设置' : q.map((v) => String(v).padStart(2, '0') + ':00').join('–')}；主动插话每小时最多 ${o.maxPerHour ?? draft.group.maxPerHour} 次；最多连续接话 ${o.engagedMax ?? draft.group.engagedMax} 次。`
-            })()}
-          </p>
-          <Btn
-            small
-            kind="ghost"
-            title="清除本群单独设置的接话规则；不改响应模式和旁听。"
-            disabled={!Object.keys(o).length}
-            onClick={() => {
-              const n = { ...overrides }
-              delete n[gid]
-              setDraft(setPath(draft, 'group.overrides', n))
-            }}
-          >
-            本群接话改用通用设置
-          </Btn>
+            >
+              <Select
+                ariaLabel={'群 ' + gid + ' ' + label}
+                value={typeof o[key] === 'boolean' ? (o[key] ? 'on' : 'off') : ''}
+                options={[
+                  { value: '', label: '使用群聊通用设置' },
+                  { value: 'on', label: '开' },
+                  { value: 'off', label: '关' },
+                ]}
+                onChange={(v) => change(key, v)}
+              />
+            </Row>
+          ))}
+          <div className="ab-muted ab-small" style={{ margin: '8px 0' }}>
+            {`接话规则：主动插话${proactive ? '开' : '关'}（基础 ${pct(chance)}%），继续回应${engaged ? '开' : '关'}。`}
+          </div>
+          {chance === 0 ? (
+            <div className="ab-note warn">
+              概率为 0，不会主动插话；想继续接话，可以单独打开「聊起来后继续回应」。
+            </div>
+          ) : null}
+          <details open>
+            <summary style={{ cursor: 'pointer', margin: '12px 0' }}>插话频率与次数</summary>
+            <Row label="主动插话概率" hint="留空使用通用概率；0 表示不主动插话。">
+              <input
+                className="ab-input sm"
+                aria-label={'群 ' + gid + ' 插话概率'}
+                type="number"
+                min={0}
+                max={100}
+                placeholder={String(pct(draft.group.interjectChance))}
+                value={o.interjectChance == null ? '' : pct(o.interjectChance)}
+                onChange={(e) => {
+                  const next = { ...o }
+                  if (e.target.value === '') delete next.interjectChance
+                  else next.interjectChance = Math.max(0, Math.min(100, Number(e.target.value))) / 100
+                  setDraft(setPath(draft, 'group.overrides', { ...overrides, [gid]: next }))
+                }}
+                data-empty={
+                  (o.interjectChance == null ? '' : (pct(o.interjectChance) ?? '')) === '' ||
+                  undefined
+                }
+              />
+              <span className="ab-muted">%</span>
+            </Row>
+            <p className="ab-muted ab-small">
+              继续回应不使用主动插话概率，也不受主动插话间隔和每小时上限影响。
+            </p>
+            <p className="ab-muted ab-small">
+              {(() => {
+                const q = o.quietHours || draft.group.quietHours
+                return `不主动说话：${q[0] === q[1] ? '未设置' : q.map((v) => String(v).padStart(2, '0') + ':00').join('–')}；主动插话每小时最多 ${o.maxPerHour ?? draft.group.maxPerHour} 次；最多连续接话 ${o.engagedMax ?? draft.group.engagedMax} 次。`
+              })()}
+            </p>
+            <Btn
+              small
+              kind="ghost"
+              title="清除本群单独设置的接话规则；不改响应模式和旁听。"
+              disabled={!Object.keys(o).length}
+              onClick={() => {
+                const n = { ...overrides }
+                delete n[gid]
+                setDraft(setPath(draft, 'group.overrides', n))
+              }}
+            >
+              本群接话改用通用设置
+            </Btn>
+          </details>
         </details>
-      </details>
+      ) : null}
     </div>
   )
 }
@@ -563,7 +565,7 @@ function GroupOverridesDetail({ gid, draft, setDraft, labels, titleOf, onSelect 
       {mode !== 'chat' ? (
         <div className="ab-note">
           {mode === 'modules'
-            ? '群消息只交给模块；是否回应仍看各模块的开关、权限和时段。AI 聊天设置暂不生效。'
+            ? '群消息只交给模块；是否回应仍看各模块的开关、权限和时段。AI 聊天设置已隐藏，改成「允许 AI 聊天」后才会出现。'
             : '群消息不触发模块或 AI。' +
               (!draft.enabled
                 ? '总开关已关闭，旁听暂不记录。'
@@ -578,88 +580,88 @@ function GroupOverridesDetail({ gid, draft, setDraft, labels, titleOf, onSelect 
           被 @、引用或叫名字时按规则回复，仍受总开关、暂停和次数限制。
         </p>
       )}
-      <details key={gid + ':' + mode} open>
-        <summary style={{ cursor: 'pointer', margin: '12px 0' }}>
-          {mode === 'chat' ? 'AI 聊天设置' : 'AI 聊天设置（开启 AI 聊天后生效）'}
-        </summary>
-        {[
-          ['proactiveEnabled', '没人叫时主动插话'],
-          ['engagedEnabled', '聊起来后继续回应'],
-        ].map(([key, label]) => (
-          <Row
-            key={key}
-            label={label}
-            hint={
-              key === 'proactiveEnabled'
-                ? '没人叫它时，是否偶尔加入话题。'
-                : '最近 3 分钟聊过，可以继续接话，不必每次 @。'
-            }
-          >
-            <Select
-              ariaLabel={'群 ' + gid + ' ' + label}
-              value={typeof o[key] === 'boolean' ? (o[key] ? 'on' : 'off') : ''}
-              options={[
-                { value: '', label: '使用群聊通用设置' },
-                { value: 'on', label: '开' },
-                { value: 'off', label: '关' },
-              ]}
-              onChange={(v) => change(key, v)}
-            />
-          </Row>
-        ))}
-        <div className="ab-muted ab-small">{`接话规则：主动插话${proactive ? '开' : '关'}（基础 ${pct(chance)}%），继续回应${engaged ? '开' : '关'}。`}</div>
-        {chance === 0 ? (
-          <div className="ab-note warn">
-            概率为 0，不会主动插话；想继续接话，可以单独打开「聊起来后继续回应」。
-          </div>
-        ) : null}
-        <details open>
-          <summary style={{ cursor: 'pointer', margin: '12px 0' }}>插话频率与次数</summary>
-          <Row label="主动插话概率" hint="留空使用通用概率；0 表示不主动插话。">
-            <input
-              className="ab-input sm"
-              aria-label={'群 ' + gid + ' 插话概率'}
-              type="number"
-              min={0}
-              max={100}
-              placeholder={String(pct(draft.group.interjectChance))}
-              value={o.interjectChance == null ? '' : pct(o.interjectChance)}
-              onChange={(e) => {
-                const next = { ...o }
-                if (e.target.value === '') delete next.interjectChance
-                else next.interjectChance = Math.max(0, Math.min(100, Number(e.target.value))) / 100
-                setDraft(setPath(draft, 'group.overrides', { ...overrides, [gid]: next }))
-              }}
-              data-empty={
-                (o.interjectChance == null ? '' : (pct(o.interjectChance) ?? '')) === '' || undefined
+      {mode === 'chat' ? (
+        <details key={gid + ':' + mode} open>
+          <summary style={{ cursor: 'pointer', margin: '12px 0' }}>AI 聊天设置</summary>
+          {[
+            ['proactiveEnabled', '没人叫时主动插话'],
+            ['engagedEnabled', '聊起来后继续回应'],
+          ].map(([key, label]) => (
+            <Row
+              key={key}
+              label={label}
+              hint={
+                key === 'proactiveEnabled'
+                  ? '没人叫它时，是否偶尔加入话题。'
+                  : '最近 3 分钟聊过，可以继续接话，不必每次 @。'
               }
-            />
-            <span className="ab-muted">%</span>
-          </Row>
-          <p className="ab-muted ab-small">
-            继续回应不使用主动插话概率，也不受主动插话间隔和每小时上限影响。
-          </p>
-          <p className="ab-muted ab-small">
-            {(() => {
-              const q = o.quietHours || draft.group.quietHours
-              return `不主动说话：${q[0] === q[1] ? '未设置' : q.map((v) => String(v).padStart(2, '0') + ':00').join('–')}；主动插话每小时最多 ${o.maxPerHour ?? draft.group.maxPerHour} 次；最多连续接话 ${o.engagedMax ?? draft.group.engagedMax} 次。`
-            })()}
-          </p>
-          <Btn
-            small
-            kind="ghost"
-            title="清除本群单独设置的接话规则；不改响应模式和旁听。"
-            disabled={!Object.keys(o).length}
-            onClick={() => {
-              const n = { ...overrides }
-              delete n[gid]
-              setDraft(setPath(draft, 'group.overrides', n))
-            }}
-          >
-            本群接话改用通用设置
-          </Btn>
+            >
+              <Select
+                ariaLabel={'群 ' + gid + ' ' + label}
+                value={typeof o[key] === 'boolean' ? (o[key] ? 'on' : 'off') : ''}
+                options={[
+                  { value: '', label: '使用群聊通用设置' },
+                  { value: 'on', label: '开' },
+                  { value: 'off', label: '关' },
+                ]}
+                onChange={(v) => change(key, v)}
+              />
+            </Row>
+          ))}
+          <div className="ab-muted ab-small">{`接话规则：主动插话${proactive ? '开' : '关'}（基础 ${pct(chance)}%），继续回应${engaged ? '开' : '关'}。`}</div>
+          {chance === 0 ? (
+            <div className="ab-note warn">
+              概率为 0，不会主动插话；想继续接话，可以单独打开「聊起来后继续回应」。
+            </div>
+          ) : null}
+          <details open>
+            <summary style={{ cursor: 'pointer', margin: '12px 0' }}>插话频率与次数</summary>
+            <Row label="主动插话概率" hint="留空使用通用概率；0 表示不主动插话。">
+              <input
+                className="ab-input sm"
+                aria-label={'群 ' + gid + ' 插话概率'}
+                type="number"
+                min={0}
+                max={100}
+                placeholder={String(pct(draft.group.interjectChance))}
+                value={o.interjectChance == null ? '' : pct(o.interjectChance)}
+                onChange={(e) => {
+                  const next = { ...o }
+                  if (e.target.value === '') delete next.interjectChance
+                  else next.interjectChance = Math.max(0, Math.min(100, Number(e.target.value))) / 100
+                  setDraft(setPath(draft, 'group.overrides', { ...overrides, [gid]: next }))
+                }}
+                data-empty={
+                  (o.interjectChance == null ? '' : (pct(o.interjectChance) ?? '')) === '' || undefined
+                }
+              />
+              <span className="ab-muted">%</span>
+            </Row>
+            <p className="ab-muted ab-small">
+              继续回应不使用主动插话概率，也不受主动插话间隔和每小时上限影响。
+            </p>
+            <p className="ab-muted ab-small">
+              {(() => {
+                const q = o.quietHours || draft.group.quietHours
+                return `不主动说话：${q[0] === q[1] ? '未设置' : q.map((v) => String(v).padStart(2, '0') + ':00').join('–')}；主动插话每小时最多 ${o.maxPerHour ?? draft.group.maxPerHour} 次；最多连续接话 ${o.engagedMax ?? draft.group.engagedMax} 次。`
+              })()}
+            </p>
+            <Btn
+              small
+              kind="ghost"
+              title="清除本群单独设置的接话规则；不改响应模式和旁听。"
+              disabled={!Object.keys(o).length}
+              onClick={() => {
+                const n = { ...overrides }
+                delete n[gid]
+                setDraft(setPath(draft, 'group.overrides', n))
+              }}
+            >
+              本群接话改用通用设置
+            </Btn>
+          </details>
         </details>
-      </details>
+      ) : null}
     </div>
   )
 }
