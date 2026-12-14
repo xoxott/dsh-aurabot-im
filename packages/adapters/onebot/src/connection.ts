@@ -34,6 +34,8 @@ export function createOneBotConnection(options: ConnectionOptions) {
   let verified = false
   let accountOnline = false
   let wrongAccount = ''
+  /** 粘性连接错误原因（如 401 令牌拒绝），重连期间不被 connecting/disconnected 覆盖 */
+  let stickyError = ''
   let login = { uin: '', nickname: '', wxid: '' }
   let pending: unknown[] = []
 
@@ -97,16 +99,38 @@ export function createOneBotConnection(options: ConnectionOptions) {
       const current = ++generation
       pending = []
       if (state === 'connected') {
+        stickyError = ''
         void verify(current).catch((error) => options.log.warn('处理登录事件失败', error))
-      } else {
+      } else if (state === 'connecting' || state === 'listening') {
+        // 正在重连/监听中不是新的一次离线事件，也不覆盖已有的认证报错
+        stopHealthPoll()
+      } else if (state === 'error') {
         stopHealthPoll()
         verified = false
         accountOnline = false
         login = { uin: '', nickname: '', wxid: '' }
-        const reason = [state, detail].filter(Boolean).join(': ')
-        bot.markOffline(reason || state)
-        // 从未上线过（如令牌 401）也要回写 reason，避免面板一直显示「正在连接」
-        options.onOffline(bot, reason || state)
+        const reason = detail || '连接出错'
+        stickyError = reason
+        bot.markOffline(reason)
+        options.onOffline(bot, reason)
+      } else {
+        stopHealthPoll()
+        const wasOnline = verified && accountOnline
+        verified = false
+        accountOnline = false
+        login = { uin: '', nickname: '', wxid: '' }
+        if (state === 'stopped') {
+          const reason = wrongAccount ? '网关登录账号不匹配' : stickyError || detail || 'stopped'
+          bot.markOffline(reason)
+          if (wasOnline || wrongAccount) options.onOffline(bot, reason)
+        } else if (stickyError) {
+          // 紧随 401 之后的 close/disconnected 保留原认证原因，不反复覆盖
+          bot.markOffline(stickyError)
+        } else {
+          const reason = [state, detail].filter(Boolean).join(': ') || state
+          bot.markOffline(reason)
+          if (wasOnline) options.onOffline(bot, reason)
+        }
       }
       options.onState(state, detail)
     },

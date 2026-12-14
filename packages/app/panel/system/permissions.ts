@@ -1,4 +1,4 @@
-import { displayName } from '../../../../src/core/config/display-name.ts'
+import { normalizeContactUser, normalizeGuild } from './contact-fields.ts'
 import { registerIdentityRoutes } from './identity.ts'
 import {
   privatePermissionCatalog,
@@ -162,35 +162,8 @@ export function registerPermissionRoutes({
         // 方便界面对"还没有名字"的条目做区分标注。
         // name 是"备注优先、其次昵称"的最终显示名；
         // remark/nick 分开给出，界面上可以同时展示。
-        friends: friends.map((u) => {
-          const raw = (u.raw || {}) as {
-            wxid?: unknown
-            alias?: unknown
-            remark?: unknown
-            nickname?: unknown
-          }
-          // 必须读 raw：适配器 name 在未解析时会回退成数字 ID，不能当「已解析」
-          const remark = String(raw.remark ?? '').trim()
-          const nick = String(raw.nickname ?? u.nick ?? '').trim()
-          const resolved = Boolean(remark || nick)
-          return {
-            id: u.id,
-            wxid: String(raw.wxid ?? ''),
-            alias: String(raw.alias ?? ''),
-            name: displayName(remark, nick, u.id),
-            remark: remark && remark !== nick ? remark : '',
-            nick,
-            resolved,
-          }
-        }),
-        groups: guilds.map((g) => ({
-          id: g.id,
-          wxid: String((g.raw as { wxid?: unknown } | undefined)?.wxid ?? ''),
-          name: g.name || g.id,
-          remark: '',
-          nick: g.name || '',
-          resolved: Boolean(g.name && g.name !== g.id && !g.name.includes('@chatroom')),
-        })),
+        friends: friends.map((u) => normalizeContactUser(u)),
+        groups: guilds.map((g) => normalizeGuild(g)),
       }
     } catch (error) {
       return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }
@@ -203,17 +176,7 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择要读取好友的机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      const friends = (await bot.getFriendList()).map((user) => {
-        const raw = (user.raw || {}) as { remark?: unknown; nickname?: unknown }
-        const remark = String(raw.remark ?? '').trim()
-        const nick = String(raw.nickname ?? user.nick ?? '').trim()
-        const resolved = Boolean(remark || nick)
-        return {
-          id: user.id,
-          name: resolved ? displayName(remark, nick, user.id) : user.id,
-          resolved,
-        }
-      })
+      const friends = (await bot.getFriendList()).map((user) => normalizeContactUser(user))
       return { ok: true, platform: bot.platform, botId: bot.id, friends }
     } catch (error) {
       return { ok: false, message: '读取好友失败：' + (error.message || String(error)) }

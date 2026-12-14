@@ -8,7 +8,7 @@ export interface AdapterConnect {
   /** 扫码登录：面板对该路由发 start / status / cancel，扫码成功后由服务端创建实例 */
   scan?: {
     path: string
-    /** 二维码上方显示的平台名，例如「手机 QQ」 */
+    /** 二维码上方显示的客户端名称，例如「移动端扫码」 */
     provider: string
     /** 允许改为手动填写凭据 */
     manual?: boolean
@@ -28,7 +28,7 @@ export interface AdapterConnect {
     platformAliases?: Record<string, string[]>
   }
   /**
-   * 同一个协议能接的聊天网络（如 OneBot 接 QQ / 微信）。
+   * 同一个协议可接入的多个聊天网络（由适配器自行声明网络列表）。
    * 向导按网络列出入口，选中后把 field 设为 value、再填入 preset；列表也用它认出实例属于哪个网络。
    */
   networks?: {

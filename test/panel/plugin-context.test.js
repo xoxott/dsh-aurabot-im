@@ -172,3 +172,30 @@ test('ctx.command 只认字符串签名：v1 对象写法明确报错', async ()
   assert.deepEqual(pipeline.order(), ['command', 'llm'])
   assert.equal((await pipeline.dispatch({ content: '/local' })).by, 'command')
 })
+
+test('forked 作用域下读 root/app 与 provide 不触发 Cordis without inject 报错', async () => {
+  const provided = new Map()
+  const services = {
+    provide(name, impl) {
+      provided.set(name, impl)
+      return () => provided.delete(name)
+    },
+    get: (name) => provided.get(name) ?? null,
+    has: (name) => provided.has(name),
+    require: (name) => provided.get(name),
+    names: () => [...provided.keys()],
+  }
+  const api = {
+    id: 'voice-test',
+    log: { info() {}, warn() {}, error() {}, debug() {} },
+    onDispose: () => () => {},
+    settings: () => ({ mode: 'local' }),
+    config: () => ({ voice: { enabled: true } }),
+  }
+  const ctx = createPluginContext(api, { services })
+  const scoped = ctx.platform('onebot')
+  assert.equal(scoped.root.config.voice.enabled, true)
+  assert.equal(scoped.app.config.voice.enabled, true)
+  assert.doesNotThrow(() => scoped.provide('tts-test', { speak: () => 'ok' }))
+  assert.equal(provided.has('tts-test'), true)
+})

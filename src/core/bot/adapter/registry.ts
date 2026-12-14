@@ -61,7 +61,7 @@ export class AdapterRegistry {
   private readonly entries = new Map<string, Entry>()
   private readonly connecting = new Map<
     symbol,
-    { instance: string; platform: string; signal: AbortSignal }
+    { instance: string; platform: string; signal: AbortSignal; reason?: string }
   >()
   private readonly failures = new Map<string, ConnectionInfo>()
   private lifetime = new AbortController()
@@ -194,10 +194,18 @@ export class AdapterRegistry {
         wrapBot && ((bot, spec) => wrapBot(bot, spec, instanceIdentity ? instance : undefined)),
       active: () => !signal.aborted,
       statusChanged: (reason) => {
-        if (!entry) return
+        const clean = reason ? redact(reason).slice(0, 400) : undefined
+        if (!entry) {
+          const pending = this.connecting.get(attempt)
+          if (pending) {
+            pending.reason = clean
+            this.changed()
+          }
+          return
+        }
         announce()
         refreshProfile()
-        entry.reason = reason ? redact(reason).slice(0, 400) : undefined
+        entry.reason = clean
         this.changed()
       },
     })
@@ -289,8 +297,7 @@ export class AdapterRegistry {
   connections(): ConnectionInfo[] {
     const online = [...this.entries.values()].map(({ instance, platform, bot, reason }) => {
       const user = bot.user
-      const raw = (user?.raw || {}) as { wxid?: unknown; alias?: unknown }
-      const account = String(raw.alias || raw.wxid || '').trim()
+      const account = String(user?.account || '').trim()
       const selfId = String(bot.selfId || '')
       return {
         nickname: user?.nick || user?.name,
@@ -307,12 +314,13 @@ export class AdapterRegistry {
     })
     const pending = [...this.connecting.values()]
       .filter((row) => !row.signal.aborted)
-      .map(({ instance, platform }) => ({
+      .map(({ instance, platform, reason }) => ({
         instance,
         platform,
         id: '',
         selfId: '',
-        status: 'connecting',
+        status: reason ? 'error' : 'connecting',
+        ...(reason && { reason }),
       }))
     return [...online, ...pending, ...this.failures.values()]
   }

@@ -1,19 +1,108 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { registerPermissionRoutes } from '../../packages/app/panel/system/permissions.ts'
 
-const source = readFileSync(
-  new URL('../../packages/app/panel/system/permissions.ts', import.meta.url),
-  'utf8',
-)
+function createHarness(bot) {
+  const routes = new Map()
+  const http = {
+    route(path, fn) {
+      routes.set(path, fn)
+    },
+    query(req) {
+      return req.query || {}
+    },
+    readBody: async (req) => req.body || {},
+  }
+  const directory = {
+    list: () => ({ rows: [], more: false }),
+    relabel: async () => {},
+    edit: async () => {},
+    remove: async () => {},
+  }
+  registerPermissionRoutes({
+    http,
+    logger: { recent: () => [] },
+    pipeline: { list: () => [] },
+    getConfig: () => ({}),
+    setConfig: () => {},
+    bots: {
+      get: (id, platform) => (bot && bot.id === id && bot.platform === platform ? bot : undefined),
+      list: () => (bot ? [bot] : []),
+    },
+    directory,
+  })
+  return (path, query = {}) => routes.get(path)({ method: 'GET', query })
+}
 
-test('联系人接口：resolved 必须看 raw.remark/nickname，不能看回退成 ID 的 name', () => {
-  assert.match(source, /raw\.remark/, '应从 raw 读备注')
-  assert.match(source, /raw\.nickname/, '应从 raw 读昵称')
-  assert.match(source, /resolved = Boolean\(remark \|\| nick\)/, '未解析时 resolved 为 false')
-  assert.doesNotMatch(
-    source,
-    /resolved: Boolean\(u\.name \|\| u\.nick\)/,
-    '不要用可能是数字 ID 的 name 判定已解析',
-  )
+test('/permissions/contacts：未解析好友标记 resolved=false，已解析好友带出 remark/nick/wxid/alias', async () => {
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => [
+      // 适配器回退成数字 ID，raw 里没有 remark/nickname
+      { id: '111222', name: '111222', nick: '', raw: { user_id: 111222, wxid: 'wxid_raw' } },
+      // 有备注 + 昵称 + 微信号
+      {
+        id: '333444',
+        name: '老王',
+        nick: '王哥',
+        raw: { user_id: 333444, remark: '老王', nickname: '王哥', wxid: 'wxid_w', alias: 'wang88' },
+      },
+      // 非 OneBot 适配器：raw 为空但 name 是真实姓名
+      { id: '555666', name: 'Alice', nick: '', raw: {} },
+    ],
+    getGuildList: async () => [
+      { id: '777', name: '12345@chatroom', raw: {} },
+      { id: '888', name: '研发群', raw: {} },
+    ],
+  })
+
+  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(res.ok, true)
+  assert.equal(res.friends.length, 3)
+
+  assert.equal(res.friends[0].resolved, false)
+  assert.equal(res.friends[0].name, '111222')
+  assert.equal(res.friends[0].wxid, 'wxid_raw')
+
+  assert.equal(res.friends[1].resolved, true)
+  assert.equal(res.friends[1].name, '老王')
+  assert.equal(res.friends[1].remark, '老王')
+  assert.equal(res.friends[1].nick, '王哥')
+  assert.equal(res.friends[1].alias, 'wang88')
+
+  assert.equal(res.friends[2].resolved, true)
+  assert.equal(res.friends[2].name, 'Alice')
+
+  assert.equal(res.groups[0].resolved, false)
+  assert.equal(res.groups[1].resolved, true)
+  assert.equal(res.groups[1].name, '研发群')
+})
+
+test('/permissions/friends：与 contacts 共享归一化逻辑，返回 resolved/wxid/alias', async () => {
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => [
+      { id: '111222', name: '111222', nick: '', raw: { wxid: 'wxid_u' } },
+      {
+        id: '333444',
+        name: '小陈',
+        nick: '小陈',
+        raw: { nickname: '小陈', wxid: 'wxid_c', alias: 'chen_id' },
+      },
+    ],
+    getGuildList: async () => [],
+  })
+
+  const res = await call('/permissions/friends', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(res.ok, true)
+  assert.equal(res.friends[0].resolved, false)
+  assert.equal(res.friends[1].resolved, true)
+  assert.equal(res.friends[1].alias, 'chen_id')
+  assert.equal(res.friends[1].wxid, 'wxid_c')
 })

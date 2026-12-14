@@ -529,3 +529,30 @@ test('配置：旧配置没有 mode 按正向；反向字段有默认值；面�
   assert.equal(fields.wsToken.when, undefined)
   assert.equal(fields.httpUrl.visibleWhen, 'httpEnabled')
 })
+
+test('正向 WS：访问令牌被拒（401）时保留认证失败原因，不被重连状态覆盖', async () => {
+  const mock = await startMockOneBot({ selfId: BOT, token: 'correct-token' })
+  const h = connect(() => ({
+    wsUrl: mock.wsUrl,
+    wsToken: 'wrong-token',
+    httpUrl: '',
+    httpToken: '',
+  }))
+  try {
+    h.conn.client.start()
+    assert.ok(
+      await until(() => h.offline.some((r) => /访问令牌被拒绝/.test(String(r))), 5000),
+      '401 拒绝时应立即回报认证失败原因',
+    )
+    // 等一轮 disconnected -> connecting 重连尝试，确认原因不被冲掉
+    await sleep(350)
+    assert.match(h.conn.bot.lastErrorMessage, /访问令牌被拒绝/)
+    assert.ok(
+      h.offline.every((r) => /访问令牌被拒绝/.test(String(r))),
+      '重连期间的 disconnected/connecting 不应把原因改成 connecting/disconnected',
+    )
+  } finally {
+    h.conn.client.stop()
+    await mock.close()
+  }
+})

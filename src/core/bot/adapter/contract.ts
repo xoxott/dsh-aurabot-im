@@ -38,7 +38,13 @@ export async function startAdapter(
   let online = false
   let closed = false
   const statusChanged = (reason?: string) => {
-    if (closed || !bot || runtime.signal?.aborted || registry.get(bot.id, platform) !== bot) return
+    if (closed || runtime.signal?.aborted) return
+    if (!bot) {
+      // connect() 尚未首次上线时的连接期报错（如 401 令牌拒绝），透传给注册表展示
+      if (reason !== undefined) options.statusChanged?.(reason)
+      return
+    }
+    if (registry.get(bot.id, platform) !== bot) return
     const next = bot.status === 'online'
     if (online !== next) {
       online = next

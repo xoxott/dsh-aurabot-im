@@ -47,6 +47,8 @@ export interface User {
   id: string
   name?: string
   nick?: string
+  /** 平台对外展示账号（如用户名、微信号等），面板优先于内部数字 ID 展示 */
+  account?: string
   avatar?: string
   isBot?: boolean
   raw?: unknown

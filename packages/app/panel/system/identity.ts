@@ -4,6 +4,7 @@ import type {
   SubjectKind,
 } from '../../../../src/core/store/identity.ts'
 import type { BotLike } from '../../../../src/types/adapter/bot.ts'
+import { bareIdName, normalizeContactUser, normalizeGuild } from './contact-fields.ts'
 
 const kinds = new Set<SubjectKind>(['user', 'group', 'private', 'channel'])
 const text = (input: unknown, max: number) =>
@@ -26,9 +27,6 @@ function keyOf(body): SubjectKey {
   return { platform, botId, kind: body.kind, id }
 }
 
-/** 名字是否还只是裸 ID（早期 OneBot 把哈希写进了 name） */
-const bareIdName = (name: string | undefined, id: string) => !name || name === id
-
 type Label = { name?: string; nickname?: string; account?: string }
 
 export function registerIdentityRoutes(
@@ -37,8 +35,30 @@ export function registerIdentityRoutes(
   bots?: { get(id: string, platform?: string): BotLike | undefined; list(): BotLike[] },
 ) {
   const friendCache = new Map<string, { at: number; byId: Map<string, Label> }>()
+  const guildCache = new Map<string, { at: number; byId: Map<string, Label> }>()
   // 同一进程内每个主体只写一次 SQLite，避免面板 3.5s 轮询反复 relabel
   const relabelOnce = new Set<string>()
+
+  async function guildLabels(platform: string, botId: string): Promise<Map<string, Label>> {
+    const key = platform + '\0' + botId
+    const hit = guildCache.get(key)
+    if (hit && Date.now() - hit.at < 60_000) return hit.byId
+    const byId = new Map<string, Label>()
+    const bot = bots?.get(botId, platform)
+    if (bot?.status === 'online') {
+      try {
+        const guilds = await bot.getGuildList()
+        for (const g of guilds) {
+          const item = normalizeGuild(g)
+          if (item.resolved) byId.set(item.id, { name: item.name })
+        }
+      } catch {
+        // 群列表暂不可用时保留目录原值
+      }
+    }
+    guildCache.set(key, { at: Date.now(), byId })
+    return byId
+  }
 
   async function labelsFor(platform: string, botId: string): Promise<Map<string, Label>> {
     const key = platform + '\0' + botId
@@ -50,22 +70,14 @@ export function registerIdentityRoutes(
       try {
         const friends = await bot.getFriendList()
         for (const u of friends) {
-          const raw = (u.raw || {}) as {
-            wxid?: unknown
-            alias?: unknown
-            remark?: unknown
-            nickname?: unknown
-          }
-          const account = String(raw.alias || raw.wxid || '').trim()
-          // 主名只取备注/昵称；裸 ID 不算已解析，避免把哈希写进目录
-          const primary = String(raw.remark || raw.nickname || u.nick || '').trim()
-          const name = primary && primary !== String(u.id) ? primary : ''
-          const nickname = String(raw.nickname || u.nick || '').trim()
-          if (name || account)
-            byId.set(String(u.id), {
+          const item = normalizeContactUser(u)
+          const name = item.resolved ? item.name : ''
+          const nickname = item.nick
+          if (name || item.account)
+            byId.set(item.id, {
               ...(name ? { name } : {}),
               ...(nickname && nickname !== name ? { nickname } : {}),
-              ...(account ? { account } : {}),
+              ...(item.account ? { account: item.account } : {}),
             })
         }
       } catch {
@@ -74,18 +86,13 @@ export function registerIdentityRoutes(
       if (bot.selfId) {
         try {
           const self = await bot.getSelf()
-          const raw = (self.raw || {}) as {
-            wxid?: unknown
-            alias?: unknown
-            nickname?: unknown
-          }
-          const account = String(raw.alias || raw.wxid || '').trim()
-          const name = String(self.name || self.nick || raw.nickname || '').trim()
-          const clean = name && name !== String(bot.selfId) ? name : ''
-          byId.set(String(bot.selfId), {
-            ...(clean ? { name: clean } : {}),
-            ...(account ? { account } : {}),
-          })
+          const item = normalizeContactUser({ ...self, id: String(bot.selfId) })
+          const name = item.resolved ? item.name : ''
+          if (name || item.account)
+            byId.set(String(bot.selfId), {
+              ...(name ? { name } : {}),
+              ...(item.account ? { account: item.account } : {}),
+            })
         } catch {
           // getSelf 失败就跳过机器人自身那一行
         }
@@ -117,23 +124,6 @@ export function registerIdentityRoutes(
       const bucket = groups.get(key) || []
       bucket.push(row)
       groups.set(key, bucket)
-    }
-
-    async function guildLabels(platform: string, botId: string): Promise<Map<string, Label>> {
-      const byId = new Map<string, Label>()
-      const bot = bots?.get(botId, platform)
-      if (bot?.status !== 'online') return byId
-      try {
-        const guilds = await bot.getGuildList()
-        for (const g of guilds) {
-          const name = String(g.name || '').trim()
-          const clean = name && name !== String(g.id) && !name.includes('@chatroom') ? name : ''
-          if (clean) byId.set(String(g.id), { name: clean })
-        }
-      } catch {
-        // 群列表暂不可用时保留目录原值
-      }
-      return byId
     }
 
     const enriched = await Promise.all(

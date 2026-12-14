@@ -1085,7 +1085,9 @@ export function createModules({
         (rec) => rec.moduleId === id && rec.key !== id,
       )
       if (runningInstance || instancesOf(id).length) {
-        await reload(id).catch(() => {})
+        await reload(id).catch((error) => {
+          log.warn(`配置变更后重载模块「${id}」失败：${error?.message || error}`)
+        })
         continue
       }
       const previous = beforeExt[id]
@@ -1105,7 +1107,9 @@ export function createModules({
         (!running || canRunWithSettings(running, isObj(next) ? next : {}))
       )
         continue
-      await reload(id).catch(() => {})
+      await reload(id).catch((error) => {
+        log.warn(`配置变更后重载模块「${id}」失败：${error?.message || error}`)
+      })
     }
     probes.refresh()
   }
