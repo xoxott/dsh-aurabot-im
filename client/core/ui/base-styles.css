@@ -343,6 +343,15 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-deep:#9cc4f5;--ab-sea:#6
 .ab-fold{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;font:inherit;text-align:left;cursor:pointer}
 .ab-fold:hover{color:var(--ab-text)}
 .ab-fold-arrow{width:12px;display:inline-block;flex:0 0 12px}
+.ab-fold-body{margin-top:12px;display:flex;flex-direction:column;gap:0}
+.ab-note+.ab-note{margin-top:10px}
+.ab-fold-body>.ab-note{margin-top:10px}
+.ab-fold-body>.ab-note:first-child{margin-top:0}
+.ab-fold-body>.ab-row+.ab-note,
+.ab-fold-body>.ab-flex+.ab-note,
+.ab-fold-body>.ab-muted+.ab-note{margin-top:10px}
+.ab-fold-body>.ab-note+.ab-row{margin-top:4px}
+.ab-fold-sub>.ab-card+.ab-card{margin-top:12px}
 /* token 用量面板：指标卡 + 小标签 + 数字右对齐，别糊成一坨 */
 .ab-plugin-markdown{min-width:0;overflow-x:auto;overflow-wrap:anywhere}
 .ab-plugin-markdown>:first-child{margin-top:0}
@@ -543,8 +552,10 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-shadow:0 1px 2px rgba(0,
 /* 卡片内「更多设置（N 项）」子折叠卡：视觉上弱化一层，避免与父卡重复的实底边框 */
 .ab-fold-sub{background:transparent;border-style:dashed;box-shadow:none;margin-top:14px;padding:14px 16px}
 .ab-card>.ab-note{margin-top:12px}
+.ab-card>.ab-note+.ab-note{margin-top:10px}
 .ab-card>.ab-preference-rows+.ab-note{margin-top:14px}
 .ab-card>.ab-note+.ab-fold-sub{margin-top:14px}
+.ab-card>.ab-card+.ab-card{margin-top:12px}
 .ab-card:has(>.ab-fold-heading+.ab-row)>.ab-fold-heading,
 .ab-card:has(>.ab-fold-heading+.ab-preference-rows)>.ab-fold-heading,
 .ab-card:has(>.ab-fold-heading+.ab-note)>.ab-fold-heading,
@@ -582,12 +593,17 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-shadow:0 1px 2px rgba(0,
 .ab-secret-control > .ab-input { min-width: 0; flex: 1 1 auto; }
 .ab-secret-control > .ab-secret-toggle { display: inline-grid; place-items: center; flex: none; padding: 5px; }
 
-/* 窄屏：下拉与选项都别撑破视口，选项允许换行 */
+/* 窄屏：下拉与选项都别撑破视口，选项允许换行；折叠区提示块拉开间距 */
 @media (max-width:640px){
 	.ab-sel{min-width:0;width:100%}
 	.ab-sel-pop{max-width:calc(100vw - 16px);box-sizing:border-box}
 	.ab-sel-opt{white-space:normal;overflow-wrap:anywhere}
 	.ab-sel-search{width:100%}
+	.ab-note+.ab-note{margin-top:12px}
+	.ab-fold-body>.ab-note{margin-top:12px}
+	.ab-fold-body>.ab-note:first-child{margin-top:0}
+	.ab-fold-sub>.ab-card+.ab-card,.ab-card>.ab-card+.ab-card{margin-top:14px}
+	.ab-fold-sub{padding:12px 12px}
 }
 
 /* 正文里的普通链接（没有自带类名的 <a>）：主题色 + 浅下划线，单色主题下也认得出是链接 */

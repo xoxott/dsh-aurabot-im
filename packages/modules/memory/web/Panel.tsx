@@ -605,7 +605,7 @@ function MemoryPage({ st, draft, setDraft, toast }) {
                     checked={(draft.memory.vector?.mode === 'remote' ? 'remote' : 'local') === v}
                     onChange={() => setDraft(setPath(draft, 'memory.vector.mode', v))}
                   />
-                  <span>{v === 'local' ? '本地模型（离线，推荐）' : '在线服务（自己配'}</span>
+                  <span>{v === 'local' ? '本地模型（离线，推荐）' : '在线服务（自己配）'}</span>
                 </label>
               ))}
             </div>

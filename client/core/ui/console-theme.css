@@ -252,6 +252,11 @@
   .ab-root .ab-chat-settings .ab-grp-row>.ab-row>.ab-ctl,.ab-root .ab-card .ab-row>.ab-ctl{width:100%;flex:none;align-self:stretch;justify-content:flex-start}
   .ab-root .ab-card .ab-row .ab-setting-actions{width:100%;justify-content:space-between}
   .ab-root .ab-card>.ab-flex>.ab-setting-actions{width:auto;margin-left:auto;flex:none}
+  .ab-root .ab-note+.ab-note{margin-top:12px}
+  .ab-root .ab-fold-body>.ab-note{margin-top:12px}
+  .ab-root .ab-fold-body>.ab-note:first-child{margin-top:0}
+  .ab-root .ab-fold-sub>.ab-card+.ab-card,.ab-root .ab-card>.ab-card+.ab-card{margin-top:14px}
+  .ab-root .ab-grid{gap:16px}
 }
 
 .ab-root .ab-brand{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.04em}

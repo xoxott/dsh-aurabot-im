@@ -290,6 +290,18 @@
 }
 
 @media (max-width: 760px) {
+  .ab-memory-panel .ab-fold-body > .ab-note + .ab-note {
+    margin-top: 12px;
+  }
+  .ab-memory-panel .ab-fold-sub > .ab-card + .ab-card {
+    margin-top: 14px;
+  }
+  .ab-memory-panel .ab-row > .ab-ctl > .ab-flex:has(input[type='radio']) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+  }
   .ab-memory-tabs {
     margin-block-end: 10px;
   }

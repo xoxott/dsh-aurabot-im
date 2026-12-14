@@ -1197,7 +1197,7 @@ function Fold({ title, summary = null, icon, children, defaultOpen = true, right
         open={open}
         toggle={() => setOpen((v) => !v)}
       />
-      {open ? <div style={{ marginTop: 12 }}>{children}</div> : null}
+      {open ? <div className="ab-fold-body">{children}</div> : null}
     </div>
   )
 }
