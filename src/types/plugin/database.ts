@@ -19,7 +19,7 @@ interface IdentityKey {
 }
 interface IdentityAccess {
   list(
-    table: 'users' | 'channels',
+    table: 'users' | 'channels' | 'private',
     platform: string,
     botId: string,
     query: string,

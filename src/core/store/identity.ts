@@ -401,16 +401,23 @@ export function createIdentityDirectory(
       return authority(scope, message)
     },
     list(
-      table: 'users' | 'channels',
+      table: 'users' | 'channels' | 'private',
       platform: string,
       botId: string,
       query: string,
       limit: number,
       offset: number,
     ) {
+      // users=账号；channels=群/频道；private=私聊会话（与用户同级登记，但不是「群」）
+      const kindOk = (kind: string) =>
+        table === 'users'
+          ? kind === 'user'
+          : table === 'private'
+            ? kind === 'private'
+            : kind === 'group' || kind === 'channel'
       const matches = [...rows.values()].filter(
         (r) =>
-          (r.kind === 'user') === (table === 'users') &&
+          kindOk(r.kind) &&
           (!platform || r.platform === platform) &&
           (!botId || r.botId === botId) &&
           (!query || [r.id, r.name, r.alias].some((v) => v.includes(query))),

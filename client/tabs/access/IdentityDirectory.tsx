@@ -381,18 +381,27 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
   const totalHint = data?.total != null ? `共 ${data.total} 条` : data?.more ? '还有更多' : ''
   const pageIndex = Math.floor(offset / pageSize) + 1
 
+  const addKind = table === 'users' ? 'user' : table === 'private' ? 'private' : 'group'
+  const emptyHint =
+    table === 'users'
+      ? '还没有用户记录。收到私聊/群消息后会自动登记；也可手动添加。'
+      : table === 'private'
+        ? '这里是私聊会话档（进入私聊所需等级），不是用户账号。名字会尽量从好友通讯录补全。'
+        : '这里只列群与频道。私聊会话请切到「私聊会话」；用户账号请切到「用户」。'
+
   return (
     <div className="ab-access-page">
       <Card
         title="平台权限"
-        desc="收到消息时自动登记用户和频道，并维护 0–5 身份等级。功能授权请到「私聊用户 / 群聊」。"
+        desc="用户=账号等级；群与频道=进群门槛；私聊会话=私聊通道等级。功能开关请到「私聊用户 / 群聊」。"
       >
         <div className="ab-identity-toolbar">
           <Seg
             value={table}
             options={[
               { value: 'users', label: '用户' },
-              { value: 'channels', label: '频道' },
+              { value: 'channels', label: '群与频道' },
+              { value: 'private', label: '私聊会话' },
             ]}
             onChange={(next) => {
               setData(null)
@@ -413,9 +422,7 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
           />
           <Btn
             kind="primary"
-            onClick={() =>
-              setEditor({ existing: false, value: empty(table === 'users' ? 'user' : 'group') })
-            }
+            onClick={() => setEditor({ existing: false, value: empty(addKind) })}
           >
             添加
           </Btn>
@@ -423,7 +430,7 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
         {error ? <p role="alert">{error}</p> : null}
         <div className="ab-access-list" style={{ marginTop: 10, maxHeight: 'min(70vh, 560px)' }}>
           {!data && loading ? <p className="ab-muted">读取中…</p> : null}
-          {data && !data.rows.length ? <p className="ab-muted">没有匹配的记录</p> : null}
+          {data && !data.rows.length ? <p className="ab-muted">{emptyHint}</p> : null}
           {(data?.rows ?? []).map((row: Entry) => {
             const primary = String(row.name || '')
               .split(' · ')[0]

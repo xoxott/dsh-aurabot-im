@@ -55,7 +55,9 @@ test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
   assert.match(directory, /用户 ID|idFieldLabel/, '字段应叫用户/群 ID，不叫平台 ID')
   assert.doesNotMatch(directory, /label="平台 ID"/, '不要再用「平台 ID」做选人标签')
   assert.match(directory, /loadContacts|contacts-cache/, '通讯录应走共享缓存')
-  assert.match(directory, /身份等级/, '文案应说明是等级而非功能授权')
+  assert.match(directory, /身份等级|用户=账号等级/, '文案应说明是等级而非功能授权')
+  assert.match(directory, /群与频道/, '频道页应与私聊会话分开')
+  assert.match(directory, /私聊会话/, '应有独立的私聊会话分类')
   assert.match(directory, /第 \$\{pageIndex\} 页|上一页/, '分页控件')
 })
 

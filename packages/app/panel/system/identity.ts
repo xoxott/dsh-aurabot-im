@@ -106,7 +106,8 @@ export function registerIdentityRoutes(
   http.route('/panel/identities', async (req) => {
     if (req.method !== 'GET') return { ok: false, message: '请使用 GET 查询' }
     const q = http.query(req)
-    const table = q.table === 'channels' ? 'channels' : 'users'
+    const table =
+      q.table === 'channels' ? 'channels' : q.table === 'private' ? 'private' : 'users'
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(q.limit)) || 30))
     const offset = Math.max(0, Math.trunc(Number(q.offset)) || 0)
     const listed = directory.list(
@@ -130,11 +131,14 @@ export function registerIdentityRoutes(
     const enriched = await Promise.all(
       [...groups.entries()].map(async ([key, rows]) => {
         const [platform, botId] = key.split('\0')
+        // 用户/私聊会话用好友名；群与频道用群名
         const labels =
-          table === 'users' ? await labelsFor(platform, botId) : await guildLabels(platform, botId)
+          table === 'channels'
+            ? await guildLabels(platform, botId)
+            : await labelsFor(platform, botId)
         return rows.map((row) => {
           const label = labels.get(row.id)
-          if (!label) return table === 'users' ? { ...row, account: '' } : row
+          if (!label) return table === 'channels' ? row : { ...row, account: '' }
           const sk = table + '\0' + row.platform + '\0' + row.botId + '\0' + row.id
           if (
             (bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name)) &&
@@ -159,7 +163,7 @@ export function registerIdentityRoutes(
                 ? label.name || row.name
                 : row.name,
             nickname: row.nickname || label.nickname || '',
-            ...(table === 'users' ? { account: label.account || '' } : {}),
+            ...(table === 'channels' ? {} : { account: label.account || '' }),
           }
         })
       }),
