@@ -1,4 +1,7 @@
-import { isWechatServiceAccount } from '../../../../src/core/config/wechat-service-account.ts'
+import {
+  isAutoFilledWechatId,
+  isWechatServiceAccount,
+} from '../../../../src/core/config/wechat-service-account.ts'
 import { normalizeContactUser, normalizeGuild } from './contact-fields.ts'
 import { registerIdentityRoutes } from './identity.ts'
 import {
@@ -22,12 +25,15 @@ export function registerPermissionRoutes({
   // 还有未解析昵称时用更短 TTL，方便下次打开继续补名。
   const CONTACT_LIST_TTL_MS = 120_000
   const CONTACT_LIST_TTL_PENDING_MS = 45_000
-  const FRIEND_LOOKUP_BATCH = 16
+  // 自定义微信号不进 wxbot filler，面板侧多查一批；优先占满名额。
+  const FRIEND_LOOKUP_BATCH = 24
   const FRIEND_LOOKUP_CONCURRENCY = 4
   const contactListCache = new Map<
     string,
     { at: number; ttl: number; payload: Record<string, unknown> }
   >()
+  /** 已点查仍无昵称：降低优先级，把名额让给还没试过的自定义微信号 */
+  const friendLookupTried = new Map<string, number>()
   const cachedContactList = async (
     key: string,
     build: () => Promise<Record<string, unknown> & { ttl?: number }>,
@@ -54,6 +60,17 @@ export function registerPermissionRoutes({
     name?: string
     nick?: string
   }) => isWechatServiceAccount(f.id, f.account, f.wxid, f.alias, f.name, f.nick)
+  const contactAccountOf = (f: { wxid?: string; alias?: string; account?: string; id: string }) =>
+    String(f.wxid || f.alias || f.account || '').trim()
+  const isCustomWechatFriend = (f: {
+    wxid?: string
+    alias?: string
+    account?: string
+    id: string
+  }) => {
+    const account = contactAccountOf(f)
+    return Boolean(account) && !isAutoFilledWechatId(account)
+  }
   const mapPool = async <T>(items: T[], limit: number, worker: (item: T) => Promise<void>) => {
     let index = 0
     const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -64,26 +81,58 @@ export function registerPermissionRoutes({
     })
     await Promise.all(runners)
   }
+  const lookupKeysFor = (f: {
+    id: string
+    wxid?: string
+    alias?: string
+    account?: string
+  }) => {
+    const keys = [String(f.id)]
+    for (const extra of [f.account, f.wxid, f.alias]) {
+      const value = String(extra || '').trim()
+      if (value && !keys.includes(value)) keys.push(value)
+    }
+    return keys
+  }
   const enrichUnresolvedFriends = async (
-    bot: { getUser?: (id: string) => Promise<unknown> },
+    bot: { platform: string; id: string; getUser?: (id: string) => Promise<unknown> },
     friends: ReturnType<typeof normalizeContactUser>[],
   ) => {
     if (typeof bot.getUser !== 'function') return friends
-    const missing = friends.filter((f) => !f.resolved).slice(0, FRIEND_LOOKUP_BATCH)
+    const triedKey = (id: string) => bot.platform + ':' + bot.id + ':' + id
+    const missing = friends
+      .filter((f) => !f.resolved)
+      .sort((a, b) => {
+        // 1) 自定义微信号优先（filler 永远不会补它们）
+        const ac = isCustomWechatFriend(a) ? 0 : 1
+        const bc = isCustomWechatFriend(b) ? 0 : 1
+        if (ac !== bc) return ac - bc
+        // 2) 还没点查过的优先，避免每次都卡在同一批空昵称上
+        const at = friendLookupTried.get(triedKey(a.id)) || 0
+        const bt = friendLookupTried.get(triedKey(b.id)) || 0
+        return at - bt
+      })
+      .slice(0, FRIEND_LOOKUP_BATCH)
     if (!missing.length) return friends
     const byId = new Map(friends.map((f) => [f.id, f]))
     await mapPool(missing, FRIEND_LOOKUP_CONCURRENCY, async (f) => {
-      try {
-        const user = await bot.getUser!(f.id)
-        const next = normalizeContactUser({ ...(user as object), id: f.id } as never)
-        if (isServiceFriend(next)) {
-          byId.delete(f.id)
-          return
+      friendLookupTried.set(triedKey(f.id), Date.now())
+      let best = f
+      for (const key of lookupKeysFor(f)) {
+        try {
+          const user = await bot.getUser!(key)
+          const next = normalizeContactUser({ ...(user as object), id: f.id } as never)
+          if (isServiceFriend(next)) {
+            byId.delete(f.id)
+            return
+          }
+          best = next
+          if (next.resolved) break
+        } catch {
+          // 换下一个 key 再试
         }
-        if (next.resolved || (next.account && next.account !== next.id)) byId.set(f.id, next)
-      } catch {
-        // 单个查不到就保持原样，不影响整表
       }
+      if (best.resolved || (best.account && best.account !== best.id)) byId.set(f.id, best)
     })
     return [...byId.values()]
   }

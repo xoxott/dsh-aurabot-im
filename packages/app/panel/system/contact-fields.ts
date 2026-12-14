@@ -53,7 +53,7 @@ export function normalizeContactUser(u: User): NormalizedContact {
   const nick = rawNick || fallbackName
   const resolved = Boolean(remark || nick)
   // 昵称还没补上时：优先露出微信号/wxid，避免列表只剩「数字ID（名字未解析）」
-  // （自定义微信号不是 wxid_*，wxbot 后台 filler 本来就不会去查它们）
+  // 自定义微信号不是 wxid_*：依赖面板 getUser 点查（见 permissions.enrichUnresolvedFriends）
   const unresolvedLabel = account && account !== id ? account : id
   return {
     id,

@@ -127,6 +127,9 @@ test('/permissions/contacts：过滤助手号/公众号/银行客服，不当事
       { id: '4', name: '4', nick: '', raw: { wxid: 'cmb4008205555' } },
       { id: '5', name: '乾坤', nick: '乾坤', raw: { nickname: '乾坤', wxid: 'gh_c7e6050a63bd' } },
       { id: '6', name: '6', nick: '', raw: { wxid: 'nana986262' } },
+      { id: '7', name: '7', nick: '', raw: { wxid: 'pingan95511' } },
+      { id: '8', name: '8', nick: '', raw: { wxid: '95588' } },
+      { id: '9', name: '9', nick: '', raw: { wxid: 'desk@openim' } },
     ],
     getGuildList: async () => [],
   })
@@ -167,6 +170,50 @@ test('/permissions/contacts：缺昵称时 getUser 点查补名，已解析排�
   assert.equal(res.friends[0].id, '20', '已有昵称的应排在前面')
   assert.equal(res.friends[1].resolved, true)
   assert.equal(res.friends[1].name, '娜娜')
+})
+
+test('/permissions/contacts：自定义微信号优先点查，数字 id 空昵称时可退回用 wxid 再查', async () => {
+  const looked = []
+  let customStarted = false
+  let wxidStartedAfterCustom = false
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => [
+      { id: '1', name: '1', nick: '', raw: { wxid: 'wxid_pending' } },
+      { id: '2', name: '2', nick: '', raw: { wxid: 'nana986262', alias: 'nana986262' } },
+    ],
+    getUser: async (id) => {
+      looked.push(String(id))
+      if (id === '2' || id === 'nana986262') customStarted = true
+      if (id === '1' && customStarted) wxidStartedAfterCustom = true
+      if (id === '2') {
+        // 模拟数字 id 反查拿不到昵称
+        return { id: '2', name: '2', nick: '', raw: { wxid: 'nana986262', alias: 'nana986262' } }
+      }
+      if (id === 'nana986262') {
+        return {
+          id: '2',
+          name: '娜娜',
+          nick: '娜娜',
+          raw: { nickname: '娜娜', wxid: 'nana986262', alias: 'nana986262' },
+        }
+      }
+      // 让 wxid_* 稍慢，方便观察自定义号是否先进入点查
+      await new Promise((r) => setTimeout(r, 20))
+      return { id: String(id), name: String(id), nick: '', raw: { wxid: 'wxid_pending' } }
+    },
+    getGuildList: async () => [],
+  })
+  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(res.ok, true)
+  assert.ok(looked.includes('nana986262'), '数字 id 无昵称时应再用 wxid 点查')
+  assert.ok(wxidStartedAfterCustom || looked[0] === '2', '自定义微信号应优先进入点查')
+  const custom = res.friends.find((f) => f.id === '2')
+  assert.equal(custom?.resolved, true)
+  assert.equal(custom?.name, '娜娜')
 })
 
 test('/permissions/contacts：短时间内重复请求应命中服务端缓存，不重复打适配器', async () => {
