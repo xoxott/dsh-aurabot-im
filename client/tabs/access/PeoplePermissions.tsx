@@ -2,6 +2,7 @@ import React, { Fragment, useEffect, useRef, useState } from '../../core/ui/reac
 import { get } from '../../core/api/api.ts'
 import { isChatId, ownerIds } from '../../core/ui/format.ts'
 import { modOn } from '../../core/nav.ts'
+import { confirmAction } from '../../core/ui/dialog.ts'
 import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
 import { usePermissionSave } from './permission-save.ts'
@@ -194,6 +195,30 @@ export function PrivatePermissions({ st, toast, reload }) {
       setView('detail')
     }
   }
+  /** 从私聊白名单与全部功能/命令授权里移除此人 */
+  const clearPrivate = async (userId: string) => {
+    const target = String(userId)
+    if (!isChatId(target) || owners.has(target)) return
+    const label = names.get(target) || target
+    if (!(await confirmAction(`清除「${label}」的全部私聊授权？关闭私聊并撤销已开的功能和命令。`)))
+      return
+    const changes: Record<string, boolean> = { chat: false }
+    for (const item of permissions) {
+      if (item.key && item.key !== 'chat') changes[item.key] = false
+    }
+    for (const [key, list] of Object.entries(cfg.capabilityAllow || {})) {
+      if (Array.isArray(list) && list.map(String).includes(target)) changes[key] = false
+    }
+    for (const [key, list] of Object.entries(cfg.commandAllow || {})) {
+      if (Array.isArray(list) && list.map(String).includes(target)) changes[key] = false
+    }
+    if (await apply(target, 'private', changes)) {
+      if (selected === target) {
+        setSelected('')
+        setView('list')
+      }
+    }
+  }
   const batchTokens = batchText.split(/[\s,，;；、]+/).filter(Boolean)
   const batchValid: string[] = batchTokens.filter(isChatId)
   const batchUnique = [...new Set(batchValid)]
@@ -309,7 +334,17 @@ export function PrivatePermissions({ st, toast, reload }) {
               <Btn small kind="ghost" disabled={busy} onClick={() => addPrivate(userId)}>
                 授权
               </Btn>
-            ) : null}
+            ) : (
+              <Btn
+                small
+                kind="ghost"
+                disabled={busy}
+                title="清除全部私聊授权"
+                onClick={() => clearPrivate(userId)}
+              >
+                清除
+              </Btn>
+            )}
           </div>
         ))}
         {!entries.length ? (
@@ -516,6 +551,17 @@ export function PrivatePermissions({ st, toast, reload }) {
           <Row label="清理记忆">
             <PersonMemoryReset key={id} qq={id} toast={toast} />
           </Row>
+        </section>
+      ) : null}
+      {ids.includes(id) || open ? (
+        <section className="ab-access-section ab-access-danger">
+          <h4>清除授权</h4>
+          <p className="ab-muted ab-small" style={{ margin: '0 0 8px' }}>
+            从私聊白名单移除，并撤销此人已开的功能和命令授权。
+          </p>
+          <Btn kind="ghost" disabled={busy} onClick={() => clearPrivate(id)}>
+            清除全部授权
+          </Btn>
         </section>
       ) : null}
     </Card>
