@@ -23,10 +23,7 @@ function PersonaMemory({ toast }) {
   }
   return (
     <div className="ab-pm">
-      <div
-        className="ab-pm-head ab-flex"
-        style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}
-      >
+      <div className="ab-pm-head">
         <Seg
           value={page}
           onChange={setPage}
@@ -273,56 +270,57 @@ function PersonaWall({ toast }) {
               ? p.hasRelations
               : p.hasInsights)),
   )
+  const filterActive = Boolean(group || tag || status)
   return (
     <div className={cx('ab-pm-split', selected && 'open')}>
       <div className="ab-pm-list">
-        <div
-          className="ab-pm-search"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}
-        >
+        <div className="ab-pm-search">
           <input
-            className="ab-input"
-            style={{ flex: '1 1 140px', minWidth: 0 }}
+            className="ab-input ab-pm-search-q"
             placeholder={`在 ${list.length} 个人里找`}
             aria-label="搜索人物"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {[
-            [group, setGroup, '所有群', groups],
-            [tag, setTag, '所有标签', tags.map((x) => [x, x])],
-            [
-              status,
-              setStatus,
-              '所有状态',
+          <div className={cx('ab-pm-filters', filterActive && 'on')}>
+            {[
+              [group, setGroup, '所有群', groups],
+              [tag, setTag, '所有标签', tags.map((x) => [x, x])],
               [
-                ['owner', '主人'],
-                ['active', '最近 7 天活跃'],
-                ['relations', '有人物关系'],
-                ['insights', '有相处经验'],
+                status,
+                setStatus,
+                '所有状态',
+                [
+                  ['owner', '主人'],
+                  ['active', '最近 7 天活跃'],
+                  ['relations', '有人物关系'],
+                  ['insights', '有相处经验'],
+                ],
               ],
-            ],
-          ].map(([value, set, label, options]) => (
-            <Select
-              key={label}
-              ariaLabel={label}
-              value={value}
-              onChange={set}
-              options={[
-                { value: '', label },
-                ...options.map(([v, text]) => ({ value: v, label: text })),
-              ]}
-            />
-          ))}
+            ].map(([value, set, label, options]) => (
+              <Select
+                key={label}
+                ariaLabel={label}
+                value={value}
+                onChange={set}
+                options={[
+                  { value: '', label },
+                  ...options.map(([v, text]) => ({ value: v, label: text })),
+                ]}
+              />
+            ))}
+          </div>
           {unnamed ? (
-            <Btn
-              small
-              disabled={backfilling}
-              title="向平台查询这些人的昵称，替换掉只显示账号的名字"
-              onClick={backfill}
-            >
-              {backfilling ? '正在补全…' : `补全 ${unnamed} 个昵称`}
-            </Btn>
+            <div className="ab-pm-backfill">
+              <Btn
+                small
+                disabled={backfilling}
+                title="向平台查询这些人的昵称，替换掉只显示账号的名字"
+                onClick={backfill}
+              >
+                {backfilling ? '正在补全…' : `补全 ${unnamed} 个昵称`}
+              </Btn>
+            </div>
           ) : null}
         </div>
         <div className="ab-pm-rows">
@@ -630,29 +628,33 @@ function PersonaDetail({ qq, toast, back, onChanged }) {
         <Btn small kind="ghost" onClick={back}>
           ← 返回名单
         </Btn>
+        <span className="ab-pm-back-name">{personName(p)}</span>
       </div>
       <div className="ab-pm-hero">
         <PersonFace p={p} big />
         <div className="body">
-          <div className="ab-flex">
-            <h3>{personName(p)}</h3>
-            {p.isOwner ? <span className="ab-pm-own">主人</span> : null}
-            <span
-              className={cx(
-                'ab-aff-pill',
-                affinityScore < 0 && 'neg',
-                affinityScore >= 75 && 'high',
-              )}
-            >
-              {`好感度 ${affinityScore} · ${p.affinityLabel || '友善'}`}
-            </span>
-            <div className="ab-spacer" />
-            <Btn small kind="ghost" onClick={rebuild}>
-              重写
-            </Btn>
-            <Btn small onClick={() => setEditing(!editing)}>
-              {editing ? '收起' : '编辑'}
-            </Btn>
+          <div className="ab-pm-hero-top">
+            <div className="ab-pm-hero-who">
+              <h3>{personName(p)}</h3>
+              {p.isOwner ? <span className="ab-pm-own">主人</span> : null}
+              <span
+                className={cx(
+                  'ab-aff-pill',
+                  affinityScore < 0 && 'neg',
+                  affinityScore >= 75 && 'high',
+                )}
+              >
+                {`好感度 ${affinityScore} · ${p.affinityLabel || '友善'}`}
+              </span>
+            </div>
+            <div className="ab-pm-hero-acts">
+              <Btn small kind="ghost" onClick={rebuild}>
+                重写
+              </Btn>
+              <Btn small onClick={() => setEditing(!editing)}>
+                {editing ? '收起' : '编辑'}
+              </Btn>
+            </div>
           </div>
           <div className="meta">
             {qq + ' · ' + (p.lastActive ? memoryDate(p.lastActive) + ' 来过' : '最近没来过')}
@@ -693,9 +695,9 @@ function PersonaDetail({ qq, toast, back, onChanged }) {
           <span>90</span>
           <span>100</span>
         </div>
-        <div className="ab-flex" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+        <div className="ab-aff-edit">
           <input
-            className="ab-input sm"
+            className="ab-input sm ab-aff-score"
             type="number"
             min={-100}
             max={100}
@@ -706,8 +708,7 @@ function PersonaDetail({ qq, toast, back, onChanged }) {
             onChange={(e) => setAffScore(e.target.value)}
           />
           <input
-            className="ab-input"
-            style={{ flex: '1 1 160px', minWidth: 0 }}
+            className="ab-input ab-aff-reason-input"
             placeholder="调整原因（可选）"
             aria-label="好感度调整原因"
             value={affReason}
@@ -1436,6 +1437,14 @@ function PersonaTimeline({ toast }) {
   )
 }
 
+function recallWhereLabel(where) {
+  const raw = String(where || '')
+  const kind = raw.startsWith('group:') ? '群' : raw.startsWith('private:') ? '私聊' : ''
+  const rest = raw.replace(/^(private|group):/, '')
+  const id = rest.split('#')[0] || rest
+  return kind ? `${kind} ${id}` : rest || '未知会话'
+}
+
 function RecallLog() {
   const [list, setList] = useState(null)
   const load = () => getCached('/memory/recalls?limit=10').then((r) => setList(r.list || []))
@@ -1445,7 +1454,7 @@ function RecallLog() {
   return (
     <Card
       title="最近想起了什么"
-      desc="每次回复前ta会按对方说的话翻记忆。这里能看到最近几次想起了哪几条、是因为哪几个词想起来的；想不起来的那次也会列出来。"
+      desc="每次回复前会按对方刚说的话翻一遍记忆。下面按时间列出最近几次：触发句、有没有想起、因为哪些词命中。"
       right={
         <Btn
           small
@@ -1464,39 +1473,42 @@ function RecallLog() {
       ) : list.length === 0 ? (
         <Empty icon="🫧" text="还没有记录（重启后从头记）。" />
       ) : (
-        <div className="ab-list">
-          {list.slice(0, 10).map((r, i) => (
-            <div key={i} className="ab-li">
-              <div className="meta">
-                {timeAgo(r.at)}
-                <br />
-                <span className="ab-small">
-                  {String(r.where || '')
-                    .replace(/^private:/, '私聊 ')
-                    .replace(/^group:/, '群 ')}
-                </span>
-              </div>
-              <div className="body">
-                <div className="ab-muted ab-small">
-                  {'「' + r.query.slice(0, 60) + (r.query.length > 60 ? '…' : '') + '」'}
-                </div>
-                {r.hits.length ? (
-                  r.hits.map((x) => (
-                    <div key={x.id} style={{ marginTop: 3 }}>
-                      {'· ' + x.text}
-                      <span className="ab-muted ab-small">
-                        {'  ← ' + (x.why.join('、') || '—') + ' · ' + x.score}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="ab-muted" style={{ marginTop: 3 }}>
-                    这次什么都没想起来
-                  </div>
+        <div className="ab-recall-log">
+          {list.slice(0, 10).map((r, i) => {
+            const hits = r.hits || []
+            const missed = !hits.length
+            const q = String(r.query || '')
+            return (
+              <article key={i} className={cx('ab-recall-item', missed && 'miss')}>
+                <header className="ab-recall-head">
+                  <span className={cx('ab-recall-badge', missed ? 'miss' : 'hit')}>
+                    {missed ? '没想起' : `想起 ${hits.length}`}
+                  </span>
+                  <span className="ab-recall-meta">
+                    <time dateTime={r.at ? new Date(r.at).toISOString() : undefined}>
+                      {timeAgo(r.at)}
+                    </time>
+                    <span aria-hidden="true">·</span>
+                    <span title={String(r.where || '')}>{recallWhereLabel(r.where)}</span>
+                  </span>
+                </header>
+                <p className="ab-recall-query">{'「' + q.slice(0, 80) + (q.length > 80 ? '…' : '') + '」'}</p>
+                {missed ? null : (
+                  <ul className="ab-recall-hits">
+                    {hits.map((x) => (
+                      <li key={x.id}>
+                        <span className="ab-recall-hit-text">{x.text}</span>
+                        <span className="ab-recall-hit-why">
+                          {(x.why || []).join('、') || '—'}
+                          {x.score != null ? ` · ${x.score}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-            </div>
-          ))}
+              </article>
+            )
+          })}
         </div>
       )}
     </Card>

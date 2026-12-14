@@ -66,7 +66,7 @@ test('人物墙的群、标签、状态筛选保留全部选项和筛选功能',
     { qq: '10002', name: '朋友', isOwner: false, groups: [], tags: [], notes: 0 },
   ]
   const wall = () => render(panel.PersonaWall, { toast() {} })
-  const filters = () => wall().children[0].children[0].children[1]
+  const filters = () => wall().children[0].children[0].children[1].children.flat()
   assert.deepEqual(
     Array.from(filters(), (f) => f.props.ariaLabel),
     ['所有群', '所有标签', '所有状态'],
@@ -106,7 +106,12 @@ test('自定义筛选可用键盘选择、离开后收起', () => {
   // 选项少时展开后仍是按钮，不出现搜索框
   const control = (node) => node.children.find((child) => child?.props?.role === 'combobox')
   const key = (node, name) =>
-    control(node).props.onKeyDown({ key: name, nativeEvent: {}, preventDefault() {} })
+    control(node).props.onKeyDown({
+      key: name,
+      nativeEvent: {},
+      preventDefault() {},
+      stopPropagation() {},
+    })
   assert.equal(control(tree).type, 'button')
   assert.equal(control(tree).props['aria-label'], '所有状态')
   key(tree, 'ArrowDown')
