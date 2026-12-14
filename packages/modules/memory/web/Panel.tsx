@@ -7,6 +7,7 @@ import { setPath, timeAgo } from '../../../../client/core/ui/format.ts'
 import {
   MEMORY_PAGE_SIZE,
   SOURCE,
+  memoryBodyText,
   memoryCapacity,
   memoryEnded,
   resizeMemoryCapacity,
@@ -1315,7 +1316,7 @@ function MemoryRow({
           </span>
         </div>
         <div className="body">
-          <s>{(m.aboutName ? '[' + m.aboutName + '] ' : '') + m.text}</s>
+          <s>{(m.aboutName ? '[' + m.aboutName + '] ' : '') + memoryBodyText(m)}</s>
           {m.supersededText ? (
             <div className="ab-muted ab-small">{'→ 现在是：' + m.supersededText}</div>
           ) : null}
@@ -1351,7 +1352,7 @@ function MemoryRow({
       ) : (
         <div className="body">
           {m.aboutName ? <b>{'[' + m.aboutName + '] '}</b> : null}
-          {m.displayText || m.text}
+          {memoryBodyText(m)}
           {m.validityText ? <div className="ab-muted ab-small">{m.validityText}</div> : null}
           {m.importance >= 0.8 ? <span title="很重要">{' ★'}</span> : null}
         </div>

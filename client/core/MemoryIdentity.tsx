@@ -74,6 +74,24 @@ const gistLevel = (g) =>
 
 const memoryEnded = (m) => Boolean(m.invalidAt || (m.validUntil && m.validUntil <= Date.now()))
 
+/**
+ * 列表里会单独标 [aboutName]，但每日整理常把「温（1186774797）」写进正文开头。
+ * 展示时去掉与 about / aboutName 重复的主语前缀，避免 [温] 温（1186774797）叠两遍。
+ */
+const memoryBodyText = (m) => {
+  let text = String(m?.displayText || m?.text || '')
+  const name = String(m?.aboutName || '').trim()
+  const id = String(m?.about || '').trim()
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (name) {
+    const idPart = id ? `(?:\\s*[（(]\\s*${esc(id)}\\s*[）)])?` : ''
+    text = text.replace(new RegExp(`^${esc(name)}${idPart}\\s*`), '')
+  } else if (id) {
+    text = text.replace(new RegExp(`^(?:${esc(id)}\\s*|[（(]\\s*${esc(id)}\\s*[）)]\\s*)`), '')
+  }
+  return text
+}
+
 const FACES = ['#4d7fc4', '#3e9c8f', '#8a6fc0', '#c07a4d', '#c05f7e', '#5f8f4e']
 
 const faceColor = (qq) =>
@@ -104,6 +122,7 @@ export {
   gistSource,
   gistLevel,
   memoryEnded,
+  memoryBodyText,
   FACES,
   faceColor,
   PersonFace,
