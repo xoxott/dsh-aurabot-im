@@ -48,6 +48,36 @@ function idFieldLabel(kind: Kind) {
   return '频道 ID'
 }
 
+/** 用户等级 vs 进群/私聊门槛：选项文案不能混用 */
+function levelOptionLabel(kind: Kind, n: number) {
+  if (kind === 'user') {
+    if (n === 0) return '0 · 封禁'
+    if (n <= 3) return `${n} · 普通`
+    if (n === 4) return '4 · 管理员（需私聊绑定）'
+    return '5 · 拥有者（需私聊绑定）'
+  }
+  if (n === 0) return kind === 'private' ? '0 · 关闭私聊' : '0 · 关闭入口'
+  return `${n} · 需用户 ≥ ${n}`
+}
+
+function levelSelectOptions(kind: Kind, botId: string, owner?: boolean, effective?: number) {
+  const levels =
+    kind !== 'user' ? [0, 1, 2, 3, 4, 5] : botId ? [0, 1, 2, 3] : [0]
+  return [
+    {
+      value: '',
+      label: owner
+        ? effective === 4
+          ? '管理员 · 4'
+          : '拥有者 · 5'
+        : kind === 'user'
+          ? '默认（1 · 普通）'
+          : '默认（需用户 ≥ 1）',
+    },
+    ...levels.map((n) => ({ value: String(n), label: levelOptionLabel(kind, n) })),
+  ]
+}
+
 function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
   const [value, setValue] = useState(() => {
     const base = { ...(initial as Entry) }
@@ -263,7 +293,9 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
         hint={
           value.kind === 'user'
             ? '0 封禁；1–3 普通；4/5 需私聊绑定。实例留空时封禁覆盖该平台全部实例。'
-            : '0 关闭频道；1–5 为进入所需的最低用户等级。'
+            : value.kind === 'private'
+              ? '0 关闭私聊；1–5 表示对方用户等级至少要达到该值才能进入。'
+              : '0 关闭入口；1–5 表示用户等级至少要达到该值才能进入群/频道。'
         }
       >
         <Select
@@ -271,23 +303,7 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
           value={value.level == null ? '' : String(value.level)}
           disabled={value.owner}
           onChange={(level) => set('level', level === '' ? null : Number(level))}
-          options={[
-            {
-              value: '',
-              label: value.owner ? (value.effective === 4 ? '管理员 · 4' : '拥有者 · 5') : '默认（1）',
-            },
-            ...(value.kind !== 'user' ? [0, 1, 2, 3, 4, 5] : value.botId ? [0, 1, 2, 3] : [0]).map(
-              (n) => ({
-                value: String(n),
-                label:
-                  n === 0
-                    ? '0 · 封禁'
-                    : n <= 3
-                      ? String(n) + ' · 普通'
-                      : String(n),
-              }),
-            ),
-          ]}
+          options={levelSelectOptions(value.kind, value.botId, value.owner, value.effective)}
         />
       </Field>
       {error ? <p role="alert">{error}</p> : null}
@@ -474,9 +490,15 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
               ? row.effective === 4
                 ? '管理员 · 4'
                 : '拥有者 · 5'
-              : row.effective === 0
-                ? '已封禁'
-                : '等级 ' + row.effective
+              : row.kind === 'user'
+                ? row.effective === 0
+                  ? '已封禁'
+                  : '等级 ' + row.effective
+                : row.effective === 0
+                  ? row.kind === 'private'
+                    ? '私聊已关'
+                    : '入口已关'
+                  : '门槛 ≥ ' + row.effective
             return (
               <div className="ab-identity-row" key={key}>
                 <div className="ab-identity-row-main">

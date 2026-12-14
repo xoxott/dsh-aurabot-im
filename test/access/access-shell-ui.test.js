@@ -63,6 +63,12 @@ test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
   assert.match(directory, />\s*移除\s*</, '移除按钮在列表行')
   assert.doesNotMatch(directory, /移除记录/, '不要把移除藏在编辑弹窗里')
   assert.match(directory, /名字未解析/, '裸 ID 应标明未解析')
+  assert.match(directory, /levelOptionLabel|需用户 ≥|关闭私聊|关闭入口/, '进群/私聊门槛文案应区别于用户等级')
+  assert.doesNotMatch(
+    directory,
+    /kind !== 'user'[\s\S]*?0 · 封禁[\s\S]*?普通/,
+    '非用户对象不要复用「封禁/普通」选项文案',
+  )
 })
 
 test('白名单/黑名单：添加面板与名单分页', () => {
