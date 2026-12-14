@@ -3,8 +3,13 @@ import { get, post } from '../../core/api/api.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { Btn, Card, ContactPicker, Modal, Seg, Select } from '../../core/ui/ui.ts'
 import { loadContacts, peekContacts } from './contacts-cache.ts'
+import {
+  levelBadgeLabel,
+  levelSelectOptions,
+  type SubjectKind,
+} from './identity-levels.ts'
 
-type Kind = 'user' | 'group' | 'channel' | 'private'
+type Kind = SubjectKind
 interface Entry {
   kind: Kind
   platform: string
@@ -48,34 +53,45 @@ function idFieldLabel(kind: Kind) {
   return '频道 ID'
 }
 
-/** 用户等级 vs 进群/私聊门槛：选项文案不能混用 */
-function levelOptionLabel(kind: Kind, n: number) {
-  if (kind === 'user') {
-    if (n === 0) return '0 · 封禁'
-    if (n <= 3) return `${n} · 普通`
-    if (n === 4) return '4 · 管理员（需私聊绑定）'
-    return '5 · 拥有者（需私聊绑定）'
-  }
-  if (n === 0) return kind === 'private' ? '0 · 关闭私聊' : '0 · 关闭入口'
-  return `${n} · 需用户 ≥ ${n}`
+function editorIntro(kind: Kind) {
+  if (kind === 'user')
+    return (
+      <>
+        给<strong>账号</strong>定身份：0 封禁 · 1 访客 · 2 成员 · 3 信任 · 4/5 管理员/拥有者（需私聊绑定）。
+        不是「私聊用户」里的功能开关。
+      </>
+    )
+  if (kind === 'private')
+    return (
+      <>
+        这里设的是<strong>这条私聊通道的门槛</strong>，不是对方的身份。
+        对方「用户」页的等级 ≥ 门槛才能在此私聊获得权限；设 0 则关闭私聊。
+        要改某人是访客还是信任，请到「用户」。
+      </>
+    )
+  return (
+    <>
+      这里设的是<strong>进群/频道门槛</strong>：发言人的用户等级 ≥ 门槛才能获得权限；设 0 则关闭入口。
+      账号身份请到「用户」页修改。
+    </>
+  )
 }
 
-function levelSelectOptions(kind: Kind, botId: string, owner?: boolean, effective?: number) {
-  const levels =
-    kind !== 'user' ? [0, 1, 2, 3, 4, 5] : botId ? [0, 1, 2, 3] : [0]
-  return [
-    {
-      value: '',
-      label: owner
-        ? effective === 4
-          ? '管理员 · 4'
-          : '拥有者 · 5'
-        : kind === 'user'
-          ? '默认（1 · 普通）'
-          : '默认（需用户 ≥ 1）',
-    },
-    ...levels.map((n) => ({ value: String(n), label: levelOptionLabel(kind, n) })),
-  ]
+function levelFieldMeta(kind: Kind) {
+  if (kind === 'user')
+    return {
+      label: '用户等级',
+      hint: '0 封禁；1 访客；2 成员；3 信任。4/5 需私聊绑定。实例留空时封禁覆盖该平台全部实例。',
+    }
+  if (kind === 'private')
+    return {
+      label: '私聊门槛',
+      hint: '对方用户等级须达到所选名称（含以上）。与「用户」页身份分开：这里只卡能不能进这条私聊。',
+    }
+  return {
+    label: '进入门槛',
+    hint: '发言人用户等级须达到所选名称（含以上）才能进群/频道；0 关闭入口。',
+  }
 }
 
 function IdentityEditor({
@@ -169,9 +185,7 @@ function IdentityEditor({
       }
     >
       <div className="ab-identity-form">
-        <p className="ab-muted ab-small">
-          这里登记的是<strong>身份等级</strong>（0 封禁～3 普通；4/5 需私聊绑定），不是「私聊用户」里的功能开关。
-        </p>
+        <p className="ab-muted ab-small">{editorIntro(value.kind)}</p>
         <Field label="对象">
           <Select
             ariaLabel="对象"
@@ -314,24 +328,20 @@ function IdentityEditor({
             data-empty={(value.alias ?? '') === '' || undefined}
           />
         </Field>
-        <Field
-          label={value.kind === 'user' ? '用户等级' : '进入所需等级'}
-          hint={
-            value.kind === 'user'
-              ? '0 封禁；1–3 普通；4/5 需私聊绑定。实例留空时封禁覆盖该平台全部实例。'
-              : value.kind === 'private'
-                ? '0 关闭私聊；1–5 表示对方用户等级至少要达到该值才能进入。'
-                : '0 关闭入口；1–5 表示用户等级至少要达到该值才能进入群/频道。'
-          }
-        >
-          <Select
-            ariaLabel="等级"
-            value={value.level == null ? '' : String(value.level)}
-            disabled={value.owner}
-            onChange={(level) => set('level', level === '' ? null : Number(level))}
-            options={levelSelectOptions(value.kind, value.botId, value.owner, value.effective)}
-          />
-        </Field>
+        {(() => {
+          const meta = levelFieldMeta(value.kind)
+          return (
+            <Field label={meta.label} hint={meta.hint}>
+              <Select
+                ariaLabel={meta.label}
+                value={value.level == null ? '' : String(value.level)}
+                disabled={value.owner}
+                onChange={(level) => set('level', level === '' ? null : Number(level))}
+                options={levelSelectOptions(value.kind, value.botId, value.owner, value.effective)}
+              />
+            </Field>
+          )
+        })()}
         {error ? <p role="alert">{error}</p> : null}
       </div>
     </Modal>
@@ -407,14 +417,14 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
     table === 'users'
       ? '还没有用户记录。收到私聊/群消息后会自动登记；也可手动添加。'
       : table === 'private'
-        ? '这里是私聊会话档（进入私聊所需等级），不是用户账号。名字会尽量从好友通讯录补全。'
-        : '这里只列群与频道。私聊会话请切到「私聊会话」；用户账号请切到「用户」。'
+        ? '私聊门槛列表：限制「谁够资格进这条私聊」，不是给对方定身份。身份请到「用户」。'
+        : '这里只列群与频道门槛。私聊门槛请切「私聊会话」；账号身份请切「用户」。'
 
   return (
     <div className="ab-access-page">
       <Card
         title="平台权限"
-        desc="用户=账号等级；群与频道=进群门槛；私聊会话=私聊通道等级。功能开关请到「私聊用户 / 群聊」。"
+        desc="用户=此人身份（访客/成员/信任…）；私聊会话/群=通道门槛（对方身份须达标才能进）。功能开关在「私聊用户 / 群聊」。"
       >
         <div className="ab-identity-toolbar">
           <Seg
@@ -472,19 +482,7 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
             ]
               .filter(Boolean)
               .join(' · ')
-            const levelLabel = row.owner
-              ? row.effective === 4
-                ? '管理员 · 4'
-                : '拥有者 · 5'
-              : row.kind === 'user'
-                ? row.effective === 0
-                  ? '已封禁'
-                  : '等级 ' + row.effective
-                : row.effective === 0
-                  ? row.kind === 'private'
-                    ? '私聊已关'
-                    : '入口已关'
-                  : '门槛 ≥ ' + row.effective
+            const levelLabel = levelBadgeLabel(row.kind, row.effective, row.owner)
             return (
               <div className="ab-identity-row" key={key}>
                 <div className="ab-identity-row-main">
