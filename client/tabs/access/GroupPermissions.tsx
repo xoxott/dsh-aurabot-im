@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from '../../core/ui/react.ts'
 import { isChannelId } from '../../../src/core/bot/id.ts'
 import { clone, get } from '../../core/api/api.ts'
+import { confirmAction } from '../../core/ui/dialog.ts'
 import { pct, setPath } from '../../core/ui/format.ts'
 import { Btn, Card, Empty, Row, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { usePermissionSave } from './permission-save.ts'
@@ -302,6 +303,17 @@ export function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
     setView('detail')
   }
 
+  const removeGroup = async (gid: string) => {
+    const label = titleOf(gid)
+    if (!(await confirmAction(`移除「${label}」的群白名单？不会删除聊天记录。`))) return
+    if (await apply(gid, 'group', { chat: false })) {
+      if (selected === gid) {
+        setSelected('')
+        setView('list')
+      }
+    }
+  }
+
   const availableGroups = catalogRows.filter((g) => !groups.includes(g.id))
 
   return (
@@ -343,19 +355,27 @@ export function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
           }}
         >
           {entries.map((gid) => (
-            <button
-              key={gid}
-              type="button"
-              className={cx('ab-access-item', gid === selectedId && view === 'detail' && 'on')}
-              aria-pressed={gid === selectedId}
-              onClick={() => openDetail(gid)}
-            >
-              <span className="ab-access-item-main">
-                <b>{titleOf(gid)}</b>
-                <small>{labels[gid] ? gid : modeOf(gid) === 'none' ? '通讯录中的群' : gid}</small>
-              </span>
-              {modeBadge(gid)}
-            </button>
+            <div key={gid} className="ab-access-row">
+              <button
+                type="button"
+                className={cx('ab-access-item', gid === selectedId && view === 'detail' && 'on')}
+                aria-pressed={gid === selectedId}
+                onClick={() => openDetail(gid)}
+              >
+                <span className="ab-access-item-main">
+                  <b>{titleOf(gid)}</b>
+                  <small>
+                    {labels[gid] ? gid : modeOf(gid) === 'none' ? '通讯录中的群' : gid}
+                  </small>
+                </span>
+                {modeBadge(gid)}
+              </button>
+              {groups.includes(gid) ? (
+                <Btn small kind="ghost" disabled={busy} onClick={() => void removeGroup(gid)}>
+                  移除
+                </Btn>
+              ) : null}
+            </div>
           ))}
           {!entries.length ? (
             <p className="ab-muted ab-small">
@@ -457,18 +477,6 @@ export function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
             labels={labels}
             titleOf={titleOf}
           />
-          {groups.includes(selectedId) ? (
-            <div style={{ marginTop: 16 }}>
-              <Btn
-                small
-                kind="ghost"
-                disabled={busy}
-                onClick={() => apply(selectedId, 'group', { chat: false })}
-              >
-                从群白名单移除
-              </Btn>
-            </div>
-          ) : null}
         </Card>
       )}
     </div>

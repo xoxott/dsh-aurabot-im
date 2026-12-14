@@ -49,6 +49,13 @@ test('群聊：主从 drill-down，白名单添加独立', () => {
   assert.match(groups, /is-detail/, '移动端详情')
   assert.match(groups, /添加并开放聊天|添加群/, '独立添加入口')
   assert.match(groups, /GroupOverrides/, '保留 GroupOverrides 导出兼容')
+  assert.match(groups, /removeGroup|confirmAction/, '列表行可移除群白名单')
+  assert.match(groups, /ab-access-row[\s\S]*移除/, '移除在左侧列表行')
+  assert.doesNotMatch(
+    groups,
+    /GroupDetail[\s\S]*从群白名单移除|marginTop: 16[\s\S]*从群白名单移除/,
+    '不要把移除放在右侧详情底部',
+  )
 })
 
 test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
