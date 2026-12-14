@@ -174,6 +174,7 @@ test('心情模块：feel 抬升向量并落盘；state 带出情绪条与最强
   const onDisk = JSON.parse(readFileSync(file, 'utf8'))
   assert.ok(onDisk.emotions.down >= 0.6, '向量落在 mood.json 里（不是目的引擎的状态文件）')
   assert.ok(onDisk.emotionsAt > 0, '结算时间也落盘，衰减才有起点')
+  assert.equal(state.emotionsAt, onDisk.emotionsAt, 'state.emotionsAt 必须是落盘结算点，不是每次读的 now')
 })
 
 test('心情模块：向量与标量共用 mood.halfLifeHours（不再是引擎里写死的 6 小时）', (t) => {

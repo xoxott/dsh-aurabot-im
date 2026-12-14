@@ -23,6 +23,7 @@ import {
   salienceOf,
   createEmotionBridge,
   createChatCollector,
+  collapseDuplicateEmotions,
 } from '../../packages/modules/autotelic/impl/observe/index.ts'
 import { cleanupDir } from '../helpers/cleanup.js'
 
@@ -251,6 +252,22 @@ test('情绪桥：接线后按 source=emotion 写入（情绪也是经历）', (
   const rows = observe.list({ source: 'emotion' })
   assert.equal(rows.length, 1)
   assert.equal(rows[0].tag, '牵挂')
+})
+
+test('同文案情绪观察折叠：只留首尾，挤不掉聊天', () => {
+  const rows = [
+    { id: 'c1', ts: 1, source: 'chat', text: '聊了火锅' },
+    { id: 'e1', ts: 2, source: 'emotion', text: '这阵子心里主要的感觉是「calm」' },
+    { id: 'e2', ts: 3, source: 'emotion', text: '这阵子心里主要的感觉是「calm」' },
+    { id: 'e3', ts: 4, source: 'emotion', text: '这阵子心里主要的感觉是「calm」' },
+    { id: 'e4', ts: 5, source: 'emotion', text: '这阵子心里主要的感觉是「lonely」' },
+    { id: 'c2', ts: 6, source: 'chat', text: '又聊了腰伤' },
+  ]
+  const out = collapseDuplicateEmotions(rows)
+  assert.deepEqual(
+    out.map((r) => r.id),
+    ['c1', 'e1', 'e3', 'e4', 'c2'],
+  )
 })
 
 function fakeHub(entriesByDay) {

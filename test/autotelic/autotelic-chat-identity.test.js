@@ -85,6 +85,8 @@ test('观察窗按来源分配额，情绪打点挤不掉聊天', () => {
   assert.match(mod, /limit:\s*100000/)
   assert.match(mod, /source\s*===\s*'chat'/)
   assert.match(mod, /lastEmoKey/, '情绪桥只在 top 变化时打点')
+  assert.match(mod, /seedEmotionCursor/, '重启后从已有情绪观察恢复游标，避免重复 calm')
+  assert.match(mod, /collapseDuplicateEmotions/, '组窗前折叠同文案情绪')
 })
 
 test('schedule 透出真实 outcome，status 返回 running', () => {

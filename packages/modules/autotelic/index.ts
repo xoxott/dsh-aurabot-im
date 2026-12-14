@@ -4,7 +4,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile as readFileP, writeFile as writeFileP } from 'node:fs/promises'
 import { join } from 'node:path'
 export { createAuditor } from './impl/observe/audit.ts'
-import { createObserve, createChatCollector, createEmotionBridge } from './impl/observe/index.ts'
+import {
+  createObserve,
+  createChatCollector,
+  createEmotionBridge,
+  collapseDuplicateEmotions,
+} from './impl/observe/index.ts'
 import { resolveTags } from './impl/feedback/tags.ts'
 import { createSchedule, scheduleConfig, quietOf } from './impl/plan/schedule.ts'
 import { createPlanner, reviewRound, verifyDecisionLog } from './impl/plan/index.ts'
@@ -85,9 +90,24 @@ export function apply(ctx, config) {
 
   let lastEmoAt = 0
   let lastEmoKey = ''
+  let emoCursorSeeded = false
+  function seedEmotionCursor() {
+    if (emoCursorSeeded) return
+    emoCursorSeeded = true
+    try {
+      const last = observe.list({ source: 'emotion', limit: 1 }).at(-1)
+      if (!last) return
+      lastEmoAt = Number(last.ts) || 0
+      const m = String(last.text || '').match(/「([^」]+)」/)
+      lastEmoKey = (m && m[1]) || ''
+    } catch {
+      /* 空库或坏行时保持默认 */
+    }
+  }
   const emotionBridge = createEmotionBridge({
     observe,
     fetchEmotions: () => {
+      seedEmotionCursor()
       let s: any = null
       try {
         s = ctx.get('mood')?.state?.()
@@ -97,6 +117,7 @@ export function apply(ctx, config) {
       if (!s || !Number(s.emotionsAt) || Number(s.emotionsAt) <= lastEmoAt) return []
       lastEmoAt = Number(s.emotionsAt)
       const top =
+        s.emotionTop?.key ||
         s.emotionTop?.[0]?.key ||
         (s.emotions &&
           Object.entries(s.emotions as Record<string, number>).sort(
@@ -271,9 +292,9 @@ export function apply(ctx, config) {
     if (c.feedback.isSilent()) return { outcome: 'silent', why: '熔断静默期' }
 
     const since = Date.now() - 3 * 24 * 3600_000
-    const kept = observe
-      .list({ since, limit: 100000 })
-      .filter((r) => c.feedback.weightOf(r.tag) > 0)
+    const kept = collapseDuplicateEmotions(
+      observe.list({ since, limit: 100000 }).filter((r) => c.feedback.weightOf(r.tag) > 0),
+    )
     const window = [
       ...kept.filter((r) => r.source === 'chat').slice(-40),
       ...kept.filter((r) => r.source !== 'chat').slice(-40),

@@ -199,6 +199,30 @@ export function createObserve({
   return { append, observeCorrection, flush, list, byTag, stats, dispose }
 }
 
+/** 同文案情绪点只留首尾各一条，避免观察窗被「calm × 40」刷屏。 */
+export function collapseDuplicateEmotions(rows = [], { maxPerText = 2 } = {}) {
+  const limit = Math.max(1, Number(maxPerText) || 2)
+  const emotionRuns = new Map()
+  const others = []
+  for (const row of rows || []) {
+    if (!row || row.source !== 'emotion') {
+      others.push(row)
+      continue
+    }
+    const key = String(row.text || '').trim()
+    const list = emotionRuns.get(key) || []
+    list.push(row)
+    emotionRuns.set(key, list)
+  }
+  const collapsed = []
+  for (const list of emotionRuns.values()) {
+    if (list.length <= limit) collapsed.push(...list)
+    else if (limit === 1) collapsed.push(list[list.length - 1])
+    else collapsed.push(list[0], list[list.length - 1])
+  }
+  return [...others, ...collapsed].sort((a, b) => Number(a?.ts || 0) - Number(b?.ts || 0))
+}
+
 export function createEmotionBridge({ fetchEmotions = null, observe }) {
   function collect(now = Date.now()) {
     if (typeof fetchEmotions !== 'function') return { ok: false, reason: 'not-wired' }

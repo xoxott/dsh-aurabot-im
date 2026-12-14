@@ -207,7 +207,9 @@ export function createMood({
         label: moodLabel(current()),
 
         emotions: es.vector,
-        emotionsAt: es.at,
+        // 衰减预览用 es.at（=now），但对外/落盘语义的结算点必须是上次 feel 写入的时间；
+        // 否则自驱情绪桥每次心跳都会以为「情绪刚更新」，重启后再写一遍相同 calm。
+        emotionsAt: Number(s.emotionsAt) || 0,
         emotionsItems: es.list.map((item) => ({
           ...item,
           icon: item.icon || FALLBACK_EMOTION_ICON,
