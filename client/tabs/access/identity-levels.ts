@@ -25,7 +25,7 @@ export function levelOptionLabel(kind: SubjectKind, n: number): string {
     return `${n} · ${name}`
   }
   if (n === 0) return kind === 'private' ? '0 · 关闭私聊' : '0 · 关闭入口'
-  return `${n} · ${name}及以上`
+  return `${n} · ${name}`
 }
 
 export function levelSelectOptions(
@@ -44,7 +44,7 @@ export function levelSelectOptions(
           : '拥有者 · 5'
         : kind === 'user'
           ? '默认（1 · 访客）'
-          : '默认（访客及以上）',
+          : '默认（访客）',
     },
     ...levels.map((n) => ({ value: String(n), label: levelOptionLabel(kind, n) })),
   ]
@@ -63,5 +63,5 @@ export function levelBadgeLabel(
     return `${userLevelName(n)} · ${n}`
   }
   if (n === 0) return kind === 'private' ? '私聊已关' : '入口已关'
-  return `门槛 · ${userLevelName(n)}+`
+  return `门槛 · ${userLevelName(n)}`
 }
