@@ -156,7 +156,7 @@ function NoticeTargetField({ st, draft, setDraft }) {
     target?.id && friends.find((f) => f.id === target.id)
   const personLabel = friend
     ? friend.resolved === false
-      ? target.id + '（名字未解析）'
+      ? `${friend.name || friend.alias || friend.wxid || target.id}（未取到昵称）`
       : friend.name || target.id
     : target?.id || ''
   const summary = !accountKey
@@ -233,7 +233,10 @@ function NoticeTargetField({ st, draft, setDraft }) {
               options={[
                 ...friends.map((f) => ({
                   value: f.id,
-                  label: f.resolved === false ? f.id + '（名字未解析）' : f.name || f.id,
+                  label:
+                    f.resolved === false
+                      ? `${f.name || f.alias || f.wxid || f.id}（未取到昵称）`
+                      : f.name || f.id,
                   desc:
                     f.resolved === false
                       ? f.wxid || undefined

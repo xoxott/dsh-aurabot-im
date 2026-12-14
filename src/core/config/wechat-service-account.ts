@@ -9,6 +9,8 @@ const SYSTEM = new Set([
   'qmessage',
   'qqmail',
   'tmessage',
+  'mphelper',
+  'weixinguanhaozhushou',
 ])
 
 /** 任一字段像公众号（gh_）或微信内置号时视为服务号，不是可授权好友。 */

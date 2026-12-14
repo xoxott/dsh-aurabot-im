@@ -64,7 +64,8 @@ test('/permissions/contacts：未解析好友标记 resolved=false，已解析�
   assert.equal(res.friends.length, 3)
 
   assert.equal(res.friends[0].resolved, false)
-  assert.equal(res.friends[0].name, '111222')
+  // 没昵称时用 wxid/微信号当展示名，避免只剩裸数字 ID
+  assert.equal(res.friends[0].name, 'wxid_raw')
   assert.equal(res.friends[0].wxid, 'wxid_raw')
 
   assert.equal(res.friends[1].resolved, true)

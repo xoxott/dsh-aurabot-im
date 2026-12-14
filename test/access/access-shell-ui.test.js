@@ -75,7 +75,7 @@ test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
   assert.match(directory, /confirmAction|removeRow/, '列表行可直接移除')
   assert.match(directory, />\s*移除\s*</, '移除按钮在列表行')
   assert.doesNotMatch(directory, /移除记录/, '不要把移除藏在编辑弹窗里')
-  assert.match(directory, /名字未解析/, '裸 ID 应标明未解析')
+  assert.match(directory, /未取到昵称|名字未解析/, '缺昵称时应标明未解析，并优先露出微信号/wxid')
   assert.match(directory, /identity-levels|私聊门槛|通道的门槛/, '私聊应说明是门槛不是身份')
   assert.match(directory, /访客|成员|信任/, '等级应有可读名称')
 })

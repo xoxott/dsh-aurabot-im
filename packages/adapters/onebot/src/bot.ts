@@ -259,10 +259,11 @@ export class OneBotBot extends Bot {
   }
 
   async getFriendList(): Promise<User[]> {
-    // resolve:0 —— 面板只要列表和已知名字，别在这里触发批量取名：
-    // 微信一次只能查 1~2 个联系人，触发补齐会让这个接口卡十几秒。
-    // 名字由网关后台慢慢补（见 wxbot 的 startNameFiller）。
-    const list = await this.callApi('get_friend_list', { resolve: 0 })
+    // 不传 resolve：wxbot 默认每次只补约 8 个缺名好友（成本可控），
+    // 面板反复打开/缓存过期后会渐进补齐。不要写死 resolve:0，
+    // 否则列表永远只拿缓存，非 wxid_* 又进不了后台 filler，看起来「大量未解析」。
+    // 群列表仍用 resolve:0（wxbot 会无视并对群名强制补齐）。
+    const list = await this.callApi('get_friend_list')
     return (Array.isArray(list) ? list : []).map((item) => ({
       id: String(item?.user_id ?? ''),
       name: contactPrimaryName(item, String(item?.user_id ?? '')),

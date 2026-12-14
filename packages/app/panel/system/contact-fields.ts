@@ -52,12 +52,15 @@ export function normalizeContactUser(u: User): NormalizedContact {
   const fallbackName = !remark && !rawNick && !bareIdName(u.name, id) ? String(u.name).trim() : ''
   const nick = rawNick || fallbackName
   const resolved = Boolean(remark || nick)
+  // 昵称还没补上时：优先露出微信号/wxid，避免列表只剩「数字ID（名字未解析）」
+  // （自定义微信号不是 wxid_*，wxbot 后台 filler 本来就不会去查它们）
+  const unresolvedLabel = account && account !== id ? account : id
   return {
     id,
     wxid,
     alias,
     account,
-    name: resolved ? displayName(remark, nick, id) : id,
+    name: resolved ? displayName(remark, nick, id) : unresolvedLabel,
     remark: remark && remark !== nick ? remark : '',
     nick,
     resolved,

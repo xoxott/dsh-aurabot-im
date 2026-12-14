@@ -314,7 +314,10 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             options={[
               ...candidates.map((c) => ({
                 value: c.id,
-                label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
+                label:
+                  c.resolved === false
+                    ? `${c.name || c.alias || c.wxid || c.id}（未取到昵称）`
+                    : c.name || c.id,
                 desc:
                   c.resolved === false
                     ? undefined
