@@ -346,10 +346,13 @@ function Select<T>({
       e.preventDefault()
       if (!open) return openAt()
       const direction = e.key === 'ArrowDown' ? 1 : -1
+      const navLimit =
+        !needle && filtered.length > 60 ? Math.min(filtered.length, 60) : filtered.length
+      const navList = filtered.slice(0, navLimit)
       let index = act < 0 && direction < 0 ? 0 : act
-      for (let i = 0; i < filtered.length; i++) {
-        index = (index + direction + filtered.length) % filtered.length
-        if (!filtered[index].disabled) {
+      for (let i = 0; i < navList.length; i++) {
+        index = (index + direction + navList.length) % navList.length
+        if (!navList[index].disabled) {
           setAct(index)
           break
         }
@@ -363,8 +366,12 @@ function Select<T>({
   }
   let lastGroup = null
   const items = []
+  // 通讯录类下拉常有几百项：空查询时不一次挂满 DOM，否则打开就会卡半秒。
+  const LARGE_LIST = 60
+  const capped = Boolean(open && !needle && filtered.length > LARGE_LIST)
+  const visible = capped ? filtered.slice(0, LARGE_LIST) : filtered
   if (open)
-    filtered.forEach((o, i) => {
+    visible.forEach((o, i) => {
       if (o.group && o.group !== lastGroup)
         items.push(
           <div key={'g' + i} className="ab-sel-group">
@@ -400,6 +407,12 @@ function Select<T>({
         </div>,
       )
     })
+  if (capped)
+    items.push(
+      <div key="more" className="ab-sel-group">
+        输入关键词继续筛选（共 {filtered.length} 项）
+      </div>,
+    )
   return (
     <div
       className={cx('ab-sel', open && 'open', compact && 'ab-sel-compact')}

@@ -106,3 +106,29 @@ test('/permissions/friends：与 contacts 共享归一化逻辑，返回 resolve
   assert.equal(res.friends[1].alias, 'chen_id')
   assert.equal(res.friends[1].wxid, 'wxid_c')
 })
+
+test('/permissions/contacts：短时间内重复请求应命中服务端缓存，不重复打适配器', async () => {
+  let friendCalls = 0
+  let guildCalls = 0
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => {
+      friendCalls += 1
+      return [{ id: '1', name: 'A', nick: 'A', raw: { user_id: 1, nickname: 'A' } }]
+    },
+    getGuildList: async () => {
+      guildCalls += 1
+      return [{ id: 'g1', name: '群', raw: { group_id: 'g1', group_name: '群' } }]
+    },
+  })
+  const first = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  const second = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(first.ok, true)
+  assert.equal(second.ok, true)
+  assert.equal(friendCalls, 1)
+  assert.equal(guildCalls, 1)
+  assert.equal(second.friends[0].name, 'A')
+})

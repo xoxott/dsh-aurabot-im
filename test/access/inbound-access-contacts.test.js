@@ -11,6 +11,9 @@ const source = readFileSync(
 test('白名单 UI：从 /permissions/contacts 读取好友与群', () => {
   assert.match(source, /\/permissions\/contacts/, '应调用联系人接口')
   assert.match(source, /loadContacts/, '选择机器人后应主动加载联系人')
+  assert.match(source, /getCached/, '通讯录应走前端短缓存，避免反复整表往返')
+  assert.match(source, /contactsMemo/, '同会话内应复用已拉过的通讯录')
+  assert.match(source, /CONTACTS_TTL_MS/, '通讯录会话缓存要有过期时间')
 })
 
 test('白名单 UI：目标选择是可搜索下拉（不是原生 datalist）', () => {
@@ -39,4 +42,10 @@ test('白名单 UI：自定义 Select 不能包在 label 里', () => {
     '机器人/目标选择不要用 label 包裹 Select',
   )
   assert.match(source, /ab-binding-field/, '用 binding-field 做表单项容器')
+})
+
+test('可搜索下拉：空查询时限制大列表 DOM，避免几百好友卡顿', () => {
+  const controls = readFileSync(new URL('../../client/core/ui/Controls.tsx', import.meta.url), 'utf8')
+  assert.match(controls, /LARGE_LIST\s*=\s*60/, '空查询时只渲染前 60 项')
+  assert.match(controls, /输入关键词继续筛选/, '应提示继续输入筛选')
 })

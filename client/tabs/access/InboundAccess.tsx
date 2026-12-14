@@ -8,7 +8,7 @@ import {
 import { isAccountEnabled } from '../../core/ui/bot-account.ts'
 import { useEffect, useState } from '../../core/ui/react.ts'
 import { Btn, Card, Select, Switch } from '../../core/ui/ui.ts'
-import { get } from '../../core/api/api.ts'
+import { get, getCached } from '../../core/api/api.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
 interface Account {
@@ -77,6 +77,13 @@ interface Contact {
   nick?: string
   /** 名字是否已解析出来（false 时只能显示 ID） */
   resolved?: boolean
+}
+
+/** 整份通讯录（好友/群）的会话缓存：后端网关虽有名字缓存，但列表接口本身每次还要走一轮。 */
+const CONTACTS_TTL_MS = 5 * 60 * 1000
+const contactsMemo = new Map<string, { at: number; friends: Contact[]; groups: Contact[] }>()
+function contactsKey(a: Account) {
+  return a.platform + '\0' + a.id
 }
 
 function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
@@ -182,27 +189,40 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     }
   }
 
-  async function loadContacts(a: Account) {
-    setLoading(true)
+  async function loadContacts(a: Account, force = false) {
+    const key = contactsKey(a)
+    const hit = contactsMemo.get(key)
+    const fresh = Boolean(hit && Date.now() - hit.at < CONTACTS_TTL_MS)
+    if (hit) {
+      setContacts({ friends: hit.friends, groups: hit.groups })
+      setLoadError('')
+    }
+    if (fresh && !force) return
+    // 已有缓存时后台刷新，不要让下拉变成「正在读取…」
+    if (!hit) setLoading(true)
     setLoadError('')
     try {
-      const r = await get(
+      const path =
         '/permissions/contacts?platform=' +
-          encodeURIComponent(a.platform) +
-          '&botId=' +
-          encodeURIComponent(a.id),
-      )
+        encodeURIComponent(a.platform) +
+        '&botId=' +
+        encodeURIComponent(a.id)
+      const r = await getCached(path, force)
       if (r?.ok) {
-        setContacts({ friends: r.friends ?? [], groups: r.groups ?? [] })
+        const next = { friends: r.friends ?? [], groups: r.groups ?? [] }
+        contactsMemo.set(key, { at: Date.now(), ...next })
+        setContacts(next)
         setLoadError('')
-      } else {
+      } else if (!hit) {
         setContacts({ friends: [], groups: [] })
         setLoadError(String(r?.message || '读取联系人失败'))
       }
     } catch {
-      // 取不到就退回手动填 ID，不阻塞
-      setContacts({ friends: [], groups: [] })
-      setLoadError('读取联系人失败')
+      // 取不到就退回手动填 ID，不阻塞；有旧缓存时继续用旧的
+      if (!hit) {
+        setContacts({ friends: [], groups: [] })
+        setLoadError('读取联系人失败')
+      }
     } finally {
       setLoading(false)
     }

@@ -4,7 +4,7 @@ import { Schema, schemaToField } from '../../../src/core/config/shape/schema.ts'
 import { SchemaField } from '../system/schema-field.ts'
 import { GlobalModel } from '../../../packages/modules/llm/web/client.ts'
 import { useState, useEffect } from '../../core/ui/react.ts'
-import { get, post } from '../../core/api/api.ts'
+import { get, getCached, post } from '../../core/api/api.ts'
 import { getPath, setPath } from '../../core/ui/format.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { Btn, Card, Choices, Row, Select, Switch, cx, useField } from '../../core/ui/ui.ts'
@@ -135,7 +135,7 @@ function NoticeTargetField({ st, draft, setDraft }) {
     }
     setLoading(true)
     try {
-      const r = await get(
+      const r = await getCached(
         '/permissions/contacts?' + new URLSearchParams({ platform: bot.platform, botId: bot.id }),
       )
       setFriends(r?.ok && Array.isArray(r.friends) ? r.friends : [])

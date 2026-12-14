@@ -17,6 +17,19 @@ export function registerPermissionRoutes({
 }) {
   registerIdentityRoutes(http, directory, bots)
   const { route, query, readBody } = http
+  // 通讯录列表短缓存：面板会反复开合下拉，网关名字虽已缓存，但每次仍要整表往返。
+  const CONTACT_LIST_TTL_MS = 45_000
+  const contactListCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
+  const cachedContactList = async (
+    key: string,
+    build: () => Promise<Record<string, unknown>>,
+  ) => {
+    const hit = contactListCache.get(key)
+    if (hit && Date.now() - hit.at < CONTACT_LIST_TTL_MS) return hit.payload
+    const payload = await build()
+    if (payload?.ok) contactListCache.set(key, { at: Date.now(), payload })
+    return payload
+  }
 
   route('/logs', async (req) => {
     const q = query(req)
@@ -150,21 +163,23 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      const [friends, guilds] = await Promise.all([
-        bot.getFriendList().catch(() => []),
-        bot.getGuildList().catch(() => []),
-      ])
-      return {
-        ok: true,
-        platform: bot.platform,
-        botId: bot.id,
-        // name 已经是"备注优先、其次昵称"（适配器里算的），这里再分开给出，
-        // 方便界面对"还没有名字"的条目做区分标注。
-        // name 是"备注优先、其次昵称"的最终显示名；
-        // remark/nick 分开给出，界面上可以同时展示。
-        friends: friends.map((u) => normalizeContactUser(u)),
-        groups: guilds.map((g) => normalizeGuild(g)),
-      }
+      return await cachedContactList('contacts:' + bot.platform + ':' + bot.id, async () => {
+        const [friends, guilds] = await Promise.all([
+          bot.getFriendList().catch(() => []),
+          bot.getGuildList().catch(() => []),
+        ])
+        return {
+          ok: true,
+          platform: bot.platform,
+          botId: bot.id,
+          // name 已经是"备注优先、其次昵称"（适配器里算的），这里再分开给出，
+          // 方便界面对"还没有名字"的条目做区分标注。
+          // name 是"备注优先、其次昵称"的最终显示名；
+          // remark/nick 分开给出，界面上可以同时展示。
+          friends: friends.map((u) => normalizeContactUser(u)),
+          groups: guilds.map((g) => normalizeGuild(g)),
+        }
+      })
     } catch (error) {
       return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }
     }
@@ -176,8 +191,10 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择要读取好友的机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      const friends = (await bot.getFriendList()).map((user) => normalizeContactUser(user))
-      return { ok: true, platform: bot.platform, botId: bot.id, friends }
+      return await cachedContactList('friends:' + bot.platform + ':' + bot.id, async () => {
+        const friends = (await bot.getFriendList()).map((user) => normalizeContactUser(user))
+        return { ok: true, platform: bot.platform, botId: bot.id, friends }
+      })
     } catch (error) {
       return { ok: false, message: '读取好友失败：' + (error.message || String(error)) }
     }
