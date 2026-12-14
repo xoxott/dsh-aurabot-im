@@ -64,6 +64,8 @@ test('白名单联系人：移动端走独立查询页，桌面端保留 Select'
     'utf8',
   )
   assert.match(picker, /ab-contact-sheet/, '移动端应打开全屏联系人查询页')
+  assert.match(picker, /返回/, '全屏选人页要能返回设置')
+  assert.match(picker, /max-width:640px/, '仅按窄屏进入全屏选人，避免桌面触摸误触发')
   assert.match(picker, /加载更多/, '查询页应支持分页加载更多')
   assert.match(picker, /onScroll/, '滚动到底应继续懒加载')
 })

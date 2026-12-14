@@ -314,18 +314,39 @@
 .ab-root .ab-sel-btn .chev{justify-self:end}
 .ab-contact-picker{display:block;width:100%;min-width:0}
 .ab-contact-picker .ab-contact-trigger{width:100%}
-.ab-contact-sheet{
-  position:fixed;inset:0;margin:0;max-width:none;max-height:none;width:100%;height:100dvh;
-  border:0;border-radius:0;padding:0;display:flex;flex-direction:column;background:var(--ab-canvas);color:var(--ab-ink);
+/* 盖过 UA dialog 默认居中/限宽，避免手机上看成「整页只剩好友列表」 */
+dialog.ab-contact-sheet{
+  position:fixed !important;
+  inset:0 !important;
+  margin:0 !important;
+  max-width:none !important;
+  max-height:none !important;
+  width:100% !important;
+  height:100% !important;
+  height:100dvh !important;
+  border:0 !important;
+  border-radius:0 !important;
+  padding:0 !important;
+  display:flex;
+  flex-direction:column;
+  background:var(--ab-canvas,var(--ab-bg,#fff));
+  color:var(--ab-ink,var(--ab-text,#1f2328));
+  box-sizing:border-box;
 }
-.ab-contact-sheet::backdrop{background:color-mix(in srgb,#0b0f14 42%,transparent)}
+dialog.ab-contact-sheet::backdrop{background:color-mix(in srgb,#0b0f14 48%,transparent)}
 .ab-contact-sheet-head{
-  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  min-height:56px;padding:10px 14px;border-bottom:1px solid var(--ab-hair);background:var(--ab-card);
+  flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;
+  min-height:56px;padding:10px 12px;border-bottom:1px solid var(--ab-hair,var(--ab-line));
+  background:var(--ab-card,#fff);
 }
-.ab-contact-sheet-head>b{font-size:16px;font-weight:700}
+.ab-contact-sheet-title{margin:0;font-size:16px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ab-contact-sheet-back{justify-self:start}
+.ab-contact-sheet-hint{
+  flex:none;margin:0;padding:8px 14px 0;color:var(--ab-sub,#57606a);font-size:12.5px;line-height:1.45;
+}
 .ab-contact-sheet-search{
-  flex:none;margin:12px 14px 8px;width:auto;min-height:42px;font-size:16px;
+  flex:none;margin:10px 14px 8px;width:auto;min-height:42px;font-size:16px;
+  color:var(--ab-text,#1f2328);background:var(--ab-card,#fff);
 }
 .ab-contact-sheet-list{
   flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 10px 24px;
@@ -333,13 +354,13 @@
 }
 .ab-contact-sheet-item{
   display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;
-  padding:12px 14px;border:1px solid var(--ab-hair);border-radius:12px;background:var(--ab-card);
-  color:inherit;font:inherit;text-align:left;cursor:pointer;
+  padding:12px 14px;border:1px solid var(--ab-hair,var(--ab-line));border-radius:12px;
+  background:var(--ab-card,#fff);color:var(--ab-text,#1f2328);font:inherit;text-align:left;cursor:pointer;
 }
 .ab-contact-sheet-item.on{border-color:var(--ab-sea);background:var(--ab-foam)}
 .ab-contact-sheet-item:active{background:var(--ab-hover)}
-.ab-contact-sheet-label{font-size:15px;font-weight:600;line-height:1.35}
-.ab-contact-sheet-item small{color:var(--ab-sub);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.ab-contact-sheet-label{font-size:15px;font-weight:600;line-height:1.35;color:var(--ab-text,#1f2328)}
+.ab-contact-sheet-item small{color:var(--ab-sub,#57606a);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
 .ab-contact-sheet-empty{padding:24px 12px;text-align:center}
 .ab-contact-sheet-more{width:100%;margin-top:4px;min-height:42px}
 @container ab-content (min-width:481px) and (max-width:679px){

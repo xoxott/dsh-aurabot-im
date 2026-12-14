@@ -15,7 +15,7 @@ const PAGE = 40
 /**
  * 联系人/群选择：
  * - 桌面端继续用可搜索 Select（带分页加载更多）
- * - 移动端改为独立全屏查询页，避免窄屏下拉又挤又难翻
+ * - 移动端改为全屏选人层（盖在当前设置页上），选完/返回后回到原页面
  */
 export function ContactPicker<T>({
   value,
@@ -41,18 +41,24 @@ export function ContactPicker<T>({
   emptyLabel?: string
 }) {
   const [mobile, setMobile] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(max-width:640px), (pointer: coarse)').matches,
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width:640px)').matches,
   )
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE)
   const sheet = useRef(null)
   const search = useRef(null)
+  const title = ariaLabel || '选择联系人'
+
+  const close = () => {
+    setOpen(false)
+    setQuery('')
+  }
 
   useEffect(() => {
-    const media = window.matchMedia('(max-width:640px), (pointer: coarse)')
+    // 只用宽度判断：DevTools 开手机模式时 pointer:coarse 也会亮，
+    // 但真正要的是窄屏全屏选人，避免桌面触摸屏误进 sheet。
+    const media = window.matchMedia('(max-width:640px)')
     const sync = () => setMobile(media.matches)
     sync()
     media.addEventListener('change', sync)
@@ -109,8 +115,7 @@ export function ContactPicker<T>({
   const pick = (option: Choice<T>) => {
     if (option.disabled) return
     onChange(option.value)
-    setOpen(false)
-    setQuery('')
+    close()
   }
 
   return (
@@ -120,7 +125,7 @@ export function ContactPicker<T>({
         className="ab-sel-btn ab-contact-trigger"
         disabled={disabled}
         data-empty={cur ? undefined : true}
-        aria-label={ariaLabel}
+        aria-label={title}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -154,23 +159,23 @@ export function ContactPicker<T>({
       <dialog
         ref={sheet}
         className="ab-contact-sheet"
-        aria-label={ariaLabel || '选择联系人'}
-        onClose={() => {
-          setOpen(false)
-          setQuery('')
-        }}
+        aria-label={title}
+        onClose={close}
         onCancel={(e) => {
           e.preventDefault()
-          setOpen(false)
-          setQuery('')
+          close()
         }}
       >
         <header className="ab-contact-sheet-head">
-          <b>{ariaLabel || '选择联系人'}</b>
-          <button type="button" className="ab-btn sm" onClick={() => setOpen(false)}>
+          <button type="button" className="ab-btn sm ab-contact-sheet-back" onClick={close}>
+            ← 返回
+          </button>
+          <b className="ab-contact-sheet-title">{title}</b>
+          <button type="button" className="ab-btn sm" onClick={close}>
             关闭
           </button>
         </header>
+        <p className="ab-contact-sheet-hint">从好友里选一位，或搜索备注/昵称/ID。选好后会回到设置页。</p>
         <input
           ref={search}
           className="ab-input ab-contact-sheet-search"
@@ -183,7 +188,7 @@ export function ContactPicker<T>({
         <div
           className="ab-contact-sheet-list"
           role="listbox"
-          aria-label={ariaLabel || '联系人列表'}
+          aria-label={title}
           onScroll={(e) => {
             if (!hasMore) return
             const el = e.currentTarget

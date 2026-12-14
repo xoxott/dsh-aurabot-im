@@ -151,8 +151,8 @@ function NoticeTargetField({ st, draft, setDraft }) {
   }, [accountKey, selectedBot?.status])
 
   return (
-    <div className="ab-grid" style={{ width: '100%' }}>
-      <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
+    <div className="ab-grid ab-notice-target" style={{ width: '100%' }}>
+      <div className="ab-notice-target-fields">
         <Select
           ariaLabel="通知机器人"
           value={accountKey}
@@ -185,14 +185,14 @@ function NoticeTargetField({ st, draft, setDraft }) {
         />
         {accountKey ? (
           <ContactPicker
-            ariaLabel="通知接收人"
+            ariaLabel="选择通知接收人"
             value={target?.id || ''}
             showIdentity
             placeholder={
               loading
                 ? '正在读取好友…'
                 : friends.length
-                  ? '搜索好友备注/昵称，或粘贴 ID'
+                  ? '点这里从好友里选接收人'
                   : '粘贴接收人用户 ID'
             }
             emptyLabel={loading ? '正在读取好友…' : '可直接粘贴接收人数字 ID 或微信号'}
