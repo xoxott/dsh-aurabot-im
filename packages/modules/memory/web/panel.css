@@ -2,6 +2,28 @@
   margin-block-end: 12px;
 }
 
+.ab-memory-panel .ab-grid {
+  gap: 16px;
+}
+
+.ab-memory-panel .ab-card > .ab-preference-rows > .ab-row:first-child {
+  padding-top: 4px;
+}
+
+.ab-memory-panel .ab-fold-sub > .ab-row {
+  padding-block: 14px;
+}
+
+.ab-memory-panel .ab-fold-sub > .ab-row .ab-label {
+  display: grid;
+  gap: 5px;
+}
+
+.ab-memory-panel .ab-fold-sub > .ab-row .ab-label small {
+  margin-top: 0;
+  line-height: 1.6;
+}
+
 .ab-aff-pill {
   display: inline-flex;
   align-items: center;
