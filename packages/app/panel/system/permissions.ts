@@ -154,13 +154,12 @@ export function registerPermissionRoutes({
           // 改用 getSelf() 拿登录信息（里面带真实 wxid）。
           const isSelf = id === String(bot.selfId || '')
           const user = isSelf ? await bot.getSelf() : await bot.getUser(id)
-          const label = String(user?.name || user?.nick || '').trim()
-          if (label && label !== id) names[id] = label
-          // 真实微信号：展示用，前端拿到就能立刻显示（不必等下次拉联系人列表）
-          const wxid = String((user?.raw as { wxid?: unknown } | undefined)?.wxid ?? '')
-          if (wxid) wxids[id] = wxid
-          const alias = String((user?.raw as { alias?: unknown } | undefined)?.alias ?? '')
-          if (alias) aliases[id] = alias
+          const item = normalizeContactUser({ ...user, id })
+          if (item.resolved && item.name && item.name !== id) names[id] = item.name
+          else if (item.nick && item.nick !== id) names[id] = item.nick
+          if (item.wxid) wxids[id] = item.wxid
+          if (item.alias) aliases[id] = item.alias
+          else if (item.account && item.account !== id) aliases[id] = item.account
         } catch {
           // 单个失败不影响其它
         }

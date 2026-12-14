@@ -40,6 +40,8 @@ test('私聊用户：主从 + 筛选分页 + 详情主开关', () => {
   assert.match(people, /clearPrivate|清除全部授权/, '应支持清除授权，不只添加')
   assert.match(people, /loadContacts|peekContacts|contacts-cache/, '好友应走共享通讯录缓存')
   assert.doesNotMatch(people, /\/permissions\/friends\?/, '不要再单独打 friends 接口绕开缓存')
+  assert.match(people, /accounts\[0\]\?\.value|默认选中第一台/, '应默认选中机器人以便补名')
+  assert.match(people, /aurabot-private-user-labels|LABEL_STORE/, '名字应会话级缓存，避免刷新又变裸 ID')
 })
 
 test('群聊：主从 drill-down，白名单添加独立', () => {

@@ -3,12 +3,14 @@ import { get } from '../../core/api/api.ts'
 import { isChatId, ownerIds } from '../../core/ui/format.ts'
 import { modOn } from '../../core/nav.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
+import { isAccountEnabled } from '../../core/ui/BotAccount.tsx'
 import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
 import { loadContacts, peekContacts } from './contacts-cache.ts'
 import { usePermissionSave } from './permission-save.ts'
 
 const PAGE = 40
+const LABEL_STORE = 'aurabot-private-user-labels'
 type FriendRow = {
   id: string
   name?: string
@@ -19,6 +21,16 @@ type FriendRow = {
   account?: string
   resolved?: boolean
 }
+type LabelMap = Record<string, { name?: string; wxid?: string; alias?: string }>
+
+function readStoredLabels(): LabelMap {
+  try {
+    const raw = sessionStorage.getItem(LABEL_STORE)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
 
 export function PrivatePermissions({ st, toast, reload }) {
   const [catalog, setCatalog] = useState(null)
@@ -27,9 +39,14 @@ export function PrivatePermissions({ st, toast, reload }) {
   const [loadingFriends, setLoadingFriends] = useState(false)
   const friendRequest = useRef(0)
   const [accountNames, setAccountNames] = useState({})
-  const onlineAccounts = (st.connections || []).filter((row) => row.status === 'online' && row.id)
-  const accountKey = onlineAccounts
-    .map((row) => row.platform + '/' + row.id + '/' + (row.selfId || ''))
+  const enabledAccounts = (st.connections || []).filter(
+    (row) => isAccountEnabled(row) && row.platform && row.id,
+  )
+  const onlineAccounts = enabledAccounts.filter((row) => row.status === 'online')
+  // 没在线也列出已启用实例，方便选机器人；补名优先用在线的
+  const pickerAccounts = onlineAccounts.length ? onlineAccounts : enabledAccounts
+  const accountKey = pickerAccounts
+    .map((row) => row.platform + '/' + row.id + '/' + (row.selfId || '') + '/' + row.status)
     .join(',')
   useEffect(() => {
     let alive = true
@@ -61,20 +78,19 @@ export function PrivatePermissions({ st, toast, reload }) {
   }, [accountKey])
 
   const nameMap = accountNames as Record<string, { name?: string; wxid?: string }>
-  const accounts = onlineAccounts.map((row) => {
+  const accounts = pickerAccounts.map((row) => {
     const hit = nameMap[row.selfId] || {}
     const label = hit.name || hit.wxid || row.appId || row.selfId || row.id
     return {
       value: JSON.stringify([row.platform, row.id]),
       label,
-      desc: row.platform,
+      desc: [row.platform, row.status === 'online' ? '' : row.status].filter(Boolean).join(' · '),
     }
   })
+  // 默认选中第一台，否则补名/好友表都不会跑，列表只会剩裸 ID
   const selectedAccount = accounts.some((row) => row.value === friendAccount)
     ? friendAccount
-    : accounts.length === 1
-      ? accounts[0].value
-      : ''
+    : accounts[0]?.value || ''
   const friendRows = (friendResult as { account: string; rows: FriendRow[] }).rows || []
   const friends =
     (friendResult as { account: string }).account === selectedAccount ? friendRows : []
@@ -87,8 +103,15 @@ export function PrivatePermissions({ st, toast, reload }) {
   const [batchOpen, setBatchOpen] = useState(false)
   const [batchText, setBatchText] = useState('')
   /** 添加时选中的展示名 + /permissions/names 补全，避免列表只剩裸 ID */
-  const [knownLabels, setKnownLabels] = useState({})
+  const [knownLabels, setKnownLabels] = useState(readStoredLabels)
   const { busy, apply, applyMany } = usePermissionSave(toast, reload)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(LABEL_STORE, JSON.stringify(knownLabels))
+    } catch {
+      // 忽略存储失败
+    }
+  }, [knownLabels])
   const modules = (st.modules || []).map(({ id, running, commands }) => [id, running, commands])
   const catalogVersion = JSON.stringify(modules)
 
@@ -200,9 +223,46 @@ export function PrivatePermissions({ st, toast, reload }) {
     ].filter(Boolean)
     return parts.join(' · ')
   }
+  // 好友表到位后，把已授权用户的备注/昵称写进展示缓存
   useEffect(() => {
-    if (!selectedAccount || !ids.length) return
-    const [platform, botId] = JSON.parse(selectedAccount)
+    if (!friends.length || !ids.length) return
+    setKnownLabels((prev) => {
+      const next = { ...(prev as LabelMap) }
+      let changed = false
+      for (const userId of ids) {
+        const f = friendMap.get(userId)
+        if (!f) continue
+        const name = String(
+          f.resolved === false ? f.remark || f.nick || '' : f.name || '',
+        ).trim()
+        const wxid = String(f.wxid || '').trim()
+        const alias = String(f.alias || '').trim()
+        if ((!name || name === userId) && !wxid && !alias) continue
+        const cur = next[userId] || {}
+        const patch = {
+          ...cur,
+          ...(name && name !== userId ? { name } : {}),
+          ...(wxid ? { wxid } : {}),
+          ...(alias ? { alias } : {}),
+        }
+        if (patch.name === cur.name && patch.wxid === cur.wxid && patch.alias === cur.alias)
+          continue
+        next[userId] = patch
+        changed = true
+      }
+      return changed ? next : prev
+    })
+  }, [friends, authorizedKey])
+
+  useEffect(() => {
+    if (!ids.length) return
+    const account =
+      selectedAccount ||
+      (onlineAccounts[0]
+        ? JSON.stringify([onlineAccounts[0].platform, onlineAccounts[0].id])
+        : '')
+    if (!account) return
+    const [platform, botId] = JSON.parse(account)
     const missing = ids
       .filter((userId) => {
         const title = titleOf(userId)
@@ -231,7 +291,7 @@ export function PrivatePermissions({ st, toast, reload }) {
     return () => {
       alive = false
     }
-  }, [authorizedKey, selectedAccount])
+  }, [authorizedKey, selectedAccount, accountKey])
   const statusOf = (userId: string) =>
     isOpen(userId) ? 'allowed' : ids.includes(userId) ? 'paused' : 'none'
   const q = query.trim().toLowerCase()
@@ -367,7 +427,7 @@ export function PrivatePermissions({ st, toast, reload }) {
           ariaLabel="好友所属机器人"
           options={accounts}
           value={selectedAccount}
-          placeholder={accounts.length ? '选择机器人' : '暂无在线机器人'}
+          placeholder={accounts.length ? '选择机器人' : '暂无可用机器人'}
           onChange={(value) => {
             friendRequest.current++
             setLoadingFriends(false)
