@@ -65,6 +65,8 @@ test('白名单联系人：移动端底部抽屉选人，桌面端保留 Select'
   )
   assert.match(picker, /ab-contact-sheet/, '移动端应打开底部联系人抽屉')
   assert.match(picker, /完成/, '抽屉顶栏要能关闭并回到设置')
+  assert.match(picker, /clearable/, '可选支持清空已选联系人')
+  assert.match(picker, /清空选择/, '清空按钮要有明确无障碍标签')
   assert.match(picker, /e\.target === e\.currentTarget/, '点遮罩应关闭抽屉')
   assert.match(picker, /max-width:640px/, '仅按窄屏进入抽屉选人，避免桌面触摸误触发')
   assert.match(picker, /加载更多/, '抽屉应支持分页加载更多')

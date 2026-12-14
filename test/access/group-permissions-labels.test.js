@@ -41,6 +41,7 @@ test('全局设置：OwnersField 解析主人名字，待办通知提供 noticeT
   assert.match(globalSource, /用哪个机器人发/, '机器人选择要有明确步骤标签')
   assert.match(globalSource, /发给哪位好友/, '接收人选择要有明确步骤标签')
   assert.match(globalSource, /ContactPicker/, '接收人应走 ContactPicker（窄屏底部抽屉）')
+  assert.match(globalSource, /clearable/, '已选接收人应可清空，不能只能换人')
 })
 
 test('身份目录：搜索去抖且不清空列表导致闪烁，添加权限支持快捷选机器人', () => {

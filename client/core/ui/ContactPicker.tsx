@@ -12,6 +12,10 @@ type Choice<T> = {
 
 const PAGE = 40
 
+function hasPickedValue(value: unknown) {
+  return value != null && String(value) !== ''
+}
+
 /**
  * 联系人/群选择：
  * - 桌面：可搜索 Select
@@ -28,6 +32,7 @@ export function ContactPicker<T>({
   customOption,
   disabled = false,
   emptyLabel,
+  clearable = false,
 }: {
   value: T
   options: Choice<T>[]
@@ -39,6 +44,8 @@ export function ContactPicker<T>({
   customOption?: (text: string) => Choice<T> | null
   disabled?: boolean
   emptyLabel?: string
+  /** 已选时可一键清空（触发器 ×，抽屉顶部也有清空项） */
+  clearable?: boolean
 }) {
   const [mobile, setMobile] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width:640px)').matches,
@@ -49,10 +56,19 @@ export function ContactPicker<T>({
   const sheet = useRef(null)
   const search = useRef(null)
   const title = ariaLabel || '选择联系人'
+  const picked = hasPickedValue(value)
 
   const close = () => {
     setOpen(false)
     setQuery('')
+  }
+
+  const clear = (e?: { stopPropagation?: () => void; preventDefault?: () => void }) => {
+    e?.stopPropagation?.()
+    e?.preventDefault?.()
+    if (disabled) return
+    onChange('' as T)
+    close()
   }
 
   useEffect(() => {
@@ -78,20 +94,38 @@ export function ContactPicker<T>({
     }
   }, [open, mobile])
 
+  const listOptions =
+    clearable && picked
+      ? ([{ value: '' as T, label: '清空', desc: '取消当前选择' }, ...options] as Choice<T>[])
+      : options
+
   if (!mobile) {
     return (
-      <Select
-        value={value}
-        options={options}
-        onChange={onChange}
-        placeholder={placeholder}
-        ariaLabel={ariaLabel}
-        showIdentity={showIdentity}
-        onOpen={onOpen}
-        customOption={customOption}
-        disabled={disabled}
-        emptyLabel={emptyLabel}
-      />
+      <div className={cx('ab-contact-picker', clearable && picked && 'is-clearable')}>
+        <Select
+          value={value}
+          options={listOptions}
+          onChange={onChange}
+          placeholder={placeholder}
+          ariaLabel={ariaLabel}
+          showIdentity={showIdentity}
+          onOpen={onOpen}
+          customOption={customOption}
+          disabled={disabled}
+          emptyLabel={emptyLabel}
+        />
+        {clearable && picked ? (
+          <button
+            type="button"
+            className="ab-contact-clear"
+            aria-label="清空选择"
+            disabled={disabled}
+            onClick={clear}
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
     )
   }
 
@@ -100,9 +134,9 @@ export function ContactPicker<T>({
     [option.label, option.optionLabel, option.value, option.desc, option.group].some(
       (text) => text != null && String(text).toLocaleLowerCase().includes(term),
     )
-  const choices = needle ? options.filter((o) => matches(o, needle)) : options
+  const choices = needle ? listOptions.filter((o) => matches(o, needle)) : listOptions
   const extra =
-    customOption && needle && !options.some((o) => String(o.value) === query.trim())
+    customOption && needle && !listOptions.some((o) => String(o.value) === query.trim())
       ? customOption(query.trim())
       : null
   const filtered = extra && String(extra.value) !== '' ? [...choices, extra] : choices
@@ -117,7 +151,7 @@ export function ContactPicker<T>({
   }
 
   return (
-    <div className="ab-contact-picker">
+    <div className={cx('ab-contact-picker', clearable && picked && 'is-clearable')}>
       <button
         type="button"
         className="ab-sel-btn ab-contact-trigger"
@@ -141,6 +175,20 @@ export function ContactPicker<T>({
             {cur ? cur.label : <span className="ab-muted">{placeholder || '请选择'}</span>}
           </span>
         )}
+        {clearable && picked ? (
+          <span
+            role="button"
+            tabIndex={0}
+            className="ab-contact-clear"
+            aria-label="清空选择"
+            onClick={clear}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') clear(e)
+            }}
+          >
+            ×
+          </span>
+        ) : null}
         <svg
           className="chev"
           width={12}
@@ -201,12 +249,16 @@ export function ContactPicker<T>({
               {visible.length ? (
                 visible.map((option) => (
                   <button
-                    key={String(option.value)}
+                    key={String(option.value) || '__clear__'}
                     type="button"
                     role="option"
                     aria-selected={option.value === value}
                     disabled={option.disabled}
-                    className={cx('ab-contact-sheet-item', option.value === value && 'on')}
+                    className={cx(
+                      'ab-contact-sheet-item',
+                      option.value === value && 'on',
+                      String(option.value) === '' && 'is-clear',
+                    )}
                     onClick={() => pick(option)}
                   >
                     <span className="ab-contact-sheet-label">

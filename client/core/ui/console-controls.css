@@ -312,8 +312,24 @@
 .ab-root .ab-sel-search:is(:focus,:focus-visible){outline:0;border-color:var(--ab-sea);box-shadow:0 0 0 3px var(--ab-foam-2)}
 .ab-root .ab-label small{font-size:max(12px,.85em);line-height:1.6}
 .ab-root .ab-sel-btn .chev{justify-self:end}
-.ab-contact-picker{display:block;width:100%;min-width:0}
+.ab-contact-picker{display:block;width:100%;min-width:0;position:relative}
 .ab-contact-picker .ab-contact-trigger{width:100%}
+.ab-contact-picker.is-clearable>.ab-sel{padding-right:0}
+.ab-contact-picker.is-clearable>.ab-sel>.ab-sel-btn{padding-right:2.6rem}
+.ab-contact-picker.is-clearable .ab-contact-trigger:has(.ab-selected-identity),
+.ab-contact-picker.is-clearable .ab-contact-trigger:has(.ab-contact-clear){
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;
+}
+.ab-contact-clear{
+  position:absolute;right:1.55rem;top:50%;transform:translateY(-50%);
+  z-index:1;width:28px;height:28px;padding:0;margin:0;border:0;border-radius:8px;
+  display:grid;place-items:center;background:transparent;color:var(--ab-sub,#57606a);
+  font:inherit;font-size:18px;line-height:1;cursor:pointer;
+}
+.ab-contact-picker .ab-sel-btn .ab-contact-clear{position:static;transform:none}
+.ab-contact-clear:hover,.ab-contact-clear:focus-visible{background:var(--ab-hover);color:var(--ab-text,#1f2328)}
+.ab-contact-sheet-item.is-clear{border-style:dashed;color:var(--ab-sub)}
+.ab-contact-sheet-item.is-clear .ab-contact-sheet-label{font-weight:550}
 /* 窄屏：底部抽屉，背后设置页仍可见，不再整页替换 */
 dialog.ab-contact-sheet{
   position:fixed !important;

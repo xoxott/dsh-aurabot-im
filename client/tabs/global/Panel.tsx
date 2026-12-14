@@ -212,6 +212,7 @@ function NoticeTargetField({ st, draft, setDraft }) {
               ariaLabel="选择接收人"
               value={target?.id || ''}
               showIdentity
+              clearable
               placeholder={
                 loading
                   ? '正在读取好友…'
@@ -249,13 +250,8 @@ function NoticeTargetField({ st, draft, setDraft }) {
               onChange={(nextId) => {
                 const [platform, botId] = JSON.parse(accountKey)
                 const clean = String(nextId || '').trim()
-                setDraft(
-                  setPath(
-                    draft,
-                    'noticeTarget',
-                    clean ? { platform, botId, id: clean } : null,
-                  ),
-                )
+                // 清空接收人时仍保留机器人；整段恢复默认另有按钮
+                setDraft(setPath(draft, 'noticeTarget', { platform, botId, id: clean }))
               }}
             />
           </div>
