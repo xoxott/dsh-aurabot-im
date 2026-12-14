@@ -9,6 +9,7 @@ function setup(t, classify, overrides = {}, chat = {}) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
   const config = normalize({ merge: overrides, chat })
   const sent = []
+  const warnings = []
   const turnGuard = {
     groupChatAllowed: () => true,
     isBusy: () => false,
@@ -28,7 +29,13 @@ function setup(t, classify, overrides = {}, chat = {}) {
     groupPrompt: async () => ({ text: '群聊', query: '', speakers: [], archiveMessages: [] }),
     lastSpeaker: new Map(),
     classify,
-    log: { info() {} },
+    log: {
+      info() {},
+      debug() {},
+      warn(...args) {
+        warnings.push(args.map(String).join(' '))
+      },
+    },
     pushToSession: async (chat, content) => sent.push([chat.chatId, content[0].text]),
   })
   const say = (text, id = 'sandbox:a') =>
@@ -47,7 +54,7 @@ function setup(t, classify, overrides = {}, chat = {}) {
     await Promise.resolve()
     await Promise.resolve()
   }
-  return { say, tick, sent, queue }
+  return { say, tick, sent, queue, warnings }
 }
 
 test('连发三个引子先等待，补完整句后按原顺序只提交一次', async (t) => {
@@ -119,12 +126,38 @@ test('旧配置关闭了连发合并也使用本地判断', async (t) => {
 })
 
 test('模型不可用时按基础停顿提交', async (t) => {
-  const { say, tick, sent } = setup(t, async () => {
+  const { say, tick, sent, warnings } = setup(t, async () => {
     throw Error('离线')
   })
   say('明天几点集合？')
   await tick(5000)
   assert.equal(sent.length, 1)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /连发完整性判断暂不可用/)
+  assert.match(warnings[0], /退回固定等待/)
+  assert.match(warnings[0], /离线/)
+})
+
+test('分类器持续失败时 warn 限频，冷却中返回空也提示一次', async (t) => {
+  let calls = 0
+  const { say, tick, sent, warnings } = setup(t, async () => {
+    calls++
+    if (calls === 1) throw Error('加载失败')
+    return undefined
+  })
+  say('第一句还没说完')
+  await tick(100)
+  assert.equal(warnings.length, 1)
+  say('第二句也卡住', 'sandbox:b')
+  await tick(100)
+  assert.equal(warnings.length, 1, '一分钟内不应重复 warn')
+  await tick(60_000)
+  say('冷却后的第三句', 'sandbox:c')
+  await tick(100)
+  assert.equal(warnings.length, 2)
+  assert.match(warnings[1], /冷却中或尚未就绪/)
+  await tick(5000)
+  assert.ok(sent.length >= 1)
 })
 
 test('分类器超时后仍提交一次', async (t) => {

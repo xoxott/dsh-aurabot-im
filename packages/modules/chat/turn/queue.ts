@@ -29,6 +29,21 @@ export function createTurnQueue({
     busy,
   } = turnGuard
   const { groupRefs, groupEngagedRun, groupInterjects, groupMusts } = groups
+  /** 完整性分类器挂掉时限频告警，避免每条连发刷屏；仍保留 debug 细节。 */
+  let completenessFallbackAt = 0
+  const noteCompletenessFallback = (chatId: string, reason: unknown) => {
+    const detail = String((reason as { message?: string })?.message || reason || '未知原因')
+    const now = Date.now()
+    // 用「是否已告警过」判断限频，避免 Date.now() 被测时 mock 成小数时把首次告警吃掉
+    if (completenessFallbackAt && now - completenessFallbackAt < 60_000) {
+      log.debug?.(`完整性判断暂不可用（${chatId}）：${detail}`)
+      return
+    }
+    completenessFallbackAt = now || 1
+    log.warn?.(
+      `连发完整性判断暂不可用（${chatId}），已退回固定等待（约 5~15 秒），期间可能偶发抢话或合并异常：${detail}`,
+    )
+  }
 
   function enqueue(
     chat,
@@ -138,12 +153,20 @@ export function createTurnQueue({
     void (async () => {
       try {
         const score = await classify(text, current, getConfig().github)
-        if (!current() || score === undefined) return
+        if (!current()) return
+        if (score === undefined) {
+          noteCompletenessFallback(chat.chatId, '分类器冷却中或尚未就绪')
+          return
+        }
         const tail =
           previous && shortFragment && !explicitEnding && score >= 0.8
             ? await classify(latest, current, getConfig().github)
             : score
-        if (!current() || tail === undefined) return
+        if (!current()) return
+        if (tail === undefined) {
+          noteCompletenessFallback(chat.chatId, '分类器冷却中或尚未就绪')
+          return
+        }
         state.readyAt = Math.min(score, tail) < 0.8 ? incomplete : quietUntil
         log.debug?.(`连发判断 ${chat.chatId}：完整度 ${Math.min(score, tail).toFixed(3)}`)
         if (
@@ -153,7 +176,7 @@ export function createTurnQueue({
           await flush(chat.chatId)
         } else schedule()
       } catch (error) {
-        log.debug?.('完整性判断暂不可用：' + error.message)
+        noteCompletenessFallback(chat.chatId, error)
       }
     })()
   }
