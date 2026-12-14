@@ -76,6 +76,29 @@ test('朋友圈工具：适配器未连接时不暴露', () => {
   assert.equal(captureTools(ctx, { platform: 'onebot', botId: 'adapter-onebot' }).length, 0)
 })
 
+test('朋友圈工具：按网关 nativeActions 收敛，未声明动作不暴露', () => {
+  const ctx = fakeCtx()
+  const actions = new Set(['get_moments', 'get_moment_media'])
+  registerMomentsTools(ctx, {
+    botIds: () => ['adapter-onebot'],
+    enabled: () => true,
+    supportsAction: (action) => actions.has(action),
+    call: async () => TIMELINE,
+    log: {},
+  })
+  const names = captureTools(ctx, { platform: 'onebot', botId: 'adapter-onebot' }).map((t) => t.name)
+  assert.deepEqual(names, ['aura-tool-moments_timeline', 'aura-tool-moments_media'])
+  const empty = fakeCtx()
+  registerMomentsTools(empty, {
+    botIds: () => ['adapter-onebot'],
+    enabled: () => true,
+    supportsAction: () => false,
+    call: async () => TIMELINE,
+    log: {},
+  })
+  assert.equal(captureTools(empty, { platform: 'onebot', botId: 'adapter-onebot' }).length, 0)
+})
+
 test('moments_timeline：把网关数据压成好读的形状', async () => {
   const { ctx, calls } = makeTools()
   const [timeline] = captureTools(ctx, { platform: 'onebot', botId: 'adapter-onebot' })

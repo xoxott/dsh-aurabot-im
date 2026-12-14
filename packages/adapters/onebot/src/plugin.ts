@@ -176,7 +176,11 @@ export function apply(ctx: PluginContext, config: Config) {
   // 连接还没建立时返回空数组也能让模型知道"暂时不能用"。
   registerMomentsTools(ctx, {
     botIds: () => [botId],
-    enabled: () => Boolean(connection),
+    enabled: () => connection?.bot?.status === 'online',
+    supportsAction: (action) => {
+      const actions = connection?.bot?.nativeActions
+      return Array.isArray(actions) && actions.length > 0 && actions.includes(action)
+    },
     call: (action, params) => {
       const bot = connection?.bot
       if (!bot) throw new Error('OneBot 网关还没连上，暂时读不了朋友圈')

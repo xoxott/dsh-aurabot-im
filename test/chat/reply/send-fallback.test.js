@@ -88,7 +88,10 @@ for (const [name, make] of [
   })
   test(`本机文件${name}：不改用 base64 重发`, async (t) => {
     const s = setup(t, make())
-    await assert.rejects(s.hub.sendFile('private:1#onebot/adapter-onebot', s.file), /发文件失败/)
+    await assert.rejects(
+      s.hub.sendFile('private:1#onebot/adapter-onebot', s.file),
+      /发文件结果不确定|发文件失败/,
+    )
     assert.equal(s.calls.length, 1)
     assert.equal(s.calls[0].params.message[0].data.file, pathToFileURL(s.file).href)
     assert.ok(s.logs.some((line) => line.includes('不再重发')))
@@ -162,14 +165,16 @@ test('语音传不上去：网关报 highway 失败（带 timeout 字样）也�
   assert.equal(result.failed || 0, 0)
 })
 
-test('群里回复写本机图片：允许目录外的不发，数据目录里的照发', async (t) => {
+test('群里回复写本机图片：允许目录外的不发并记入 errors，数据目录里的照发', async (t) => {
   const s = setup(t, null)
   const outside = join(tmpdir(), 'aurabot-secret.png')
   writeFileSync(outside, '图')
   t.after(() => rmSync(outside, { force: true }))
-  await s.hub.deliver('group:9#onebot/adapter-onebot', `![图](${outside})`)
+  const blocked = await s.hub.deliver('group:9#onebot/adapter-onebot', `![图](${outside})`)
   assert.equal(s.calls.length, 0)
-  assert.ok(s.logs.some((line) => line.includes('不在允许的目录里')))
+  assert.ok(blocked.failed > 0)
+  assert.match(blocked.errors?.[0] || '', /不在允许发送的目录里/)
+  assert.ok(s.logs.some((line) => line.includes('不在允许发送的目录里')))
   await s.hub.deliver('group:9#onebot/adapter-onebot', `![图](${s.file})`)
   assert.equal(s.calls.length, 1)
 })

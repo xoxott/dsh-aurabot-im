@@ -452,9 +452,12 @@ export function createDeliver(deps: DeliverDeps) {
             log.warn(`附件未发送（file）：${error.message}`)
           }
         } else if (it.kind === 'image') {
-          if (localImageBlocked(chatId, it.value))
-            log.warn(`${chatId}：回复里的本机图片不在允许的目录里，没发`)
-          else await sendImage(chatId, it.value, replyId, userId)
+          if (localImageBlocked(chatId, it.value)) {
+            const msg =
+              '本机图片不在允许发送的目录里（非主人会话只能发工作区/白名单目录下的图），已跳过未发送'
+            failures.push(msg)
+            log.warn(`${chatId}：${msg}`)
+          } else await sendImage(chatId, it.value, replyId, userId)
         }
         if (
           quoteFirstOnly &&

@@ -264,6 +264,7 @@ export function createOutbound(deps: OutboundDeps) {
         if (q.ok) {
           log.warn(`发到 ${chatId} 时网关还没就绪，已排队补发：${note || error.message}`)
           recordDeliveryTypes(chatId, message, true)
+          settleOutbound(verdict, 'queued')
           return { queued: true, queuedId: q.id }
         }
         log.warn(`发到 ${chatId} 失败，且无法入队（${q.message}）：`, error.message)

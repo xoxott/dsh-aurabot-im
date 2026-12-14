@@ -447,10 +447,16 @@ export function createTurnEvents({
             if (turnToken?.replySenders && (result?.sent || result?.sentTypes?.length))
               archiveReply()
             try {
+              const queued = Boolean(result?.queuedTypes?.length)
+              const sentOk = Boolean(result?.sent)
+              const failed = Number(result?.failed || 0) > 0
+              const queuedHint = queued
+                ? '有内容在等待断线补发，请勿重复发送；对照聊天记录确认是否已到'
+                : ''
               onTurnEnd?.({
-                ok: Boolean(result?.silent || (result && !result.failed && result.sent)),
+                ok: Boolean(result?.silent || (result && !failed && (sentOk || queued))),
                 silent: Boolean(result?.silent),
-                error: result?.errors?.[0] || '',
+                error: result?.errors?.[0] || queuedHint || '',
                 result,
               })
             } catch (error) {
