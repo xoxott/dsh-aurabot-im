@@ -42,6 +42,12 @@ test('全局设置：OwnersField 解析主人名字，待办通知提供 noticeT
   assert.match(globalSource, /发给哪位好友/, '接收人选择要有明确步骤标签')
   assert.match(globalSource, /ContactPicker/, '接收人应走 ContactPicker（窄屏底部抽屉）')
   assert.match(globalSource, /clearable/, '已选接收人应可清空，不能只能换人')
+  assert.match(globalSource, /looksLikeId/, '自定义接收人只接受像账号 ID 的粘贴，不能把搜索名当 ID')
+  assert.match(
+    globalSource,
+    /通讯录里没有，按粘贴的 ID 作为接收人/,
+    '仅在粘贴真实 ID 时才提示按 ID 添加',
+  )
 })
 
 test('身份目录：搜索去抖且不清空列表导致闪烁，添加权限支持快捷选机器人', () => {

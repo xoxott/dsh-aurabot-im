@@ -220,7 +220,13 @@ function NoticeTargetField({ st, draft, setDraft }) {
                     ? '打开列表选一位好友'
                     : '粘贴用户 ID'
               }
-              emptyLabel={loading ? '正在读取好友…' : '可直接粘贴数字 ID 或微信号'}
+              emptyLabel={
+                loading
+                  ? '正在读取好友…'
+                  : friends.length
+                    ? '没有匹配的好友'
+                    : '好友列表为空；可粘贴数字 ID / wxid'
+              }
               onOpen={() => {
                 if (selectedBot && !loading && !friends.length) void loadFriends(selectedBot)
               }}
@@ -245,7 +251,24 @@ function NoticeTargetField({ st, draft, setDraft }) {
               customOption={(text) => {
                 const raw = text.trim()
                 if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw)) return null
-                return { value: raw, label: raw, desc: '按输入的 ID 作为接收人' }
+                const needle = raw.toLocaleLowerCase()
+                // 已是通讯录里的名字/ID：只让人选上面的真实好友，别再造一条「按输入 ID」
+                if (
+                  friends.some((f) =>
+                    [f.id, f.wxid, f.alias, f.name, f.nick, f.remark].some(
+                      (x) => x && String(x).toLocaleLowerCase() === needle,
+                    ),
+                  )
+                ) {
+                  return null
+                }
+                // 搜备注/昵称时绝不把中文名当成 ID；只接受粘贴进来的账号形态
+                const looksLikeId =
+                  /^\d{5,}$/.test(raw) ||
+                  /^wxid_/i.test(raw) ||
+                  /^[A-Za-z][A-Za-z0-9_-]{5,}$/.test(raw)
+                if (!looksLikeId) return null
+                return { value: raw, label: raw, desc: '通讯录里没有，按粘贴的 ID 作为接收人' }
               }}
               onChange={(nextId) => {
                 const [platform, botId] = JSON.parse(accountKey)
