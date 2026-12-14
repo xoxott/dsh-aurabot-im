@@ -49,8 +49,10 @@ test('群聊：主从 drill-down，白名单添加独立', () => {
 
 test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
   assert.match(directory, /ab-identity-toolbar/, '工具条')
-  assert.match(directory, /ab-identity-sheet/, '编辑用 dialog 弹层')
+  assert.match(directory, /Modal|ab-modal/, '编辑应走全局 Modal')
+  assert.doesNotMatch(directory, /ab-identity-sheet/, '不要再自建 identity-sheet')
   assert.match(directory, /ab-identity-form/, '表单应紧凑排布，不走通栏 Row')
+  assert.match(directory, /footer=\{/, '保存/取消应在 Modal footer，不和字段混排')
   assert.match(directory, /ContactPicker/, '添加时可从通讯录选用户/群 ID')
   assert.match(directory, /用户 ID|idFieldLabel/, '字段应叫用户/群 ID，不叫平台 ID')
   assert.doesNotMatch(directory, /label="平台 ID"/, '不要再用「平台 ID」做选人标签')

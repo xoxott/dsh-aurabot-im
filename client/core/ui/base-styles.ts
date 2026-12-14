@@ -3,6 +3,7 @@ import brandMark from './brand-mark.css'
 import base from './base-styles.css'
 import theme from './console-theme.css'
 import controls from './console-controls.css'
+import modal from './modal.css'
 import pathPicker from '../../tabs/system/schema-path.css'
 import redesign from './redesign.css'
 import personas from '../../tabs/system/personas.css'
@@ -16,6 +17,7 @@ export const CSS = [
   appearanceCss,
   accents,
   controls,
+  modal,
   redesign,
   brandMark,
   pathPicker,

@@ -375,48 +375,6 @@
   justify-content: space-between;
   margin-top: 10px;
 }
-/* PC：居中弹层；窄屏：全屏 sheet */
-.ab-identity-sheet {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(28rem, calc(100vw - 32px));
-  max-width: 28rem;
-  height: fit-content;
-  max-height: min(88vh, 720px);
-  border: 1px solid var(--ab-line);
-  border-radius: 16px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--ab-card);
-  color: var(--ab-ink, var(--ab-text));
-  box-shadow: 0 18px 48px color-mix(in srgb, #0b0f14 22%, transparent);
-  z-index: 40;
-}
-.ab-identity-sheet::backdrop {
-  background: color-mix(in srgb, #0b0f14 42%, transparent);
-}
-.ab-identity-sheet-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--ab-hair, var(--ab-line));
-}
-.ab-identity-sheet-head > b {
-  font-size: 15px;
-  font-weight: 700;
-}
-.ab-identity-sheet-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px 16px 18px;
-}
 .ab-identity-form {
   display: grid;
   gap: 12px;
@@ -453,25 +411,7 @@
   min-width: 0;
   max-width: 100%;
 }
-.ab-identity-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
 @media (max-width: 720px) {
-  .ab-identity-sheet {
-    inset: 0;
-    margin: 0;
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: var(--ab-canvas);
-  }
   .ab-identity-form-pair {
     grid-template-columns: 1fr;
   }

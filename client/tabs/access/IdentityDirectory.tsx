@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from '../../core/ui/react.ts'
+import React, { useEffect, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
-import { Btn, Card, ContactPicker, Seg, Select } from '../../core/ui/ui.ts'
+import { Btn, Card, ContactPicker, Modal, Seg, Select } from '../../core/ui/ui.ts'
 import { loadContacts, peekContacts } from './contacts-cache.ts'
 
 type Kind = 'user' | 'group' | 'channel' | 'private'
@@ -78,7 +78,14 @@ function levelSelectOptions(kind: Kind, botId: string, owner?: boolean, effectiv
   ]
 }
 
-function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
+function IdentityEditor({
+  title,
+  initial,
+  existing,
+  connections = [],
+  onClose,
+  onSave,
+}) {
   const [value, setValue] = useState(() => {
     const base = { ...(initial as Entry) }
     if (!existing && !base.platform && !base.botId) {
@@ -100,9 +107,9 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
   })
   const [loadingContacts, setLoadingContacts] = useState(false)
   const set = (key: string, next) => setValue((current) => ({ ...current, [key]: next }))
-  const write = async (action: string) => {
+  const write = async () => {
     setBusy(true)
-    const result = await post('/panel/identities/edit', { ...value, action })
+    const result = await post('/panel/identities/edit', { ...value, action: 'save' })
     setBusy(false)
     if (!result.ok) {
       setError(result.message)
@@ -142,213 +149,192 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
   }, [value.platform, value.botId, existing])
 
   return (
-    <div className="ab-identity-form">
-      <p className="ab-muted ab-small">
-        这里登记的是<strong>身份等级</strong>（0 封禁～3 普通；4/5 需私聊绑定），不是「私聊用户」里的功能开关。
-      </p>
-      <Field label="对象">
-        <Select
-          ariaLabel="对象"
-          value={value.kind}
-          disabled={existing}
-          onChange={(kind) => set('kind', kind)}
-          options={Object.entries(kinds).map(([key, name]) => ({
-            value: key,
-            label: String(name),
-          }))}
-        />
-      </Field>
-      {!existing && connections.length ? (
-        <Field label="机器人" hint="选中后自动填入平台与实例；点下方选人时再读通讯录。">
-          <Select
-            ariaLabel="快捷选机器人"
-            value={botKey}
-            placeholder="从已有机器人选择"
-            options={[
-              { value: '', label: '手动填写平台与实例' },
-              ...connections
-                .filter((c) => c.platform && c.id)
-                .map((c) => ({
-                  value: JSON.stringify([c.platform, c.id]),
-                  label: c.nickname || c.appId || c.selfId || c.id,
-                  desc: [c.platform, c.id].filter(Boolean).join(' · '),
-                })),
-            ]}
-            onChange={(next) => {
-              if (!next) {
-                setValue((current) => ({ ...current, platform: '', botId: '' }))
-                setContacts({ friends: [], groups: [] })
-                return
-              }
-              const [platform, botId] = JSON.parse(String(next))
-              const peek = peekContacts(platform, botId)
-              setContacts({ friends: peek?.friends || [], groups: peek?.groups || [] })
-              setValue((current) => ({ ...current, platform, botId }))
-            }}
-          />
-        </Field>
-      ) : null}
-      <div className="ab-identity-form-pair">
-        <Field label="平台">
-          <input
-            className="ab-input"
-            aria-label="平台"
-            value={value.platform}
-            disabled={existing}
-            onChange={(e) => set('platform', e.target.value)}
-            data-empty={(value.platform ?? '') === '' || undefined}
-          />
-        </Field>
-        <Field label="机器人实例">
-          <input
-            className="ab-input"
-            aria-label="机器人实例"
-            value={value.botId}
-            disabled={existing}
-            onChange={(e) => set('botId', e.target.value)}
-            data-empty={(value.botId ?? '') === '' || undefined}
-          />
-        </Field>
-      </div>
-      <Field
-        label={subjectLabel}
-        hint={
-          existing
-            ? undefined
-            : candidates.length
-              ? '可从通讯录选择，或直接粘贴 ID'
-              : loadingContacts
-                ? '通讯录后台加载中，也可先粘贴 ID'
-                : '粘贴用户/群数字 ID，或打开下拉从通讯录选'
-        }
-      >
-        {existing ? (
-          <input
-            className="ab-input"
-            aria-label={subjectLabel}
-            value={value.id}
-            disabled
-            data-empty={(value.id ?? '') === '' || undefined}
-          />
-        ) : (
-          <ContactPicker
-            ariaLabel={subjectLabel}
-            value={value.id}
-            showIdentity
-            placeholder={
-              candidates.length
-                ? `搜索${wantsFriends ? '好友' : '群'}备注/昵称，或粘贴 ID`
-                : `粘贴${subjectLabel}`
-            }
-            emptyLabel={
-              loadingContacts ? '通讯录加载中…也可直接粘贴 ID' : '可直接粘贴 ID'
-            }
-            onOpen={() => {
-              void ensureContacts()
-            }}
-            options={[
-              ...candidates.map((c) => ({
-                value: c.id,
-                label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
-                desc:
-                  [
-                    c.remark && c.nick && c.remark !== c.nick ? c.nick : '',
-                    c.alias || c.wxid || c.id,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || undefined,
-              })),
-              ...(value.id && !candidates.some((c) => c.id === value.id)
-                ? [{ value: value.id, label: value.id, desc: '手动填写' }]
-                : []),
-            ]}
-            customOption={(text) => {
-              const raw = text.trim()
-              if (!raw || raw.length > 256) return null
-              return { value: raw, label: raw, desc: '按输入的 ID 登记' }
-            }}
-            onChange={(next) => {
-              const id = String(next)
-              const hit = candidates.find((c) => c.id === id)
-              setValue((current) => ({
-                ...current,
-                id,
-                alias: current.alias || hit?.remark || hit?.name || '',
-              }))
-            }}
-          />
-        )}
-      </Field>
-      <Field label="备注">
-        <input
-          className="ab-input"
-          aria-label="备注"
-          value={value.alias}
-          onChange={(e) => set('alias', e.target.value)}
-          data-empty={(value.alias ?? '') === '' || undefined}
-        />
-      </Field>
-      <Field
-        label={value.kind === 'user' ? '用户等级' : '进入所需等级'}
-        hint={
-          value.kind === 'user'
-            ? '0 封禁；1–3 普通；4/5 需私聊绑定。实例留空时封禁覆盖该平台全部实例。'
-            : value.kind === 'private'
-              ? '0 关闭私聊；1–5 表示对方用户等级至少要达到该值才能进入。'
-              : '0 关闭入口；1–5 表示用户等级至少要达到该值才能进入群/频道。'
-        }
-      >
-        <Select
-          ariaLabel="等级"
-          value={value.level == null ? '' : String(value.level)}
-          disabled={value.owner}
-          onChange={(level) => set('level', level === '' ? null : Number(level))}
-          options={levelSelectOptions(value.kind, value.botId, value.owner, value.effective)}
-        />
-      </Field>
-      {error ? <p role="alert">{error}</p> : null}
-      <div className="ab-identity-form-actions">
-        <Btn kind="primary" disabled={busy || !value.platform || !value.id} onClick={() => write('save')}>
-          保存
-        </Btn>
-        <Btn disabled={busy} onClick={onClose}>
-          取消
-        </Btn>
-      </div>
-    </div>
-  )
-}
-
-function EditorSheet({ open, title, children, onClose }) {
-  const sheet = useRef(null)
-  useEffect(() => {
-    const node = sheet.current
-    if (!open || !node) return
-    if (!node.open) node.showModal()
-    return () => {
-      if (node.open) node.close()
-    }
-  }, [open])
-  if (!open) return null
-  return (
-    <dialog
-      ref={sheet}
-      className="ab-identity-sheet"
-      aria-label={title}
+    <Modal
+      open
+      title={title}
       onClose={onClose}
-      onCancel={(e) => {
-        e.preventDefault()
-        onClose()
-      }}
+      footer={
+        <>
+          <Btn disabled={busy} onClick={onClose}>
+            取消
+          </Btn>
+          <Btn
+            kind="primary"
+            disabled={busy || !value.platform || !value.id}
+            onClick={() => void write()}
+          >
+            保存
+          </Btn>
+        </>
+      }
     >
-      <header className="ab-identity-sheet-head">
-        <b>{title}</b>
-        <button type="button" className="ab-btn sm" onClick={onClose}>
-          关闭
-        </button>
-      </header>
-      <div className="ab-identity-sheet-body">{children}</div>
-    </dialog>
+      <div className="ab-identity-form">
+        <p className="ab-muted ab-small">
+          这里登记的是<strong>身份等级</strong>（0 封禁～3 普通；4/5 需私聊绑定），不是「私聊用户」里的功能开关。
+        </p>
+        <Field label="对象">
+          <Select
+            ariaLabel="对象"
+            value={value.kind}
+            disabled={existing}
+            onChange={(kind) => set('kind', kind)}
+            options={Object.entries(kinds).map(([key, name]) => ({
+              value: key,
+              label: String(name),
+            }))}
+          />
+        </Field>
+        {!existing && connections.length ? (
+          <Field label="机器人" hint="选中后自动填入平台与实例；点下方选人时再读通讯录。">
+            <Select
+              ariaLabel="快捷选机器人"
+              value={botKey}
+              placeholder="从已有机器人选择"
+              options={[
+                { value: '', label: '手动填写平台与实例' },
+                ...connections
+                  .filter((c) => c.platform && c.id)
+                  .map((c) => ({
+                    value: JSON.stringify([c.platform, c.id]),
+                    label: c.nickname || c.appId || c.selfId || c.id,
+                    desc: [c.platform, c.id].filter(Boolean).join(' · '),
+                  })),
+              ]}
+              onChange={(next) => {
+                if (!next) {
+                  setValue((current) => ({ ...current, platform: '', botId: '' }))
+                  setContacts({ friends: [], groups: [] })
+                  return
+                }
+                const [platform, botId] = JSON.parse(String(next))
+                const peek = peekContacts(platform, botId)
+                setContacts({ friends: peek?.friends || [], groups: peek?.groups || [] })
+                setValue((current) => ({ ...current, platform, botId }))
+              }}
+            />
+          </Field>
+        ) : null}
+        <div className="ab-identity-form-pair">
+          <Field label="平台">
+            <input
+              className="ab-input"
+              aria-label="平台"
+              value={value.platform}
+              disabled={existing}
+              onChange={(e) => set('platform', e.target.value)}
+              data-empty={(value.platform ?? '') === '' || undefined}
+            />
+          </Field>
+          <Field label="机器人实例">
+            <input
+              className="ab-input"
+              aria-label="机器人实例"
+              value={value.botId}
+              disabled={existing}
+              onChange={(e) => set('botId', e.target.value)}
+              data-empty={(value.botId ?? '') === '' || undefined}
+            />
+          </Field>
+        </div>
+        <Field
+          label={subjectLabel}
+          hint={
+            existing
+              ? undefined
+              : candidates.length
+                ? '可从通讯录选择，或直接粘贴 ID'
+                : loadingContacts
+                  ? '通讯录后台加载中，也可先粘贴 ID'
+                  : '粘贴用户/群数字 ID，或打开下拉从通讯录选'
+          }
+        >
+          {existing ? (
+            <input
+              className="ab-input"
+              aria-label={subjectLabel}
+              value={value.id}
+              disabled
+              data-empty={(value.id ?? '') === '' || undefined}
+            />
+          ) : (
+            <ContactPicker
+              ariaLabel={subjectLabel}
+              value={value.id}
+              showIdentity
+              placeholder={
+                candidates.length
+                  ? `搜索${wantsFriends ? '好友' : '群'}备注/昵称，或粘贴 ID`
+                  : `粘贴${subjectLabel}`
+              }
+              emptyLabel={
+                loadingContacts ? '通讯录加载中…也可直接粘贴 ID' : '可直接粘贴 ID'
+              }
+              onOpen={() => {
+                void ensureContacts()
+              }}
+              options={[
+                ...candidates.map((c) => ({
+                  value: c.id,
+                  label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
+                  desc:
+                    [
+                      c.remark && c.nick && c.remark !== c.nick ? c.nick : '',
+                      c.alias || c.wxid || c.id,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined,
+                })),
+                ...(value.id && !candidates.some((c) => c.id === value.id)
+                  ? [{ value: value.id, label: value.id, desc: '手动填写' }]
+                  : []),
+              ]}
+              customOption={(text) => {
+                const raw = text.trim()
+                if (!raw || raw.length > 256) return null
+                return { value: raw, label: raw, desc: '按输入的 ID 登记' }
+              }}
+              onChange={(next) => {
+                const id = String(next)
+                const hit = candidates.find((c) => c.id === id)
+                setValue((current) => ({
+                  ...current,
+                  id,
+                  alias: current.alias || hit?.remark || hit?.name || '',
+                }))
+              }}
+            />
+          )}
+        </Field>
+        <Field label="备注">
+          <input
+            className="ab-input"
+            aria-label="备注"
+            value={value.alias}
+            onChange={(e) => set('alias', e.target.value)}
+            data-empty={(value.alias ?? '') === '' || undefined}
+          />
+        </Field>
+        <Field
+          label={value.kind === 'user' ? '用户等级' : '进入所需等级'}
+          hint={
+            value.kind === 'user'
+              ? '0 封禁；1–3 普通；4/5 需私聊绑定。实例留空时封禁覆盖该平台全部实例。'
+              : value.kind === 'private'
+                ? '0 关闭私聊；1–5 表示对方用户等级至少要达到该值才能进入。'
+                : '0 关闭入口；1–5 表示用户等级至少要达到该值才能进入群/频道。'
+          }
+        >
+          <Select
+            ariaLabel="等级"
+            value={value.level == null ? '' : String(value.level)}
+            disabled={value.owner}
+            onChange={(level) => set('level', level === '' ? null : Number(level))}
+            options={levelSelectOptions(value.kind, value.botId, value.owner, value.effective)}
+          />
+        </Field>
+        {error ? <p role="alert">{error}</p> : null}
+      </div>
+    </Modal>
   )
 }
 
@@ -544,24 +530,19 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
           </div>
         ) : null}
       </Card>
-      <EditorSheet
-        open={Boolean(editor)}
-        title={editor?.existing ? '编辑身份等级' : '添加身份等级'}
-        onClose={() => setEditor(null)}
-      >
-        {editor ? (
-          <EditorForm
-            initial={editor.value}
-            existing={editor.existing}
-            connections={connections}
-            onClose={() => setEditor(null)}
-            onSave={() => {
-              setEditor(null)
-              refresh((n) => n + 1)
-            }}
-          />
-        ) : null}
-      </EditorSheet>
+      {editor ? (
+        <IdentityEditor
+          title={editor.existing ? '编辑身份等级' : '添加身份等级'}
+          initial={editor.value}
+          existing={editor.existing}
+          connections={connections}
+          onClose={() => setEditor(null)}
+          onSave={() => {
+            setEditor(null)
+            refresh((n) => n + 1)
+          }}
+        />
+      ) : null}
     </div>
   )
 }
