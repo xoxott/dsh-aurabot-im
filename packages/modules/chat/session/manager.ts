@@ -518,7 +518,6 @@ export function createSessionManager({
       const sids = [...new Set([activeSid, liveSid, debugSid].filter(Boolean))]
       if (!sids.length) continue
 
-      let renamed = false
       for (const sid of sids) {
         const isDebug =
           (debugSid && sid === debugSid) ||
@@ -526,17 +525,16 @@ export function createSessionManager({
         const nextTitle = nextBare + (isDebug ? '（调试）' : '')
         try {
           await controller().rename({ sessionId: sid, title: nextTitle })
-          renamed = true
         } catch (error) {
           log.debug('清理会话标题失败：', error instanceof Error ? error.message : error)
         }
       }
       const mapTitle =
         nextBare +
-        ((rec.mode || 'live') === 'debug' || (activeSid && activeSid === debugSid && activeSid)
+        ((rec.mode || 'live') === 'debug' || (activeSid && activeSid === debugSid)
           ? '（调试）'
           : '')
-      if (!renamed && mapTitle === prevTitle) continue
+      if (mapTitle === prevTitle) continue
       chats[chatId] = { ...rec, title: mapTitle }
       updated++
     }
