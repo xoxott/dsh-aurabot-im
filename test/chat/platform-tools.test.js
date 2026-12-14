@@ -83,7 +83,7 @@ test('DSH 长会话在请求冻结前注册工具，仅续用历史请求头中�
     if (stream) await stream(request, () => Promise.resolve())
     assert.deepEqual(
       request.tools.map((tool) => tool.name),
-      history ? ['save_sticker', 'collect_sticker'] : ['save_sticker'],
+      history ? ['collect_sticker', 'save_sticker'] : ['save_sticker'],
     )
     if (history) assert.equal(await registry.get('collect_sticker').execute({}), 'ok')
     bindings.dispose()

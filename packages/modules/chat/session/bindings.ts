@@ -180,6 +180,8 @@ export function createSessionBindings({
       seenToolNames.add(tool.name)
       mergedTools.push(tool)
     }
+    // 按名称稳定排序后再注册，避免模块加载顺序扰动 tools 前缀字节（DeepSeek 磁盘缓存）。
+    mergedTools.sort((a, b) => String(a.name).localeCompare(String(b.name)))
     const denied = (() => {
       try {
         return hooks?.deniedTools?.() || []
@@ -315,8 +317,6 @@ export function createSessionBindings({
         try {
           if (markerApplies(getConfig(), chat && chat.chatId)) parts.push(markerInstruction())
           if (getConfig().chat?.thinkingGuard?.enabled !== false) parts.push(codeFenceInstruction())
-          const hint = replyDifferencesFor(chat.chatId)
-          if (hint) parts.push(hint)
         } catch (error) {}
         return cleanText(parts.join('\n\n'))
       }
@@ -324,6 +324,11 @@ export function createSessionBindings({
         const parts = []
         try {
           if (getConfig().ext?.chat?.timeContext !== false) parts.push(currentTimeLine())
+        } catch (error) {}
+        try {
+          // 适配器能力差随重连变化，放动态段避免改写相对稳定的 aurabot-context。
+          const hint = replyDifferencesFor?.(chat.chatId)
+          if (hint) parts.push(hint)
         } catch (error) {}
         const state = turnState.get(sid)
         if (state?.requestNote) parts.push(state.requestNote)

@@ -42,6 +42,8 @@
               complete: true
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+            # AuraBot 已在 aurabot-turn 注入粗化本机时间；宿主插件每步追加英文明细会打断前缀缓存。
+            disabled: true
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -99,6 +101,8 @@
               complete: true
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+            # AuraBot 已在 aurabot-turn 注入粗化本机时间；宿主插件每步追加英文明细会打断前缀缓存。
+            disabled: true
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -157,6 +161,8 @@
         plugins:
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+            # AuraBot 已在 aurabot-turn 注入粗化本机时间；宿主插件每步追加英文明细会打断前缀缓存。
+            disabled: true
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -207,6 +213,8 @@
               complete: true
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+            # AuraBot 已在 aurabot-turn 注入粗化本机时间；宿主插件每步追加英文明细会打断前缀缓存。
+            disabled: true
           - id: compaction
             name: cordis:group
             group: true
@@ -241,6 +249,8 @@
               complete: true
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+            # AuraBot 已在 aurabot-turn 注入粗化本机时间；宿主插件每步追加英文明细会打断前缀缓存。
+            disabled: true
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -300,6 +310,8 @@
               complete: true
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+            # AuraBot 已在 aurabot-turn 注入粗化本机时间；宿主插件每步追加英文明细会打断前缀缓存。
+            disabled: true
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search

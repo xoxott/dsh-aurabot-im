@@ -270,7 +270,10 @@ export function createContributions(
   }
   function contextFor(args) {
     const parts = []
-    for (const rec of live.values()) {
+    // 按模块 key 排序，避免 live Map 插入顺序扰动动态上下文拼接字节。
+    for (const rec of [...live.values()].sort((a, b) =>
+      String(a.key).localeCompare(String(b.key)),
+    )) {
       for (const fn of rec.contexts) {
         try {
           const raw = typeof fn === 'function' ? fn(args) : fn
@@ -302,14 +305,16 @@ export function createContributions(
     return out
   }
   const dshTools = () =>
-    [...live.values()].flatMap((r) =>
-      r.dshTools.map((t) => ({
-        ...t,
-        name: withAuraToolPrefix(t.name),
-        module: r.moduleId,
-        instance: r.instance,
-      })),
-    )
+    [...live.values()]
+      .flatMap((r) =>
+        r.dshTools.map((t) => ({
+          ...t,
+          name: withAuraToolPrefix(t.name),
+          module: r.moduleId,
+          instance: r.instance,
+        })),
+      )
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)))
   return {
     toolCatalog,
     registeredToolNames,
