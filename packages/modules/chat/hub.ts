@@ -127,7 +127,7 @@ export function createHub({
     groupNames,
   } = groups
   const ENGAGE_MS = 3 * 60_000
-  const { refreshFriends, isFriend, membersOf, userName } = createDirectory(botOf, log)
+  const { refreshFriends, isFriend, membersOf, userName, contactLabel } = createDirectory(botOf, log)
 
   const scopeDir = ['bots', `${scope.platform}-${scope.botId}`.replace(/[^\w.-]/g, '_')]
   const localMedia = createMediaScope(
@@ -739,7 +739,15 @@ export function createHub({
       askModel,
     },
     media: { ...media, faces, stickers, currentMedia },
-    conversation: { stats, logChat, refreshFriends, repliedToBot, sendSegments, outbox },
+    conversation: {
+      stats,
+      logChat,
+      refreshFriends,
+      contactLabel,
+      repliedToBot,
+      sendSegments,
+      outbox,
+    },
     enqueue,
   })
 

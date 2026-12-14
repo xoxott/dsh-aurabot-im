@@ -28,6 +28,7 @@ import {
 import { sleep, type ContentBlock } from '../context/context.ts'
 import { promptMessage, promptQuote, textElements } from '../format/prompt-message.ts'
 import { wantsVoice } from '../../../../src/chat/reply/index.ts'
+import { privateSessionTitleScore } from '../session/title.ts'
 
 export function createIncomingMessages({
   getConfig,
@@ -68,7 +69,7 @@ export function createIncomingMessages({
   } = policy
   const { faces, stickers, currentMedia, transcribe, imagesOf, animatedNote, quotes } = media
   const { info: quotedInfo, images: quoteImages } = quotes
-  const { stats, logChat, refreshFriends, repliedToBot, sendSegments } = conversation
+  const { stats, logChat, refreshFriends, contactLabel, repliedToBot, sendSegments } = conversation
 
   function onMessage(session, quoteDeleted = false) {
     const personaId =
@@ -77,6 +78,25 @@ export function createIncomingMessages({
       pnow()
     const run = () => personaScope.run(personaId, () => onPersonaMessage(session, quoteDeleted))
     return session.target ? chatSettingsScope.run(chatSettingsKey(session.target), run) : run()
+  }
+
+  /** 入站只有内部 wxid_* 时，用通讯录点查补可搜微信号。 */
+  async function enrichPrivateNickname(msg: { kind: string; userId: string; nickname: string }) {
+    if (msg.kind !== 'private' || typeof contactLabel !== 'function') return
+    const current = String(msg.nickname || '').trim()
+    const uid = String(msg.userId || '')
+    // 已有「主名 · 可搜微信号」则不必再查
+    if (privateSessionTitleScore(current || uid, uid) >= 3) return
+    try {
+      const enriched = String((await contactLabel(uid)) || '').trim()
+      if (
+        enriched &&
+        privateSessionTitleScore(enriched, uid) > privateSessionTitleScore(current, uid)
+      )
+        msg.nickname = enriched
+    } catch (error) {
+      log.debug?.('补全私聊微信号失败：', error instanceof Error ? error.message : error)
+    }
   }
 
   async function onPersonaMessage(session, quoteDeleted: boolean) {
@@ -91,6 +111,8 @@ export function createIncomingMessages({
     const senderRole = admin ? 'owner' : senderAuthority >= 3 ? 'admin' : 'member'
     const msg = parseInbound(session, faces.nameOf)
     if (msg.userId === activity.selfId) return
+    await enrichPrivateNickname(msg)
+    if (isDisposed()) return
     const limits = mediaLimits(cfg.media)
     const incoming = msg.media
     const accepted = new Set(incoming.slice(0, limits.maxImages))

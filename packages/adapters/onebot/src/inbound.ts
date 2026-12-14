@@ -17,6 +17,7 @@ interface MessageEvent {
     nickname?: string
     remark?: string
     alias?: string
+    account?: string
     wxid?: string
   }
 }
@@ -54,7 +55,7 @@ export function inboundOf(event: MessageEvent): InboundMessage {
     userId,
     channelId: groupId ?? userId,
     guildId: groupId,
-    // 微信：优先备注/昵称，并附微信号或 wxid，避免会话列表只剩数字哈希
+    // 微信：主名 + 可搜微信号（alias/account）；不把内部 wxid_* 当微信号
     userName: contactDisplayName(event.sender, userId),
     ...(groupId && groupName && groupName !== groupId
       ? { channelName: groupName, guildName: groupName }

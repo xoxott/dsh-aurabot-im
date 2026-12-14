@@ -541,6 +541,7 @@ export function mapMessage(raw: any, channelId: string): Message {
         nickname: sender?.nickname ?? raw?.nickname,
         remark: sender?.remark,
         alias: sender?.alias,
+        account: sender?.account,
         wxid: sender?.wxid,
       },
       userId,

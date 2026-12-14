@@ -16,6 +16,7 @@ import { dataDir } from '../../../../src/core/store/index.ts'
 import { presetFor, levelFor } from '../../../../src/chat/policy/rules/access.ts'
 import { SESSION_BACKOFF } from '../../../../src/chat/session-backoff.ts'
 import { createSessionModels } from './models.ts'
+import { privateSessionTitleScore, sessionPeerLabel } from './title.ts'
 
 import type { createSessionStore } from '../store/sessions.ts'
 
@@ -93,7 +94,7 @@ export function createSessionManager({
       return `${platform} 群 · ${who}${groupNames.get(chat.groupId) || chat.groupId}`
     return isOwnerRoom(getConfig(), chat.chatId)
       ? `${platform} · ${who}${owner}私聊`
-      : `${platform} 私聊 · ${who}${chat.nickname || chat.userId}`
+      : `${platform} 私聊 · ${who}${sessionPeerLabel(chat)}`
   }
 
   function presetForChat(chat, level) {
@@ -394,14 +395,14 @@ export function createSessionManager({
       const nextTitle = titleFor(chat)
       const prevTitle = String(rec.title || '')
       const debugSuffix = cfg.debug ? '（调试）' : ''
-      // 名称后来才补齐时，把「私聊 · 数字哈希」刷新成备注/微信号
+      // 名称/可搜微信号后来才补齐，或清掉「名 · wxid_」脏后缀时，刷新侧栏标题
+      const uid = String(chat.userId || '')
       const shouldRefreshTitle =
         Boolean(nextTitle) &&
         (!prevTitle ||
           (chat.kind === 'private' &&
-            chat.userId &&
-            prevTitle.replace(/（调试）$/, '').endsWith(String(chat.userId)) &&
-            !nextTitle.endsWith(String(chat.userId))))
+            prevTitle.replace(/（调试）$/, '') !== nextTitle &&
+            privateSessionTitleScore(nextTitle, uid) > privateSessionTitleScore(prevTitle, uid)))
       const title = shouldRefreshTitle
         ? nextTitle + debugSuffix
         : prevTitle || nextTitle + debugSuffix

@@ -8,10 +8,14 @@ import {
 import { inboundOf } from '../../packages/adapters/onebot/src/inbound.ts'
 import { mapMessage } from '../../packages/adapters/onebot/src/bot.ts'
 
-test('联系人展示：备注 + 微信号', () => {
+test('联系人展示：备注 + 自定义微信号；不挂自动 wxid_', () => {
   assert.equal(
     contactDisplayName({ remark: '老王', alias: 'wang88', nickname: '昵称', wxid: 'wxid_abc' }),
     '老王 · wang88',
+  )
+  assert.equal(
+    contactDisplayName({ remark: '温', wxid: 'wxid_q224iliwq4nb22' }, '1186774797'),
+    '温',
   )
 })
 
@@ -26,22 +30,19 @@ test('联系人主名：不附带微信号，供面板/目录使用', () => {
   assert.equal(contactResolved({ nickname: '' }), false)
 })
 
-test('联系人展示：没有微信号时用 wxid，避免只剩数字哈希', () => {
-  assert.equal(
-    contactDisplayName({ nickname: '小陈', wxid: 'wxid_chen' }, '1186774797'),
-    '小陈 · wxid_chen',
-  )
+test('联系人展示：有昵称时不拼 wxid_；仅有 wxid 时才露出以免只剩数字哈希', () => {
+  assert.equal(contactDisplayName({ nickname: '小陈', wxid: 'wxid_chen' }, '1186774797'), '小陈')
   assert.equal(contactDisplayName({ wxid: 'wxid_only' }, '3194635005'), 'wxid_only')
 })
 
-test('入站私聊：sender 带 wxid 时 userName 不再是数字 id', () => {
+test('入站私聊：有昵称时 userName 是主名，不再拖 wxid_', () => {
   const msg = inboundOf({
     message_type: 'private',
     user_id: 1186774797,
     message: 'hi',
     sender: { user_id: 1186774797, nickname: '阿花', wxid: 'wxid_ahua' },
   })
-  assert.equal(msg.userName, '阿花 · wxid_ahua')
+  assert.equal(msg.userName, '阿花')
 })
 
 test('历史消息 mapMessage：同样走 contactDisplayName', () => {
@@ -54,7 +55,7 @@ test('历史消息 mapMessage：同样走 contactDisplayName', () => {
     },
     '1186774797',
   )
-  assert.equal(msg.userName, '温 · wxid_ahua')
+  assert.equal(msg.userName, '温')
 })
 
 test('入站群消息：有 group_name 时写入 channelName', () => {

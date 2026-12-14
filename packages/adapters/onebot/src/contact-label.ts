@@ -1,15 +1,30 @@
-/** 从 OneBot sender / 联系人信息拼展示名：备注优先，并附微信号或 wxid。 */
+/** 从 OneBot sender / 联系人信息拼展示名：备注优先；仅附自定义微信号，不挂 wxid_*。 */
+
+import { isAutoFilledWechatId } from '../../../../src/core/config/wechat-service-account.ts'
 
 type ContactFields = {
   card?: unknown
   nickname?: unknown
   remark?: unknown
   alias?: unknown
+  account?: unknown
   wxid?: unknown
 }
 
 const text = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
+
+/**
+ * 可展示、可搜索的微信号。
+ * 自定义 alias/account 优先；wxid_* 是微信内部号，搜不到，绝不当成微信号展示。
+ */
+export function contactAccountLabel(contact: ContactFields | undefined): string {
+  for (const value of [contact?.alias, contact?.account, contact?.wxid]) {
+    const account = text(value)
+    if (account && !isAutoFilledWechatId(account)) return account
+  }
+  return ''
+}
 
 /** 备注 / 群名片 / 昵称是否已解析（不含仅有 wxid/数字 ID 的情况）。 */
 export function contactResolved(contact: ContactFields | undefined): boolean {
@@ -26,10 +41,16 @@ export function contactPrimaryName(contact: ContactFields | undefined, fallbackI
   return remark || nick || text(fallbackId)
 }
 
-/** 聊天/历史用的展示名：主名 + 微信号（或 wxid），方便一眼认出是谁。 */
+/**
+ * 聊天/历史用的展示名：主名 + 可搜微信号。
+ * 没有自定义号时只留主名，绝不把 wxid_* 冒充成微信号。
+ */
 export function contactDisplayName(contact: ContactFields | undefined, fallbackId = ''): string {
   const name = contactPrimaryName(contact, '')
-  const account = text(contact?.alias) || text(contact?.wxid)
+  const account = contactAccountLabel(contact)
   if (name && account && name !== account) return `${name} · ${account}`
-  return name || account || text(fallbackId)
+  if (name) return name
+  // 仅有内部 wxid、没有昵称时：仍露出 wxid，总比纯数字哈希好认（但不声称它是微信号）
+  const auto = text(contact?.alias) || text(contact?.account) || text(contact?.wxid)
+  return auto || text(fallbackId)
 }
