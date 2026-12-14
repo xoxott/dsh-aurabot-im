@@ -38,6 +38,8 @@ test('私聊用户：主从 + 筛选分页 + 详情主开关', () => {
   assert.match(people, /view === 'detail'/, '移动端详情态')
   assert.match(people, /ContactPicker/, '添加走 ContactPicker')
   assert.match(people, /clearPrivate|清除全部授权/, '应支持清除授权，不只添加')
+  assert.match(people, /loadContacts|peekContacts|contacts-cache/, '好友应走共享通讯录缓存')
+  assert.doesNotMatch(people, /\/permissions\/friends\?/, '不要再单独打 friends 接口绕开缓存')
 })
 
 test('群聊：主从 drill-down，白名单添加独立', () => {

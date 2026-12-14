@@ -17,8 +17,8 @@ export function registerPermissionRoutes({
 }) {
   registerIdentityRoutes(http, directory, bots)
   const { route, query, readBody } = http
-  // 通讯录列表短缓存：面板会反复开合下拉，网关名字虽已缓存，但每次仍要整表往返。
-  const CONTACT_LIST_TTL_MS = 45_000
+  // 通讯录短缓存：好友表只拉一次，/friends 与 /contacts 共用，避免私聊页再整表打网关。
+  const CONTACT_LIST_TTL_MS = 120_000
   const contactListCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
   const cachedContactList = async (
     key: string,
@@ -29,6 +29,21 @@ export function registerPermissionRoutes({
     const payload = await build()
     if (payload?.ok) contactListCache.set(key, { at: Date.now(), payload })
     return payload
+  }
+  const friendListKey = (bot: { platform: string; id: string }) =>
+    'friend-list:' + bot.platform + ':' + bot.id
+  const loadFriendsCached = async (bot: {
+    platform: string
+    id: string
+    getFriendList: () => Promise<unknown[]>
+  }) => {
+    const cached = await cachedContactList(friendListKey(bot), async () => {
+      const friends = (await bot.getFriendList().catch(() => [])).map((user) =>
+        normalizeContactUser(user as never),
+      )
+      return { ok: true, friends }
+    })
+    return Array.isArray(cached.friends) ? cached.friends : []
   }
 
   route('/logs', async (req) => {
@@ -163,23 +178,21 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      return await cachedContactList('contacts:' + bot.platform + ':' + bot.id, async () => {
-        const [friends, guilds] = await Promise.all([
-          bot.getFriendList().catch(() => []),
-          bot.getGuildList().catch(() => []),
-        ])
-        return {
-          ok: true,
-          platform: bot.platform,
-          botId: bot.id,
-          // name 已经是"备注优先、其次昵称"（适配器里算的），这里再分开给出，
-          // 方便界面对"还没有名字"的条目做区分标注。
-          // name 是"备注优先、其次昵称"的最终显示名；
-          // remark/nick 分开给出，界面上可以同时展示。
-          friends: friends.map((u) => normalizeContactUser(u)),
-          groups: guilds.map((g) => normalizeGuild(g)),
-        }
-      })
+      const guildKey = 'guild-list:' + bot.platform + ':' + bot.id
+      const [friends, guildPayload] = await Promise.all([
+        loadFriendsCached(bot),
+        cachedContactList(guildKey, async () => {
+          const groups = (await bot.getGuildList().catch(() => [])).map((g) => normalizeGuild(g))
+          return { ok: true, groups }
+        }),
+      ])
+      return {
+        ok: true,
+        platform: bot.platform,
+        botId: bot.id,
+        friends,
+        groups: Array.isArray(guildPayload.groups) ? guildPayload.groups : [],
+      }
     } catch (error) {
       return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }
     }
@@ -191,10 +204,8 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择要读取好友的机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      return await cachedContactList('friends:' + bot.platform + ':' + bot.id, async () => {
-        const friends = (await bot.getFriendList()).map((user) => normalizeContactUser(user))
-        return { ok: true, platform: bot.platform, botId: bot.id, friends }
-      })
+      const friends = await loadFriendsCached(bot)
+      return { ok: true, platform: bot.platform, botId: bot.id, friends }
     } catch (error) {
       return { ok: false, message: '读取好友失败：' + (error.message || String(error)) }
     }

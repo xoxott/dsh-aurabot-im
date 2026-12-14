@@ -5,6 +5,7 @@ import { modOn } from '../../core/nav.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
+import { loadContacts, peekContacts } from './contacts-cache.ts'
 import { usePermissionSave } from './permission-save.ts'
 
 const PAGE = 40
@@ -101,24 +102,42 @@ export function PrivatePermissions({ st, toast, reload }) {
 
   const loadFriends = async (force = false) => {
     if (!selectedAccount) return
-    if (!force && friendResult.account === selectedAccount && friends.length) return
     const [platform, botId] = JSON.parse(selectedAccount)
+    const peek = peekContacts(platform, botId)
+    // 有会话缓存先画出列表，后台再刷新，避免每次切页都卡在「正在读取好友」
+    if (peek?.friends?.length && friendResult.account !== selectedAccount) {
+      setFriendResult({ account: selectedAccount, rows: peek.friends as FriendRow[] })
+    }
+    if (!force && friendResult.account === selectedAccount && friends.length) {
+      const fresh = peek && Date.now() - peek.at < 60_000
+      if (fresh) return
+    }
     const request = ++friendRequest.current
-    setLoadingFriends(true)
+    const hasCached =
+      Boolean(peek?.friends?.length) ||
+      (friendResult.account === selectedAccount && friends.length > 0)
+    if (!hasCached) setLoadingFriends(true)
     try {
-      const r = await get('/permissions/friends?' + new URLSearchParams({ platform, botId }))
+      const r = await loadContacts(platform, botId, force)
       if (request !== friendRequest.current) return
       if (r.ok) setFriendResult({ account: selectedAccount, rows: r.friends || [] })
-      else toast(r.message || '读取好友失败', 'err')
+      else if (!hasCached) toast(r.message || '读取好友失败', 'err')
     } catch (error) {
-      if (request === friendRequest.current) toast(error.message || '读取好友失败', 'err')
+      if (request === friendRequest.current && !hasCached)
+        toast(error.message || '读取好友失败', 'err')
     } finally {
       if (request === friendRequest.current) setLoadingFriends(false)
     }
   }
 
   useEffect(() => {
-    if (selectedAccount) void loadFriends()
+    if (!selectedAccount) return
+    const [platform, botId] = JSON.parse(selectedAccount)
+    const peek = peekContacts(platform, botId)
+    if (peek?.friends?.length) {
+      setFriendResult({ account: selectedAccount, rows: peek.friends as FriendRow[] })
+    }
+    void loadFriends()
   }, [selectedAccount])
 
   useEffect(() => {

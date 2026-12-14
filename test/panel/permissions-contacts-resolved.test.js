@@ -132,3 +132,24 @@ test('/permissions/contacts：短时间内重复请求应命中服务端缓存�
   assert.equal(guildCalls, 1)
   assert.equal(second.friends[0].name, 'A')
 })
+
+test('/permissions/friends 与 /contacts 共用好友表缓存，不重复 getFriendList', async () => {
+  let friendCalls = 0
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => {
+      friendCalls += 1
+      return [{ id: '1', name: 'A', nick: 'A', raw: { nickname: 'A' } }]
+    },
+    getGuildList: async () => [],
+  })
+  const friends = await call('/permissions/friends', { platform: 'onebot', botId: 'bot1' })
+  const contacts = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(friends.ok, true)
+  assert.equal(contacts.ok, true)
+  assert.equal(friendCalls, 1, '私聊页与通讯录应共享一次好友拉取')
+  assert.equal(contacts.friends[0].name, 'A')
+})
