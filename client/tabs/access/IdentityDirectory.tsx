@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { Btn, Card, ContactPicker, Seg, Select } from '../../core/ui/ui.ts'
+import { loadContacts, peekContacts } from './contacts-cache.ts'
 
 type Kind = 'user' | 'group' | 'channel' | 'private'
 interface Entry {
@@ -39,11 +40,32 @@ function Field({ label, hint = undefined, children }) {
   )
 }
 
+function idFieldLabel(kind: Kind) {
+  if (kind === 'user' || kind === 'private') return '用户 ID'
+  if (kind === 'group') return '群 ID'
+  return '频道 ID'
+}
+
 function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
-  const [value, setValue] = useState(initial as Entry)
+  const [value, setValue] = useState(() => {
+    const base = { ...(initial as Entry) }
+    if (!existing && !base.platform && !base.botId) {
+      const online = (connections || []).filter((c) => c.platform && c.id)
+      if (online.length === 1) {
+        base.platform = online[0].platform
+        base.botId = online[0].id
+      }
+    }
+    return base
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [contacts, setContacts] = useState({ friends: [], groups: [] })
+  const cached =
+    value.platform && value.botId ? peekContacts(value.platform, value.botId) : null
+  const [contacts, setContacts] = useState({
+    friends: cached?.friends || [],
+    groups: cached?.groups || [],
+  })
   const [loadingContacts, setLoadingContacts] = useState(false)
   const set = (key: string, next) => setValue((current) => ({ ...current, [key]: next }))
   const write = async (action: string) => {
@@ -59,26 +81,32 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
   const botKey = value.platform && value.botId ? JSON.stringify([value.platform, value.botId]) : ''
   const wantsFriends = value.kind === 'user' || value.kind === 'private'
   const candidates = wantsFriends ? contacts.friends || [] : contacts.groups || []
+  const subjectLabel = idFieldLabel(value.kind)
 
+  const ensureContacts = async () => {
+    if (!value.platform || !value.botId || existing) return
+    const peek = peekContacts(value.platform, value.botId)
+    if (peek) {
+      setContacts({ friends: peek.friends, groups: peek.groups })
+      if (Date.now() - peek.at < 60_000) return
+    }
+    setLoadingContacts(true)
+    try {
+      const r = await loadContacts(value.platform, value.botId)
+      if (r.ok) setContacts({ friends: r.friends, groups: r.groups })
+    } finally {
+      setLoadingContacts(false)
+    }
+  }
+
+  // 选中机器人后只预热缓存，不阻塞表单；真正打开选人器时再等结果
   useEffect(() => {
     if (!value.platform || !value.botId || existing) return
-    let alive = true
-    setLoadingContacts(true)
-    void get(
-      '/permissions/contacts?' +
-        new URLSearchParams({ platform: value.platform, botId: value.botId }),
-    )
-      .then((r) => {
-        if (!alive) return
-        if (r?.ok) setContacts({ friends: r.friends || [], groups: r.groups || [] })
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setLoadingContacts(false)
-      })
-    return () => {
-      alive = false
-    }
+    const peek = peekContacts(value.platform, value.botId)
+    if (peek) setContacts({ friends: peek.friends, groups: peek.groups })
+    void loadContacts(value.platform, value.botId).then((r) => {
+      if (r.ok) setContacts({ friends: r.friends, groups: r.groups })
+    })
   }, [value.platform, value.botId, existing])
 
   return (
@@ -99,7 +127,7 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
         />
       </Field>
       {!existing && connections.length ? (
-        <Field label="机器人" hint="选中后自动填入平台与实例，并可从通讯录选人。">
+        <Field label="机器人" hint="选中后自动填入平台与实例；点下方选人时再读通讯录。">
           <Select
             ariaLabel="快捷选机器人"
             value={botKey}
@@ -117,9 +145,12 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
             onChange={(next) => {
               if (!next) {
                 setValue((current) => ({ ...current, platform: '', botId: '' }))
+                setContacts({ friends: [], groups: [] })
                 return
               }
               const [platform, botId] = JSON.parse(String(next))
+              const peek = peekContacts(platform, botId)
+              setContacts({ friends: peek?.friends || [], groups: peek?.groups || [] })
               setValue((current) => ({ ...current, platform, botId }))
             }}
           />
@@ -148,32 +179,41 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
         </Field>
       </div>
       <Field
-        label="平台 ID"
+        label={subjectLabel}
         hint={
           existing
             ? undefined
-            : loadingContacts
-              ? '正在读取通讯录…'
-              : candidates.length
-                ? '可从通讯录选择，或直接粘贴 ID'
-                : '粘贴数字 ID / wxid / 群 ID'
+            : candidates.length
+              ? '可从通讯录选择，或直接粘贴 ID'
+              : loadingContacts
+                ? '通讯录后台加载中，也可先粘贴 ID'
+                : '粘贴用户/群数字 ID，或打开下拉从通讯录选'
         }
       >
         {existing ? (
           <input
             className="ab-input"
-            aria-label="平台 ID"
+            aria-label={subjectLabel}
             value={value.id}
             disabled
             data-empty={(value.id ?? '') === '' || undefined}
           />
         ) : (
           <ContactPicker
-            ariaLabel="平台 ID"
+            ariaLabel={subjectLabel}
             value={value.id}
             showIdentity
-            placeholder={candidates.length ? '搜索备注/昵称，或粘贴 ID' : '粘贴平台 ID'}
-            emptyLabel="可直接粘贴 ID"
+            placeholder={
+              candidates.length
+                ? `搜索${wantsFriends ? '好友' : '群'}备注/昵称，或粘贴 ID`
+                : `粘贴${subjectLabel}`
+            }
+            emptyLabel={
+              loadingContacts ? '通讯录加载中…也可直接粘贴 ID' : '可直接粘贴 ID'
+            }
+            onOpen={() => {
+              void ensureContacts()
+            }}
             options={[
               ...candidates.map((c) => ({
                 value: c.id,
