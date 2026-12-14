@@ -59,6 +59,10 @@ test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
   assert.match(directory, /群与频道/, '频道页应与私聊会话分开')
   assert.match(directory, /私聊会话/, '应有独立的私聊会话分类')
   assert.match(directory, /第 \$\{pageIndex\} 页|上一页/, '分页控件')
+  assert.match(directory, /confirmAction|removeRow/, '列表行可直接移除')
+  assert.match(directory, />\s*移除\s*</, '移除按钮在列表行')
+  assert.doesNotMatch(directory, /移除记录/, '不要把移除藏在编辑弹窗里')
+  assert.match(directory, /名字未解析/, '裸 ID 应标明未解析')
 })
 
 test('白名单/黑名单：添加面板与名单分页', () => {

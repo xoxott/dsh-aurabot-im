@@ -103,6 +103,41 @@ export function registerIdentityRoutes(
     return byId
   }
 
+  /** 好友表没名字时（未加好友 / resolve:0），按 ID 再查一次；结果写回缓存供轮询复用 */
+  async function fillMissingUserLabels(
+    platform: string,
+    botId: string,
+    byId: Map<string, Label>,
+    ids: string[],
+  ) {
+    const bot = bots?.get(botId, platform)
+    if (!bot || bot.status !== 'online') return
+    const missing = [...new Set(ids)].filter((id) => id && !byId.get(id)?.name).slice(0, 15)
+    if (!missing.length) return
+    await Promise.all(
+      missing.map(async (id) => {
+        try {
+          const isSelf = id === String(bot.selfId || '')
+          const user = isSelf ? await bot.getSelf() : await bot.getUser(id)
+          const item = normalizeContactUser({ ...user, id })
+          if (!item.resolved && !item.account) return
+          const prev = byId.get(id) || {}
+          byId.set(id, {
+            ...prev,
+            ...(item.resolved ? { name: item.name } : {}),
+            ...(item.nick && item.nick !== item.name ? { nickname: item.nick } : {}),
+            ...(item.account ? { account: item.account } : {}),
+          })
+        } catch {
+          // 单个查不到就保持裸 ID，不影响整页
+        }
+      }),
+    )
+    const cacheKey = platform + '\0' + botId
+    const hit = friendCache.get(cacheKey)
+    if (hit) friendCache.set(cacheKey, { at: hit.at, byId })
+  }
+
   http.route('/panel/identities', async (req) => {
     if (req.method !== 'GET') return { ok: false, message: '请使用 GET 查询' }
     const q = http.query(req)
@@ -136,6 +171,15 @@ export function registerIdentityRoutes(
           table === 'channels'
             ? await guildLabels(platform, botId)
             : await labelsFor(platform, botId)
+        if (table !== 'channels') {
+          const needLookup = rows
+            .filter(
+              (row) =>
+                bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name),
+            )
+            .map((row) => row.id)
+          await fillMissingUserLabels(platform, botId, labels, needLookup)
+        }
         return rows.map((row) => {
           const label = labels.get(row.id)
           if (!label) return table === 'channels' ? row : { ...row, account: '' }

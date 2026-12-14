@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
+import { confirmAction } from '../../core/ui/dialog.ts'
 import { Btn, Card, ContactPicker, Seg, Select } from '../../core/ui/ui.ts'
 import { loadContacts, peekContacts } from './contacts-cache.ts'
 
@@ -297,11 +298,6 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
         <Btn disabled={busy} onClick={onClose}>
           取消
         </Btn>
-        {existing ? (
-          <Btn disabled={busy} onClick={() => write('remove')}>
-            移除记录
-          </Btn>
-        ) : null}
       </div>
     </div>
   )
@@ -350,6 +346,7 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [removing, setRemoving] = useState('')
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(q), 200)
     return () => clearTimeout(t)
@@ -381,6 +378,27 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
 
   const totalHint = data?.total != null ? `共 ${data.total} 条` : data?.more ? '还有更多' : ''
   const pageIndex = Math.floor(offset / pageSize) + 1
+  const rowKey = (row: Entry) =>
+    JSON.stringify([row.platform, row.botId, row.kind, row.id])
+
+  const removeRow = async (row: Entry) => {
+    const primary = String(row.name || '')
+      .split(' · ')[0]
+      .trim()
+    const label = row.alias || primary || row.id
+    const kindLabel = kinds[row.kind] || '记录'
+    if (!(await confirmAction(`移除「${label}」这条${kindLabel}等级记录？不影响聊天记录。`)))
+      return
+    const key = rowKey(row)
+    setRemoving(key)
+    const result = await post('/panel/identities/edit', { ...row, action: 'remove' })
+    setRemoving('')
+    if (!result.ok) {
+      setError(result.message || '移除失败')
+      return
+    }
+    refresh((n) => n + 1)
+  }
 
   const addKind = table === 'users' ? 'user' : table === 'private' ? 'private' : 'group'
   const emptyHint =
@@ -433,14 +451,22 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
           {!data && loading ? <p className="ab-muted">读取中…</p> : null}
           {data && !data.rows.length ? <p className="ab-muted">{emptyHint}</p> : null}
           {(data?.rows ?? []).map((row: Entry) => {
+            const key = rowKey(row)
             const primary = String(row.name || '')
               .split(' · ')[0]
               .trim()
-            const title = row.alias || primary || row.id
+            const resolvedName = primary && primary !== row.id ? primary : ''
+            const title = row.alias || resolvedName || row.id
+            const unresolved = !row.alias && !resolvedName
             const detail = [
-              row.nickname && row.nickname !== title && row.nickname !== primary ? row.nickname : '',
+              unresolved ? '名字未解析' : '',
+              row.nickname && row.nickname !== title && row.nickname !== primary
+                ? row.nickname
+                : '',
               row.account && row.account !== title ? row.account : '',
-              row.id && row.id !== title && row.id !== row.account ? row.id : '',
+              row.id && (unresolved || (row.id !== title && row.id !== row.account))
+                ? row.id
+                : '',
             ]
               .filter(Boolean)
               .join(' · ')
@@ -452,10 +478,7 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
                 ? '已封禁'
                 : '等级 ' + row.effective
             return (
-              <div
-                className="ab-identity-row"
-                key={JSON.stringify([row.platform, row.botId, row.kind, row.id])}
-              >
+              <div className="ab-identity-row" key={key}>
                 <div className="ab-identity-row-main">
                   <b>{title}</b>
                   <small>{row.platform + ' · ' + (row.botId || '所有实例')}</small>
@@ -473,6 +496,11 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
                   <Btn small onClick={() => setEditor({ existing: true, value: row })}>
                     编辑
                   </Btn>
+                  {!row.owner ? (
+                    <Btn small disabled={removing === key} onClick={() => void removeRow(row)}>
+                      移除
+                    </Btn>
+                  ) : null}
                 </div>
               </div>
             )

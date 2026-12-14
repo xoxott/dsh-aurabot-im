@@ -2,11 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerIdentityRoutes } from '../../packages/app/panel/system/identity.ts'
 
-function setup({ userRows = [], channelRows = [], bot }) {
+function setup({ userRows = [], channelRows = [], privateRows = [], bot }) {
   const routes = new Map()
   const relabels = []
   let friendCalls = 0
   let guildCalls = 0
+  let userCalls = 0
   const wrappedBot = bot
     ? {
         ...bot,
@@ -17,6 +18,11 @@ function setup({ userRows = [], channelRows = [], bot }) {
         getGuildList: async () => {
           guildCalls++
           return bot.getGuildList()
+        },
+        getUser: async (id) => {
+          userCalls++
+          if (!bot.getUser) throw new Error('no getUser')
+          return bot.getUser(id)
         },
       }
     : undefined
@@ -33,7 +39,9 @@ function setup({ userRows = [], channelRows = [], bot }) {
     },
     {
       list(table) {
-        return { rows: table === 'channels' ? channelRows : userRows, more: false }
+        const rows =
+          table === 'channels' ? channelRows : table === 'private' ? privateRows : userRows
+        return { rows, more: false }
       },
       async relabel(key, name, nickname) {
         relabels.push({ key, name, nickname })
@@ -53,7 +61,7 @@ function setup({ userRows = [], channelRows = [], bot }) {
   return {
     get: (query) => routes.get('/panel/identities')({ method: 'GET', query }),
     relabels,
-    counts: () => ({ friendCalls, guildCalls }),
+    counts: () => ({ friendCalls, guildCalls, userCalls }),
   }
 }
 
@@ -128,4 +136,46 @@ test('身份目录频道表：从群列表补齐裸 ID 群名、跳过 @chatroom
   assert.equal(h.relabels.length, 1)
   assert.equal(h.relabels[0].name, '家庭群')
   assert.equal(h.counts().guildCalls, 1, '群列表也要 60s 缓存')
+})
+
+test('私聊会话：好友表没有名字时用 getUser 补全，并只查一次', async () => {
+  const h = setup({
+    privateRows: [
+      {
+        platform: 'onebot',
+        botId: 'b1',
+        kind: 'private',
+        id: '672218291',
+        name: '672218291',
+        nickname: '',
+      },
+    ],
+    bot: {
+      id: 'b1',
+      platform: 'onebot',
+      selfId: '9999',
+      status: 'online',
+      getSelf: async () => ({ id: '9999', name: '机器人' }),
+      getFriendList: async () => [],
+      getGuildList: async () => [],
+      getUser: async (id) => ({
+        id,
+        name: '小明',
+        nick: '小明',
+        raw: { nickname: '小明', remark: '' },
+      }),
+    },
+  })
+
+  const first = await h.get({ table: 'private' })
+  assert.equal(first.ok, true)
+  assert.equal(first.rows[0].name, '小明')
+  assert.equal(h.relabels.length, 1)
+  assert.equal(h.relabels[0].name, '小明')
+  assert.equal(h.counts().userCalls, 1)
+
+  const second = await h.get({ table: 'private' })
+  assert.equal(second.rows[0].name, '小明')
+  assert.equal(h.counts().userCalls, 1, '写回好友缓存后轮询不再重复 getUser')
+  assert.equal(h.relabels.length, 1, '同一主体只 relabel 一次')
 })
