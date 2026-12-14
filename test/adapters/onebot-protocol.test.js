@@ -114,6 +114,11 @@ test('反向 WS：令牌、路径、X-Self-ID、客户端角色不对时拒绝�
     h.conn.client.start()
     assert.ok(await until(() => h.states.includes('listening')))
     await assert.rejects(mock.reverse(url, { accessToken: 'wrong' }), { status: 401 })
+    assert.ok(
+      await until(() => h.offline.some((r) => /访问令牌不对/.test(String(r)))),
+      '令牌错误应浮到机器人离线原因，面板不再停在「正在连接…」',
+    )
+    assert.match(h.conn.bot.lastErrorMessage, /访问令牌不对/)
     await assert.rejects(mock.reverse(url, { accessToken: '' }), { status: 401 })
     await assert.rejects(mock.reverse(`ws://127.0.0.1:${port}/other`), { status: 404 })
     await assert.rejects(mock.reverse(url, { self: '99999' }), { status: 403 })
@@ -322,6 +327,26 @@ test('心跳报告离线：标记离线、期间事件缓冲，恢复在线后�
     assert.ok(await until(() => h.offline.length === 2))
     mock.push({ post_type: 'meta_event', meta_event_type: 'lifecycle', sub_type: 'enable' })
     assert.ok(await until(() => h.online() === 3))
+  } finally {
+    h.conn.client.stop()
+    await mock.close()
+  }
+})
+
+test('健康轮询：仅有 good=false 也标记离线（兼容只回 good 的网关）', async () => {
+  const mock = await startMockOneBot({ selfId: BOT })
+  const h = connect(forwardEp(mock), { healthIntervalMs: 80 })
+  try {
+    h.conn.client.start()
+    assert.ok(await until(() => h.online() === 1))
+    mock.state.status = { good: false, state: 'logged_out' }
+    assert.ok(
+      await until(() => h.offline.length >= 1, 3000),
+      'get_status 只有 good=false 也应判离线',
+    )
+    assert.equal(h.conn.bot.status, 'offline')
+    mock.state.status = { good: true }
+    assert.ok(await until(() => h.online() === 2, 3000), 'good=true 后应恢复')
   } finally {
     h.conn.client.stop()
     await mock.close()

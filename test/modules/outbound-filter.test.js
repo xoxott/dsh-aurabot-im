@@ -60,11 +60,12 @@ test('出站正文、链接和附件名在实际投递前过滤，修改规则�
   )
   assert.deepEqual(sent, ['transport', 'send', 'transport', 'send'])
   assert.equal(await send(text('仅讨论 sk- 前缀和 apiKey 字段')), 'receipt')
+  // 坏规则跳过，不因一条写坏而全量停发
   settings.patterns = ['[']
-  await blocked(text('等待修正规则'))
-  await blocked(text('仍在等待'))
-  assert.equal(warnings.filter((line) => line.includes('格式无效')).length, 1)
-  settings.patterns = ['EXAMPLE']
+  assert.equal(await send(text('坏规则不应拦下正常话')), 'receipt')
+  assert.ok(warnings.some((line) => line.includes('格式无效') && line.includes('跳过')))
+  // 好坏混排：坏的跳过，好的仍拦
+  settings.patterns = ['EXAMPLE', '[']
   await blocked(text('example'))
   assert.equal(await send(text('可以发送')), 'receipt')
   assert.ok(warnings.every((line) => !line.includes(secret)))

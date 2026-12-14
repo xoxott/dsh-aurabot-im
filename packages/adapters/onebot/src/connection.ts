@@ -194,10 +194,19 @@ export function createOneBotConnection(options: ConnectionOptions) {
       if (current !== generation) return
       try {
         const st = await client.call('get_status', {}, { timeoutMs: 8_000, retries: 0 })
-        // 网关没实现 get_status 时 properties 里不会带 online，维持现状
-        if (current === generation && st && typeof st === 'object' && 'online' in st) {
-          if (st.online === false) accountDown(typeof st.state === 'string' ? st.state : 'offline')
-          else if (st.online === true) accountUp(current)
+        // OneBot 11：online / good 任一明确为 false 都当账号不可用。
+        // 两者都没有时（网关未实现）才维持现状，避免误杀。
+        if (current === generation && st && typeof st === 'object') {
+          const online =
+            'online' in st
+              ? (st as { online?: unknown }).online
+              : 'good' in st
+                ? (st as { good?: unknown }).good
+                : undefined
+          if (online === false) {
+            const state = (st as { state?: unknown }).state
+            accountDown(typeof state === 'string' ? state : 'offline')
+          } else if (online === true) accountUp(current)
         }
       } catch {
         // 轮询失败不立刻判死：可能只是一次超时，交给 WS 生命周期处理

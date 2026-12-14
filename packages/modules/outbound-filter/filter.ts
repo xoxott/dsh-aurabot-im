@@ -27,24 +27,43 @@ function searchable(elements: Element[]) {
   return [text.join(''), ...fields]
 }
 
+/** 逐条编译；坏规则跳过并告警，不因一条写坏而全量静默停发。 */
+function compilePatterns(
+  patterns: string[],
+  logger: { warn: (message: string) => void },
+): RegExp[] {
+  const expressions: RegExp[] = []
+  const bad: string[] = []
+  for (const source of patterns.filter(Boolean)) {
+    try {
+      expressions.push(new RegExp(source, 'iu'))
+    } catch {
+      bad.push(source)
+    }
+  }
+  if (bad.length) {
+    const preview = bad
+      .slice(0, 3)
+      .map((s) => JSON.stringify(s.length > 40 ? s.slice(0, 40) + '…' : s))
+      .join('、')
+    logger.warn(
+      `出站正则有 ${bad.length} 条格式无效已跳过（${preview}${bad.length > 3 ? ' 等' : ''}）；其余 ${expressions.length} 条仍生效，不会因此暂停全部发送`,
+    )
+  }
+  return expressions
+}
+
 export function apply(ctx: Ctx) {
   let saved = ''
   let expressions: RegExp[] = []
-  let invalid = false
   ctx.on('before-send', ({ elements, platform, botId }) => {
     const patterns = ctx.config.patterns ?? []
     const revision = JSON.stringify(patterns)
     if (saved !== revision) {
       saved = revision
-      try {
-        expressions = patterns.filter(Boolean).map((source) => new RegExp(source, 'iu'))
-        invalid = false
-      } catch {
-        invalid = true
-        ctx.logger.warn('出站正则格式无效，发送已暂停')
-      }
+      expressions = compilePatterns(patterns, ctx.logger)
     }
-    if (invalid) return false
+    if (!expressions.length) return
     const content = searchable(elements)
     if (
       expressions.some((pattern) =>

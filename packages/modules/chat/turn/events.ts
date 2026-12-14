@@ -285,10 +285,12 @@ export function createTurnEvents({
           }
           return
         } else {
-          log.info(`${chatId}：重写后仍然没有正文标记，这轮不发`)
+          log.warn(`${chatId}：重写后仍然没有正文标记，这轮不发（对方只会看到沉默）`)
           text = ''
         }
       }
+      // 标记重试已失败：后面按失败回执，不要当成「她选择不说话」
+      const markerGaveUp = Boolean(st.markerRetried && !text && !preface && completed)
       st.thinking = null
       st.toolText = ''
 
@@ -357,19 +359,26 @@ export function createTurnEvents({
       st.turnToken = null
       st.wantVoice = false
       if (sys) {
-        if (completed) sys.resolve(text)
-        else sys.reject(new Error('这一轮没正常结束：' + (d.reason?.kind || '?')))
+        if (completed) {
+          if (markerGaveUp) sys.reject(new Error('输出没有正文标记，这轮未发送'))
+          else sys.resolve(text)
+        } else sys.reject(new Error('这一轮没正常结束：' + (d.reason?.kind || '?')))
         return
       }
       if (!completed) {
         const detail = String(d.reason?.error?.message || d.reason?.failure?.message || '')
           .replace(/\s+/g, ' ')
           .slice(0, 180)
+        const kind = String(d.reason?.kind || '?')
         log.warn(
-          `${chatId} 这一轮没正常结束（${d.reason?.kind || '?'}${detail ? '：' + redact(detail) : ''}），不发`,
+          `${chatId} 这一轮没正常结束（${kind}${detail ? '：' + redact(detail) : ''}），不发；对方只会看到沉默`,
         )
         try {
-          onTurnEnd?.({ ok: false, error: detail || String(d.reason?.kind || '这一轮没正常结束') })
+          onTurnEnd?.({
+            ok: false,
+            silent: true,
+            error: detail || `这一轮没正常结束（${kind}）`,
+          })
         } catch (error) {
           log.debug('本轮失败回执出错：', error.message)
         }
@@ -393,7 +402,15 @@ export function createTurnEvents({
       }
       if (!text) {
         try {
-          onTurnEnd?.({ ok: true, silent: true, text: '' })
+          if (markerGaveUp) {
+            onTurnEnd?.({
+              ok: false,
+              silent: true,
+              error: '输出没有正文标记，这轮未发送',
+            })
+          } else {
+            onTurnEnd?.({ ok: true, silent: true, text: '' })
+          }
         } catch (error) {
           log.debug('本轮结束回执出错：', error.message)
         }

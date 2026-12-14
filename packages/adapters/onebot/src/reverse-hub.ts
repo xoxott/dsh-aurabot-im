@@ -18,6 +18,8 @@ export interface ReverseClaim {
   busy(): boolean
   accept(sock: WebSocket, req: IncomingMessage): void
   status(listening: boolean, error: string): void
+  /** 网关连入被拒（令牌/路径/角色等）：面板应显示原因，别一直停在「正在连接…」 */
+  authFailed?(reason: string): void
   log: { info(m: string): void; warn(m: string): void; debug?(m: string): void }
 }
 
@@ -57,6 +59,7 @@ function pick(listener: Listener, req: IncomingMessage) {
   if (!onPath.length)
     return {
       log: all[0]?.log,
+      claims: all,
       reject: {
         code: 404,
         text: 'Not Found',
@@ -68,12 +71,18 @@ function pick(listener: Listener, req: IncomingMessage) {
   if (!allowed.length)
     return {
       log: onPath[0].log,
-      reject: { code: 401, text: 'Unauthorized', reason: '访问令牌不对' },
+      claims: onPath,
+      reject: {
+        code: 401,
+        text: 'Unauthorized',
+        reason: '访问令牌不对，请检查与网关配置是否一致',
+      },
     }
   const role = String(req.headers['x-client-role'] || '')
   if (/^(api|event)$/i.test(role))
     return {
       log: allowed[0].log,
+      claims: allowed,
       reject: {
         code: 400,
         text: 'Bad Request',
@@ -87,6 +96,7 @@ function pick(listener: Listener, req: IncomingMessage) {
     if (selfId && /^\d+$/.test(expected) && selfId !== expected)
       return {
         log: only.log,
+        claims: [only],
         reject: {
           code: 403,
           text: 'Forbidden',
@@ -167,6 +177,11 @@ function open(key: string, host: string, port: number) {
     const got = pick(listener, req)
     if (got.reject) {
       got.log?.warn(`拒绝了网关的反向连接：${got.reject.reason}`)
+      for (const claim of got.claims || []) {
+        try {
+          claim.authFailed?.(got.reject.reason)
+        } catch {}
+      }
       return refuse(socket, got.reject)
     }
     sockets.handleUpgrade(req, socket, head, (sock) => {

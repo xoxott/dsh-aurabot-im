@@ -173,6 +173,7 @@ export function createOneBotClient({
   let listening = false
   let listenError = ''
   let authWarned = false
+  let lastReverseAuthFail = ''
   let beatInterval = 0
   let watchdog: ReturnType<typeof setTimeout> | undefined
   const pending = new Map()
@@ -544,6 +545,7 @@ export function createOneBotClient({
     log.info(
       `OneBot 网关已反向连入（${req.socket.remoteAddress || '?'}${selfId ? '，账号 ' + selfId : ''}）`,
     )
+    lastReverseAuthFail = ''
     setState('connected')
   }
 
@@ -561,6 +563,15 @@ export function createOneBotClient({
       busy: () => ws !== null,
       accept: acceptReverse,
       log,
+      authFailed(reason) {
+        if (release !== mine || ws) return
+        const message = reason || '反向连接被拒绝'
+        // 网关会反复重试；同原因只抬一次状态，避免刷屏
+        if (state === 'error' && lastReverseAuthFail === message) return
+        lastReverseAuthFail = message
+        // 令牌/路径被拒时监听口仍开着，但面板不能一直停在「正在连接…」
+        setState('error', message)
+      },
       status(ok, error) {
         if (release !== mine) return
         listening = ok
