@@ -138,4 +138,7 @@ test('导航菜单拖拽禁用文本选中，且触屏二级菜单不依赖 hove
   assert.match(redesignCss, /\.v2-archive-action,\.v2-drag-handle\{[^}]*width:\s*36px;height:\s*36px/)
   assert.match(redesignCss, /\.v2-drag-handle\{[^}]*touch-action:\s*none/)
   assert.match(tideCss, /\.v2-sort-toggle\+\.v2-sidebar-toggle\{margin-left:0\}/)
+
+  // 4) 移动端抽屉菜单点击外部遮罩区域自动关闭，且从菜单内拖出不误关
+  assert.match(navTsx, /className="v2-drawer"[\s\S]*?onPointerDown=[\s\S]*?onClick=[\s\S]*?drawer\.current\?\.close\(\)/)
 })

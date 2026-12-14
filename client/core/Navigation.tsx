@@ -288,6 +288,7 @@ function NavBar({
 }: any) {
   const root = useRef(null),
     drawer = useRef(null),
+    drawerPointerInside = useRef(false),
     launcher = useRef(null),
     palette = useRef(null),
     search = useRef(null)
@@ -858,6 +859,28 @@ function NavBar({
             className="v2-drawer"
             data-tour-preview={tour || undefined}
             aria-label="功能菜单"
+            onPointerDown={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              drawerPointerInside.current =
+                e.clientX >= r.left &&
+                e.clientX <= r.right &&
+                e.clientY >= r.top &&
+                e.clientY <= r.bottom
+            }}
+            onClick={(e) => {
+              const startedInside = drawerPointerInside.current
+              drawerPointerInside.current = false
+              if (tour || startedInside || e.target !== e.currentTarget) return
+              const r = e.currentTarget.getBoundingClientRect()
+              if (
+                e.clientX < r.left ||
+                e.clientX > r.right ||
+                e.clientY < r.top ||
+                e.clientY > r.bottom
+              ) {
+                drawer.current?.close()
+              }
+            }}
             onKeyDown={(e) => {
               if (tour || e.key !== 'Tab') return
               const focusable = Array.from(
