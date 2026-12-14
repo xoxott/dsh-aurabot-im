@@ -28,7 +28,9 @@ test('群聊权限：从 /permissions/contacts 拉群名并提供可搜索 Selec
 
 test('私聊权限：展示好友备注/微信号/wxid，并支持按账号字段搜索', () => {
   assert.match(peopleSource, /subOf\(/, '应汇总昵称与微信号副标题')
-  assert.match(peopleSource, /f\?\.alias \|\| f\?\.wxid/, '副标题应露出微信号或 wxid')
+  assert.match(peopleSource, /titleOf\(/, '列表/详情应用可读名称而不是裸 ID')
+  assert.match(peopleSource, /knownLabels|rememberLabel|\/permissions\/names/, '添加后应补全名字')
+  assert.match(peopleSource, /f\?\.alias \|\| f\?\.wxid|known\?\.alias \|\| f\?\.alias/, '副标题应露出微信号或 wxid')
 })
 
 test('全局设置：OwnersField 解析主人名字，待办通知提供 noticeTarget 配置入口', () => {

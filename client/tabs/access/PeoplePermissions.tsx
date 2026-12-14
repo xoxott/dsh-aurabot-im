@@ -86,6 +86,8 @@ export function PrivatePermissions({ st, toast, reload }) {
   const [quickId0, setQuickId] = useState('')
   const [batchOpen, setBatchOpen] = useState(false)
   const [batchText, setBatchText] = useState('')
+  /** 添加时选中的展示名 + /permissions/names 补全，避免列表只剩裸 ID */
+  const [knownLabels, setKnownLabels] = useState({})
   const { busy, apply, applyMany } = usePermissionSave(toast, reload)
   const modules = (st.modules || []).map(({ id, running, commands }) => [id, running, commands])
   const catalogVersion = JSON.stringify(modules)
@@ -154,23 +156,82 @@ export function PrivatePermissions({ st, toast, reload }) {
     ...Object.values(cfg.commandAllow || {}),
   ]
   const ids = [...new Set(saved.flat().map(String))].filter((id) => !owners.has(id))
+  const authorizedKey = ids.join(',')
   const friendMap = new Map<string, FriendRow>(
     (friends as FriendRow[]).map((row) => [String(row.id), row]),
   )
-  const names = new Map<string, string>(
-    (friends as FriendRow[])
-      .filter((row) => row.resolved !== false && row.name && String(row.name) !== String(row.id))
-      .map(({ id, name }): [string, string] => [String(id), String(name)]),
-  )
+  const rememberLabel = (userId: string, label?: { name?: string; wxid?: string; alias?: string }) => {
+    const id = String(userId)
+    const name = String(label?.name || '').trim()
+    const wxid = String(label?.wxid || '').trim()
+    const alias = String(label?.alias || '').trim()
+    if (!name && !wxid && !alias) return
+    if (name && name === id && !wxid && !alias) return
+    setKnownLabels((prev) => ({
+      ...prev,
+      [id]: {
+        ...(prev[id] || {}),
+        ...(name && name !== id ? { name } : {}),
+        ...(wxid ? { wxid } : {}),
+        ...(alias ? { alias } : {}),
+      },
+    }))
+  }
+  const labels = knownLabels as Record<string, { name?: string; wxid?: string; alias?: string }>
+  const titleOf = (userId: string) => {
+    const id = String(userId)
+    const known = labels[id]?.name
+    if (known && known !== id) return known
+    const f = friendMap.get(id)
+    if (f?.resolved !== false && f?.name && String(f.name) !== id) return String(f.name)
+    if (f?.remark && f.remark !== id) return String(f.remark)
+    if (f?.nick && f.nick !== id) return String(f.nick)
+    return id
+  }
   const subOf = (userId: string) => {
-    const f = friendMap.get(userId)
+    const id = String(userId)
+    const f = friendMap.get(id)
+    const known = labels[id]
+    const title = titleOf(id)
     const parts = [
-      f?.remark && f?.nick && f.remark !== f.nick ? f.nick : '',
-      f?.alias || f?.wxid || f?.account || '',
-      names.get(userId) ? userId : '',
+      f?.remark && f?.nick && f.remark !== f.nick && f.nick !== title ? f.nick : '',
+      known?.alias || f?.alias || known?.wxid || f?.wxid || f?.account || '',
+      title !== id ? id : '',
     ].filter(Boolean)
     return parts.join(' · ')
   }
+  useEffect(() => {
+    if (!selectedAccount || !ids.length) return
+    const [platform, botId] = JSON.parse(selectedAccount)
+    const missing = ids
+      .filter((userId) => {
+        const title = titleOf(userId)
+        return !title || title === userId
+      })
+      .slice(0, 20)
+    if (!missing.length) return
+    let alive = true
+    ;(async () => {
+      try {
+        const r = await get(
+          '/permissions/names?' +
+            new URLSearchParams({ platform, botId, ids: missing.join(',') }).toString(),
+        )
+        if (!alive || !r?.ok) return
+        for (const userId of missing) {
+          const name = r.names?.[userId]
+          const wxid = r.wxids?.[userId]
+          const alias = r.aliases?.[userId]
+          if (name || wxid || alias) rememberLabel(userId, { name, wxid, alias })
+        }
+      } catch {
+        // 解析失败就继续显示 ID
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [authorizedKey, selectedAccount])
   const statusOf = (userId: string) =>
     isOpen(userId) ? 'allowed' : ids.includes(userId) ? 'paused' : 'none'
   const q = query.trim().toLowerCase()
@@ -183,7 +244,20 @@ export function PrivatePermissions({ st, toast, reload }) {
       return true
     }
     const f = friendMap.get(userId)
-    const hit = [userId, f?.name, f?.remark, f?.nick, f?.alias, f?.wxid, f?.account].some((v) =>
+    const known = labels[userId]
+    const hit = [
+      userId,
+      titleOf(userId),
+      known?.name,
+      known?.alias,
+      known?.wxid,
+      f?.name,
+      f?.remark,
+      f?.nick,
+      f?.alias,
+      f?.wxid,
+      f?.account,
+    ].some((v) =>
       String(v || '')
         .toLowerCase()
         .includes(q),
@@ -207,9 +281,17 @@ export function PrivatePermissions({ st, toast, reload }) {
   const quickId = quickId0.trim()
   const canQuickAdd = isChatId(quickId) && !owners.has(quickId) && !isOpen(quickId)
   const addPrivate = async (userId) => {
-    if (!isChatId(userId) || owners.has(String(userId))) return
-    if (await apply(String(userId), 'private', { chat: true })) {
-      setSelected(String(userId))
+    const target = String(userId)
+    if (!isChatId(target) || owners.has(target)) return
+    const f = friendMap.get(target)
+    if (f)
+      rememberLabel(target, {
+        name: f.resolved === false ? f.remark || f.nick || '' : f.name,
+        wxid: f.wxid,
+        alias: f.alias,
+      })
+    if (await apply(target, 'private', { chat: true })) {
+      setSelected(target)
       setQuickId('')
       setView('detail')
     }
@@ -218,7 +300,7 @@ export function PrivatePermissions({ st, toast, reload }) {
   const clearPrivate = async (userId: string) => {
     const target = String(userId)
     if (!isChatId(target) || owners.has(target)) return
-    const label = names.get(target) || target
+    const label = titleOf(target)
     if (!(await confirmAction(`清除「${label}」的全部私聊授权？关闭私聊并撤销已开的功能和命令。`)))
       return
     const changes: Record<string, boolean> = { chat: false }
@@ -344,7 +426,7 @@ export function PrivatePermissions({ st, toast, reload }) {
               onClick={() => openDetail(userId)}
             >
               <span className="ab-access-item-main">
-                <b>{names.get(userId) || userId}</b>
+                <b>{titleOf(userId)}</b>
                 {subOf(userId) ? <small>{subOf(userId)}</small> : null}
               </span>
               {badge(userId)}
@@ -435,7 +517,18 @@ export function PrivatePermissions({ st, toast, reload }) {
               if (!isChatId(raw) || owners.has(raw)) return null
               return { value: raw, label: raw, desc: '按输入的 ID 添加' }
             }}
-            onChange={(next) => setQuickId(String(next))}
+            onChange={(next) => {
+              const id = String(next)
+              setQuickId(id)
+              const f = friendMap.get(id)
+              if (f) {
+                rememberLabel(id, {
+                  name: f.resolved === false ? f.remark || f.nick || '' : f.name,
+                  wxid: f.wxid,
+                  alias: f.alias,
+                })
+              }
+            }}
           />
           <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
             <Btn kind="primary" disabled={busy || !canQuickAdd} onClick={() => addPrivate(quickId)}>
@@ -492,8 +585,8 @@ export function PrivatePermissions({ st, toast, reload }) {
           返回
         </button>
         <div className="ab-access-detail-title">
-          <b>{names.get(id) || id}</b>
-          {subOf(id) ? <small>{subOf(id)}</small> : <small>{id}</small>}
+          <b>{titleOf(id)}</b>
+          {subOf(id) ? <small>{subOf(id)}</small> : titleOf(id) !== id ? <small>{id}</small> : null}
         </div>
         {badge(id)}
       </div>
