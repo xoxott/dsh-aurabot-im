@@ -18,6 +18,9 @@ export interface FetchOptions {
 
   allowLanFile?: boolean
 
+  /** OneBot 网关取媒体的动作；默认按元素类型推断（image→get_image，video→get_video…） */
+  gatewayAction?: string
+
   fetchImpl?: typeof fetch
 }
 
@@ -303,6 +306,15 @@ export async function fetchGuarded(url: string, o: GuardedOptions = {}): Promise
   throw new Error('重定向次数太多')
 }
 
+function gatewayActionOf(el: MediaElement | null | undefined, override?: string): string {
+  if (override) return override
+  const type = String(el?.type || '')
+  if (type === 'video') return 'get_video'
+  if (type === 'file') return 'get_file'
+  if (type === 'voice' || type === 'record') return 'get_record'
+  return 'get_image'
+}
+
 export async function elementBytes(
   el: MediaElement | null | undefined,
   bot?: MediaResolver | null,
@@ -338,13 +350,19 @@ export async function elementBytes(
       ? attrs.url.trim()
       : '')
   if (bot?.internal && fileId) {
+    const action = gatewayActionOf(el, o.gatewayAction)
     try {
-      const info = await bot.internal<{ file?: string; url?: string }>(
-        'get_image',
+      const info = await bot.internal<{ file?: string; url?: string; base64?: string }>(
+        action,
         { file: fileId },
-        { timeoutMs: 15000 },
+        { timeoutMs: action === 'get_image' ? 15000 : 60000 },
       )
-      for (const src of [info?.file, info?.url].filter(Boolean)) {
+      const candidates = [
+        info?.file,
+        info?.url,
+        info?.base64 ? `base64://${info.base64}` : '',
+      ].filter(Boolean)
+      for (const src of candidates) {
         try {
           const allowLocal =
             src === info?.file
@@ -359,7 +377,7 @@ export async function elementBytes(
       lastErr = error
     }
   }
-  throw lastErr || new Error('这个图片没有可用的地址')
+  throw lastErr || new Error('这个媒体没有可用的地址')
 }
 
 export function formatBytes(n: number | null | undefined): string {

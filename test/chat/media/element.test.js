@@ -139,6 +139,22 @@ test('OneBot 图片只有 file id 时仍保留 attrs.file，供 get_image 解析
   assert.equal(image.attrs.url, 'mmexport123.jpg')
 })
 
+test('OneBot 文件只有 file id 时写入 attrs.id，不把 fileid 当成 url', () => {
+  const [file] = fromOneBot([{ type: 'file', data: { file: 'cdn-attach-1', name: 'a.txt' } }])
+  assert.equal(file.type, 'file')
+  assert.equal(file.attrs.file, 'cdn-attach-1')
+  assert.equal(file.attrs.id, 'cdn-attach-1')
+  assert.equal(file.attrs.name, 'a.txt')
+  assert.equal(file.attrs.url, undefined)
+})
+
+test('OneBot 视频 file id 保留给 get_video', () => {
+  const [video] = fromOneBot([{ type: 'video', data: { file: 'cdn-video-1' } }])
+  assert.equal(video.type, 'video')
+  assert.equal(video.attrs.file, 'cdn-video-1')
+  assert.equal(video.attrs.url, 'cdn-video-1')
+})
+
 test('字符串也能直接当元素源', () => {
   assert.equal(stringify('你好'), '你好')
   assert.equal(toText('**加粗**'), '**加粗**')

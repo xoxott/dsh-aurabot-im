@@ -580,7 +580,7 @@ export function createIncomingMessages({
     const imageFails = Array.isArray(imgs?.failed) ? imgs.failed : []
     if (imageFails.length) {
       turnNotes.push(
-        `（有 ${imageFails.length} 张图没拉下来，模型看不到原图：${imageFails.slice(0, 3).join('；')}）`,
+        `（有 ${imageFails.length} 个图片/视频没拉下来，模型看不到原画面：${imageFails.slice(0, 3).join('；')}）`,
       )
     }
 

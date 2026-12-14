@@ -125,6 +125,48 @@ test('OneBot getFileUrl：群和私聊接口不同', async () => {
   assert.deepEqual(calls[1][1], { user_id: 1, file_id: 'f1', file_hash: 'h' })
 })
 
+test('微信网关：getFileUrl 走 get_file，fileid 不当直链', async () => {
+  const calls = []
+  const bot = new OneBotBot({
+    isConnected: () => true,
+    call: async (action, params) => {
+      calls.push([action, params])
+      if (action === 'get_supported_actions') return ['get_file', 'get_image', 'get_video']
+      if (action === 'get_file') return { base64: Buffer.from('你好文件').toString('base64') }
+      throw new Error('unexpected ' + action)
+    },
+  })
+  bot.markOnline()
+  await bot.discoverNativeActions()
+  const r = await readChatFile({
+    bot,
+    chat,
+    file: file({ url: '', id: 'cdn-file-id-1', name: 'a.txt' }),
+  })
+  assert.equal(r.ok, true)
+  assert.match(r.message, /你好文件/)
+  assert.deepEqual(
+    calls.filter((c) => c[0] === 'get_file').map((c) => c[0]),
+    ['get_file'],
+  )
+  assert.deepEqual(calls.find((c) => c[0] === 'get_file')[1], { file: 'cdn-file-id-1' })
+})
+
+test('微信文件段：只有 file id 时也能解析出 id 供 get_file', () => {
+  const m = parseMessageEvent(
+    {
+      message_type: 'private',
+      user_id: 1,
+      message: [{ type: 'file', data: { file: 'cdn-attach-xyz', name: '备注.txt' } }],
+    },
+    2,
+  )
+  assert.equal(m.text, '[文件 备注.txt]')
+  assert.equal(m.files[0].id, 'cdn-attach-xyz')
+  assert.equal(m.files[0].url, '')
+  assert.equal(m.files[0].name, '备注.txt')
+})
+
 test('gifFrames 数出动图帧数', () => {
   const frame = [0x21, 0xf9, 4, 0, 0, 0, 0, 0]
   const gif = Buffer.from([

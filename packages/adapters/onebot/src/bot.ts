@@ -490,8 +490,20 @@ export class OneBotBot extends Bot {
     file: FileRef,
     type?: Message['channelType'],
   ): Promise<string> {
-    if (file.url) return file.url
+    if (file.url && /^(?:https?:|base64:\/\/|data:)/i.test(file.url)) return file.url
     if (!file.id) return ''
+    const actions = this.actions
+    // 微信网关只有 get_file（CDN fileid + aeskey），没有 QQ 那套 *_file_url
+    const wechatFile =
+      actions.includes('get_file') &&
+      !actions.includes('get_private_file_url') &&
+      !actions.includes('get_group_file_url')
+    if (wechatFile) {
+      const r = await this.call('get_file', { file: file.id }, { timeoutMs: 60000 })
+      if (r?.base64) return 'base64://' + String(r.base64)
+      if (r?.file) return String(r.file)
+      return String(r?.url || '')
+    }
     const extra = file.extra || {}
     const r =
       type === 'private'

@@ -100,17 +100,21 @@ export function parseMessageEvent(event, selfId, { faceName }: ParseMessageEvent
       case 'video':
         texts.push('[视频]')
         break
-      case 'file':
+      case 'file': {
+        const rawUrl = String(d.url || '')
+        const fetchable = /^(?:https?:|base64:\/\/|data:)/i.test(rawUrl)
+        const fileId = String(d.id ?? d.file_id ?? d.file ?? '')
         texts.push(`[文件 ${d.name || d.file || ''}]`)
         files.push({
           name: String(d.name || d.file || ''),
           size: Number(d.size ?? d.file_size) || 0,
-          id: String(d.id ?? d.file_id ?? ''),
-          url: String(d.url || ''),
+          id: fileId || (!fetchable ? rawUrl : ''),
+          url: fetchable ? rawUrl : '',
           hash: String(d.file_hash || ''),
           busid: Number(d.busid) || 0,
         })
         break
+      }
       case 'flash_file':
         texts.push(d.title ? `[闪传文件：${String(d.title)}]` : '[闪传文件]')
         break

@@ -52,14 +52,29 @@ export function fromOneBot(segments: unknown): Element[] {
     }
     if (type === 'image' || type === 'voice' || type === 'video' || type === 'file') {
       // 微信 OneBot 常只给 file id（不是 http/路径）。url 与 file 必须分开留着，
-      // 否则 elementBytes 只会把 id 当网址拉，永远走不到 get_image。
-      const file = String(data.file ?? '').trim()
+      // 否则 elementBytes 只会把 id 当网址拉，永远走不到 get_image / get_video。
+      const file = String(data.file ?? data.file_id ?? data.id ?? '').trim()
       const url = String(data.url ?? '').trim()
+      const fetchable = (s: string) => /^(?:https?:|base64:\/\/|data:|file:)/i.test(s)
       const attrs: Record<string, unknown> = {}
-      if (url) attrs.url = url
-      else if (file) attrs.url = file
-      if (file) attrs.file = file
+      if (type === 'file') {
+        // 文件：fileid 不能塞进 url，否则 read_file 会当成直链跳过 get_file
+        if (url && fetchable(url)) attrs.url = url
+        else if (file && fetchable(file)) attrs.url = file
+        if (file && !fetchable(file)) {
+          attrs.file = file
+          attrs.id = String(data.id ?? data.file_id ?? file)
+        } else if (data.id || data.file_id) {
+          attrs.id = String(data.id ?? data.file_id)
+        }
+      } else {
+        if (url) attrs.url = url
+        else if (file) attrs.url = file
+        if (file) attrs.file = file
+      }
       if (data.name) attrs.name = data.name
+      if (data.size != null) attrs.size = data.size
+      if (data.file_size != null) attrs.file_size = data.file_size
       if (isStickerSegment(raw)) {
         attrs.sticker = true
         if (data.summary) attrs.alt = String(data.summary)

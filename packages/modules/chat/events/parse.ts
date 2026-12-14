@@ -193,16 +193,22 @@ export function parseInbound(
           break
         }
         case 'video':
+          out.media.push(el)
           texts.push(attrs.title || attrs.name ? `[视频 ${attrs.title || attrs.name}]` : '[视频]')
           break
         case 'file': {
           const name = String(attrs.name || attrs.title || attrs.file || '')
+          const rawUrl = String(attrs.url || '')
+          const fetchable = /^(?:https?:|base64:\/\/|data:)/i.test(rawUrl)
+          const id = String(
+            attrs.id ?? attrs.file_id ?? (!fetchable ? attrs.file || rawUrl : '') ?? '',
+          )
           texts.push(`[文件 ${name}]`)
           out.files.push({
             name,
             size: Number(attrs.size ?? attrs.file_size) || 0,
-            id: String(attrs.id ?? attrs.file_id ?? ''),
-            url: String(attrs.url || ''),
+            id,
+            url: fetchable ? rawUrl : '',
             hash: String(attrs.file_hash || ''),
             busid: Number(attrs.busid) || 0,
           })

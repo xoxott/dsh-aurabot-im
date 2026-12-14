@@ -52,14 +52,19 @@ function decodeText(buf) {
   }
 }
 
+function fetchableFileUrl(url: unknown) {
+  return typeof url === 'string' && /^(?:https?:|base64:\/\/|data:)/i.test(url)
+}
+
 async function fileUrl(bot, chat, file) {
-  if (file.url) return file.url
-  if (!file.id || typeof bot?.getFileUrl !== 'function') return ''
+  if (fetchableFileUrl(file.url)) return file.url
+  const id = String(file.id || (!fetchableFileUrl(file.url) ? file.url : '') || '').trim()
+  if (!id || typeof bot?.getFileUrl !== 'function') return ''
   const group = chat.kind === 'group'
   return String(
     (await bot.getFileUrl(
       group ? chat.groupId : chat.userId,
-      { name: file.name, id: file.id, extra: { hash: file.hash, busid: file.busid } },
+      { name: file.name, id, extra: { hash: file.hash, busid: file.busid } },
       group ? 'group' : 'private',
     )) || '',
   )
@@ -103,8 +108,9 @@ export async function readChatFile({
   try {
     const url = await fileUrl(bot, chat, file)
     if (!url) return { ok: false, message: `拿不到《${file.name}》的下载地址，可能已经过期` }
-    if (!/^https?:\/\//i.test(url))
-      return { ok: false, message: '文件下载地址需要使用 HTTP 或 HTTPS' }
+    // 微信 get_file 返回 base64://；QQ 等仍是 https
+    if (!/^(?:https?:|base64:\/\/|data:)/i.test(url))
+      return { ok: false, message: '文件下载地址无效（需要 HTTP(S) 或网关返回的内容）' }
     buf = await download(url, { maxBytes, allowLocal: false })
     if (image) {
       const block = await previewFile(dsh, buf, ext).catch(() => null)
