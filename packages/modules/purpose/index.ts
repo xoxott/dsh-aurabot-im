@@ -141,10 +141,14 @@ export function apply(ctx, config) {
       return { ok: false, message: '没有可用的主人私聊连接' }
     if (r.outcome === 'delivery-failed') return { ok: false, message: '未确认消息送达' }
     if (r.outcome === 'sent') return { ok: true, message: '已经去找你了' }
-    if (r.outcome === 'silent') return { ok: true, message: '她这轮想了想，决定不说（不硬发）' }
+    if (r.outcome === 'silent') return { ok: false, message: '她这轮想了想，决定不说（不硬发）' }
     if (r.outcome === 'muted') return { ok: false, message: '主人在私聊里让她闭嘴了' }
     if (r.outcome === 'disabled') return { ok: false, message: '主动私聊开关是关的' }
-    return { ok: true, message: `这轮结束：${r.outcome}` }
+    if (r.outcome === 'skipped-no-candidate')
+      return { ok: false, message: '这轮没想到合适话题，没有发出消息' }
+    if (r.outcome === 'skipped-materials')
+      return { ok: false, message: '素材不够，没有发出消息' }
+    return { ok: false, message: `这轮结束：${r.outcome}` }
   })
   const panelEngine = (req) => {
     const q = ctx.server.query(req)

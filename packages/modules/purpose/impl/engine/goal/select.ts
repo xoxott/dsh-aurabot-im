@@ -254,12 +254,15 @@ export function selectPurpose({
     const followUp = item?.kind === 'memory-follow-up'
     if (!followUp && isDuplicateText(text, recent)) return
 
-    if (item?.goalId && recent.some((h) => h && h.goalId === item.goalId)) return
+    // 投递失败不算「已经聊过」——否则面板手动触发会被旧的 delivery-failed 永久卡死
+    const consumed = (h) =>
+      h && h.outcome !== 'delivery-failed' && h.outcome !== 'failed' && h.outcome !== 'unavailable'
+    if (item?.goalId && recent.some((h) => consumed(h) && h.goalId === item.goalId)) return
 
     if (
       !followUp &&
       item?.sourceId &&
-      recent.some((h) => h && h.sourceId && h.sourceId === item.sourceId)
+      recent.some((h) => consumed(h) && h.sourceId && h.sourceId === item.sourceId)
     )
       return
     if (candidates.some((c) => textSimilarity(c.text, text) >= 0.8)) return

@@ -1178,6 +1178,52 @@ test('黏人地板：connectFloor 抬 connect 驱动下限', () => {
   assert.ok(clingy.connect <= 0.95)
 })
 
+test('选题：投递失败的 goalId 不算耗尽，允许重试', () => {
+  const goal = {
+    id: 'g-retry',
+    owner: 'self',
+    domain: 'share',
+    object: { type: 'persona', name: '分享' },
+    intent: '想再跟主人说一件完全不同的小事',
+    evidence: [{ id: 'e1', text: '证据', source: 'persona', at: 1 }],
+    confidence: 0.6,
+    value: 0.6,
+    urgency: 0.4,
+    risk: 0.1,
+    action: 'share',
+    nextStep: '说说',
+    status: 'active',
+    emotion: 'calm',
+  }
+  const blocked = engine.selectPurpose({
+    seeds: [],
+    goals: [goal],
+    pending: [],
+    history: [{ goalId: 'g-retry', outcome: 'sent', text: '已经成功说过一次', purpose: '旧' }],
+    now: Date.now(),
+    random: () => 0,
+  })
+  assert.equal(blocked.purpose, null, '成功发过的 goal 仍要避开')
+
+  const retry = engine.selectPurpose({
+    seeds: [],
+    goals: [goal],
+    pending: [],
+    history: [
+      {
+        goalId: 'g-retry',
+        outcome: 'delivery-failed',
+        text: '上次没发出去',
+        purpose: '旧',
+      },
+    ],
+    now: Date.now(),
+    random: () => 0,
+  })
+  assert.ok(retry.purpose, 'delivery-failed 应允许同一 goal 再试')
+  assert.equal(retry.purpose.goalId, 'g-retry')
+})
+
 test('情绪画像：候选带 valence/arousal，提示词强弱措辞跟 arousal 走', () => {
   assert.deepEqual(engine.emotionProfile('excited'), { valence: 0.8, arousal: 0.8 })
   assert.deepEqual(

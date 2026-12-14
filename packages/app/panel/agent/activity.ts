@@ -60,18 +60,15 @@ export function registerActivityRoutes({
         'delivery-failed': '未确认消息送达',
         unavailable: '账号已离线或配置已变更',
         disabled: '主动私聊开关是关的',
+        'skipped-no-candidate': '这轮没想到合适话题，没有发出消息',
+        'skipped-materials': '素材不够，没有发出消息',
+        'skipped-busy': '她正忙着回话，这轮先不打扰',
+        'skipped-cooldown': '还在冷却，稍后再试',
+        'skipped-topic-closed': '这个话题已经收过了，没有再发',
       }[r.outcome]
     return {
-      ok:
-        !!r &&
-        ![
-          'disabled',
-          'select-owner',
-          'no-owner',
-          'unavailable',
-          'delivery-failed',
-          'failed',
-        ].includes(r.outcome),
+      // 只有真正发出去才算成功；silent/skipped 以前会绿勾，容易误以为已私聊
+      ok: !!r && r.outcome === 'sent',
       targets: pu.targets(),
       message: msg || (r ? `这轮结束：${r.outcome}` : '没有结果'),
       result: redactTokens(r),

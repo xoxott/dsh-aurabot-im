@@ -487,6 +487,7 @@ export function createPurpose({
       evidence: upcoming.careTopic,
     }
     const hasEnough =
+      force ||
       Boolean(careSeed || ctx.followUp) ||
       (friend
         ? ctx.materials.items.length >= Math.max(1, config.minMaterials)
@@ -524,7 +525,26 @@ export function createPurpose({
         emotions: emotionItems(),
       })
     const suggestion = careSeed && select([careSeed], [], [])
-    const picked = suggestion?.purpose ? suggestion : select(ctx.seeds, ctx.goals, state.pending)
+    let picked = suggestion?.purpose ? suggestion : select(ctx.seeds, ctx.goals, state.pending)
+    // 面板「现在就让ta来找我」：force 时若选题被历史耗尽，塞一条软问候，别空跑还提示成功
+    if (!picked.purpose && force) {
+      picked = {
+        purpose: {
+          kind: 'care',
+          need: 'connect',
+          action: 'care',
+          text: '想现在找主人说说话',
+          source: 'manual',
+          sourceId: `force-${now}`,
+          weight: 1,
+          at: now,
+          evidence: '面板手动触发',
+        },
+        candidates: [],
+        fromPending: false,
+      }
+      log.info?.(`目的（${reason}）：没有现成话题，改用手动词候`)
+    }
     state.lastMaterialCount = ctx.materials.items.length
     state.lastCandidateCount = picked.candidates.length
     if (!picked.purpose) {
