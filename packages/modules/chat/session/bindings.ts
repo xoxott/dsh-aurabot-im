@@ -303,47 +303,65 @@ export function createSessionBindings({
       }
     }
     try {
+      // 拆成两段：前面相对稳定（利于 DeepSeek 前缀缓存），时间/心情/记忆等动态段挂在后面。
+      const stableContext = () => {
+        const parts = []
+        if (chat.kind === 'group') parts.push(groupReadingGuide)
+        if (chat.kind === 'private' || chat.kind === 'group') {
+          parts.push(
+            '【回复格式】请使用 Satori <message>...</message> XML 块包裹要发送的回复；块外文字不会发送。这是回复的第一原则，也可以避免你误把思考内容当作回复发送。',
+          )
+        }
+        try {
+          if (markerApplies(getConfig(), chat && chat.chatId)) parts.push(markerInstruction())
+          if (getConfig().chat?.thinkingGuard?.enabled !== false) parts.push(codeFenceInstruction())
+          const hint = replyDifferencesFor(chat.chatId)
+          if (hint) parts.push(hint)
+        } catch (error) {}
+        return cleanText(parts.join('\n\n'))
+      }
+      const dynamicContext = () => {
+        const parts = []
+        try {
+          if (getConfig().ext?.chat?.timeContext !== false) parts.push(currentTimeLine())
+        } catch (error) {}
+        const state = turnState.get(sid)
+        if (state?.requestNote) parts.push(state.requestNote)
+        for (const note of state?.turnNotes || []) {
+          if (note) parts.push(note)
+        }
+        for (const p of contextProviders || []) {
+          try {
+            const t = p({ chat, level, sessionId: sid })
+            if (t) parts.push(t)
+          } catch (error) {}
+        }
+        return cleanText(parts.join('\n\n'))
+      }
+      const publishSources = (stable: string, dynamic: string) => {
+        const text = cleanText([stable, dynamic].filter(Boolean).join('\n\n'))
+        const active = currentPromptSources()
+        const sources = active?.chatId === chat.chatId ? active : sourcesFor(chat.chatId)
+        sources.context = text
+        outputSources.set(chat.chatId, sources)
+        return text
+      }
       offs.push(
         agent.ctx.systemPrompt.context({
           name: 'aurabot-context',
           order: 905,
+          text: () => stableContext(),
+        }),
+      )
+      offs.push(
+        agent.ctx.systemPrompt.context({
+          name: 'aurabot-turn',
+          order: 990,
           text: () => {
-            const parts = []
-            if (chat.kind === 'group') parts.push(groupReadingGuide)
-            if (chat.kind === 'private' || chat.kind === 'group') {
-              parts.push(
-                '【回复格式】请使用 Satori <message>...</message> XML 块包裹要发送的回复；块外文字不会发送。这是回复的第一原则，也可以避免你误把思考内容当作回复发送。',
-              )
-            }
-            try {
-              if (getConfig().ext?.chat?.timeContext !== false) parts.push(currentTimeLine())
-            } catch (error) {}
-            const state = turnState.get(sid)
-            if (state?.requestNote) parts.push(state.requestNote)
-            for (const note of state?.turnNotes || []) {
-              if (note) parts.push(note)
-            }
-
-            try {
-              if (markerApplies(getConfig(), chat && chat.chatId)) parts.push(markerInstruction())
-
-              if (getConfig().chat?.thinkingGuard?.enabled !== false)
-                parts.push(codeFenceInstruction())
-              const hint = replyDifferencesFor(chat.chatId)
-              if (hint) parts.push(hint)
-            } catch (error) {}
-            for (const p of contextProviders || []) {
-              try {
-                const t = p({ chat, level, sessionId: sid })
-                if (t) parts.push(t)
-              } catch (error) {}
-            }
-            const text = cleanText(parts.join('\n\n'))
-            const active = currentPromptSources()
-            const sources = active?.chatId === chat.chatId ? active : sourcesFor(chat.chatId)
-            sources.context = text
-            outputSources.set(chat.chatId, sources)
-            return text
+            const stable = stableContext()
+            const dynamic = dynamicContext()
+            publishSources(stable, dynamic)
+            return dynamic
           },
         }),
       )

@@ -25,10 +25,14 @@ function setup() {
   }
 }
 
-test('owner can inspect and change independent permissions without implicitly granting chat', () => {
+test('owner can inspect and change permissions; granting capabilities also opens private chat', () => {
   const x = setup()
-  assert.match(x.call('添加 生图 10000002'), /暂不生效/)
-  assert.deepEqual(x.config().allow.private, [])
+  // 只加生图时一并打开私聊，避免「已添加却暂不生效」
+  const granted = x.call('添加 生图 10000002')
+  assert.match(granted, /已添加/)
+  assert.doesNotMatch(granted, /暂不生效/)
+  assert.deepEqual(x.config().allow.private, ['10000002'])
+  assert.deepEqual(x.config().capabilityAllow.image, ['10000002'])
   assert.match(x.call('授权 10000002 私聊 reset'), /已添加/)
   assert.match(x.call('授权 10000002 model ext:probe:admin'), /无法授予/)
   assert.equal(x.config().commandAllow.model, undefined)

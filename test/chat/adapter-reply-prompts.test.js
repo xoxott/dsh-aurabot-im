@@ -108,9 +108,16 @@ test('四个在线实例各自向模型声明扩展，已挂载的会话随连�
         ['12345', '12345'],
       )
     }
-    const context = fake.agents.get(turn.sessionId).contexts.get('aurabot-context')
-    assert.equal(context.text(), turn.ctxText)
-    return () => context.text()
+    const agent = fake.agents.get(turn.sessionId)
+    assert.ok(agent.contexts.has('aurabot-context'))
+    assert.ok(agent.contexts.has('aurabot-turn'), '时间/动态提醒应挂在后置 aurabot-turn')
+    const allContext = () =>
+      [...agent.contexts.values()]
+        .map((c) => c.text())
+        .filter(Boolean)
+        .join('\n')
+    assert.equal(allContext(), turn.ctxText)
+    return allContext
   }
 
   let qqConnection = official

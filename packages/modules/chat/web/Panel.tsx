@@ -342,7 +342,7 @@ function ChatSettingsForm({ draft, setDraft, perRoom = false }) {
         <Row
           key="rt"
           label="话写在思考里也捞出来"
-          hint="她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认关"
+          hint="她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认开"
         >
           {f.sw('chat.rescueFromThinking')}
         </Row>,

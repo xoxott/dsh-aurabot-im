@@ -48,8 +48,15 @@ export function changePermissions(
     return { ok: false, message: '请选择要修改的权限' }
   }
   const allowed = new Set(privatePermissionCatalog(commands).map(({ key }) => key))
+  // 授予生图/点歌/命令等时一并打开私聊，避免「已添加却暂不生效」的假开体验。
+  // 显式 changes.chat === false 时不强制（例如只要预挂能力、先关掉私聊）。
+  const nextChanges = { ...changes }
+  if (kind === 'private') {
+    const grantingExtra = Object.entries(nextChanges).some(([key, on]) => on && key !== 'chat')
+    if (grantingExtra && nextChanges.chat !== false) nextChanges.chat = true
+  }
   const next = { ...cfg }
-  for (const [key, enabled] of Object.entries(changes)) {
+  for (const [key, enabled] of Object.entries(nextChanges)) {
     const location = permissionLocation(key, kind)
     if (!location || typeof enabled !== 'boolean' || (enabled && !allowed.has(key))) {
       return {
