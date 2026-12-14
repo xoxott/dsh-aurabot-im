@@ -530,22 +530,11 @@ export function PrivatePermissions({ st, toast, reload }) {
           {['功能', '命令', '扩展命令'].map((group) => {
             const items = permissions.filter((item) => item.group === group)
             if (!items.length) return null
-            if (group === '功能') {
-              return (
-                <section key={group} className="ab-access-section">
-                  <h4>{group}</h4>
-                  <div className="ab-access-options">{items.map(toggle)}</div>
-                </section>
-              )
-            }
             return (
-              <details key={group} className="ab-access-section">
-                <summary>
-                  {group}
-                  <span className="ab-muted"> · {items.length}</span>
-                </summary>
+              <section key={group} className="ab-access-section">
+                <h4>{group}</h4>
                 <div className="ab-access-options">{items.map(toggle)}</div>
-              </details>
+              </section>
             )
           })}
           {inactive.length ? (
