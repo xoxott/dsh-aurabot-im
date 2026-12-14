@@ -1,25 +1,64 @@
-.ab-notice-target-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: stretch;
+.ab-notice-target {
+  display: grid;
+  gap: 10px;
   width: 100%;
   min-width: 0;
 }
-.ab-notice-target-fields > .ab-sel,
-.ab-notice-target-fields > .ab-contact-picker {
-  flex: 1 1 220px;
+.ab-notice-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ab-card-2, var(--ab-foam));
+  border: 1px solid var(--ab-line);
   min-width: 0;
 }
-@media (max-width: 640px) {
+.ab-notice-summary-k {
+  flex: none;
+  color: var(--ab-sub);
+  font-size: 12px;
+}
+.ab-notice-summary-v {
+  min-width: 0;
+  font-weight: 600;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.ab-notice-target-fields {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.ab-notice-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ab-notice-field-label {
+  color: var(--ab-sub);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.ab-notice-field .ab-sel,
+.ab-notice-field .ab-contact-picker {
+  width: 100%;
+  min-width: 0;
+}
+.ab-notice-target-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ab-notice-target-foot {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 641px) {
   .ab-notice-target-fields {
-    flex-direction: column;
-  }
-  .ab-notice-target-fields > .ab-sel,
-  .ab-notice-target-fields > .ab-contact-picker,
-  .ab-notice-target-fields > .ab-btn {
-    width: 100%;
-    flex: none;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    align-items: end;
   }
 }
 

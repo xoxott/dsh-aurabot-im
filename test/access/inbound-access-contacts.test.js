@@ -57,15 +57,23 @@ test('可搜索下拉：空查询时限制大列表 DOM，避免几百好友卡�
   assert.match(controls, /setVisibleCount/, '应维护可见条数做懒加载')
 })
 
-test('白名单联系人：移动端走独立查询页，桌面端保留 Select', () => {
+test('白名单联系人：移动端底部抽屉选人，桌面端保留 Select', () => {
   assert.match(source, /ContactPicker/, '白名单目标应使用 ContactPicker')
   const picker = readFileSync(
     new URL('../../client/core/ui/ContactPicker.tsx', import.meta.url),
     'utf8',
   )
-  assert.match(picker, /ab-contact-sheet/, '移动端应打开全屏联系人查询页')
-  assert.match(picker, /返回/, '全屏选人页要能返回设置')
-  assert.match(picker, /max-width:640px/, '仅按窄屏进入全屏选人，避免桌面触摸误触发')
-  assert.match(picker, /加载更多/, '查询页应支持分页加载更多')
+  assert.match(picker, /ab-contact-sheet/, '移动端应打开底部联系人抽屉')
+  assert.match(picker, /完成/, '抽屉顶栏要能关闭并回到设置')
+  assert.match(picker, /e\.target === e\.currentTarget/, '点遮罩应关闭抽屉')
+  assert.match(picker, /max-width:640px/, '仅按窄屏进入抽屉选人，避免桌面触摸误触发')
+  assert.match(picker, /加载更多/, '抽屉应支持分页加载更多')
   assert.match(picker, /onScroll/, '滚动到底应继续懒加载')
+  const css = readFileSync(
+    new URL('../../client/core/ui/console-controls.css', import.meta.url),
+    'utf8',
+  )
+  assert.match(css, /dialog\.ab-contact-sheet/, '抽屉样式应挂在 contact-sheet dialog 上')
+  assert.match(css, /inset:\s*auto 0 0 0/, '抽屉应从底部升起，不能整页盖死')
+  assert.match(css, /78dvh/, '抽屉高度应留出背后设置页上下文')
 })

@@ -150,92 +150,119 @@ function NoticeTargetField({ st, draft, setDraft }) {
     else setFriends([])
   }, [accountKey, selectedBot?.status])
 
+  const botLabel =
+    selectedBot?.nickname || selectedBot?.appId || selectedBot?.selfId || selectedBot?.id || ''
+  const friend =
+    target?.id && friends.find((f) => f.id === target.id)
+  const personLabel = friend
+    ? friend.resolved === false
+      ? target.id + '（名字未解析）'
+      : friend.name || target.id
+    : target?.id || ''
+  const summary = !accountKey
+    ? '默认发给第一位主人'
+    : personLabel
+      ? `${botLabel || '已选机器人'} → ${personLabel}`
+      : `${botLabel || '已选机器人'} · 还没选接收人`
+
   return (
-    <div className="ab-grid ab-notice-target" style={{ width: '100%' }}>
+    <div className="ab-notice-target">
+      <div className="ab-notice-summary" aria-live="polite">
+        <span className="ab-notice-summary-k">当前</span>
+        <span className="ab-notice-summary-v">{summary}</span>
+      </div>
       <div className="ab-notice-target-fields">
-        <Select
-          ariaLabel="通知机器人"
-          value={accountKey}
-          placeholder="选择发送通知的机器人"
-          options={[
-            { value: '', label: '默认（发送给第一位主人）' },
-            ...connections.map((c) => ({
-              value: JSON.stringify([c.platform, c.id]),
-              label: c.nickname || c.appId || c.selfId || c.id,
-              desc: [c.platform, c.appId || c.selfId || c.id, c.status === 'online' ? '在线' : '离线']
-                .filter(Boolean)
-                .join(' · '),
-            })),
-          ]}
-          onChange={(next) => {
-            setAccountKey(String(next))
-            if (!next) {
-              setDraft(setPath(draft, 'noticeTarget', null))
-              return
-            }
-            const [platform, botId] = JSON.parse(String(next))
-            setDraft(
-              setPath(draft, 'noticeTarget', {
-                platform,
-                botId,
-                id: target?.platform === platform && target?.botId === botId ? target.id : '',
-              }),
-            )
-          }}
-        />
-        {accountKey ? (
-          <ContactPicker
-            ariaLabel="选择通知接收人"
-            value={target?.id || ''}
-            showIdentity
-            placeholder={
-              loading
-                ? '正在读取好友…'
-                : friends.length
-                  ? '点这里从好友里选接收人'
-                  : '粘贴接收人用户 ID'
-            }
-            emptyLabel={loading ? '正在读取好友…' : '可直接粘贴接收人数字 ID 或微信号'}
-            onOpen={() => {
-              if (selectedBot && !loading && !friends.length) void loadFriends(selectedBot)
-            }}
+        <div className="ab-notice-field">
+          <div className="ab-notice-field-label">用哪个机器人发</div>
+          <Select
+            ariaLabel="通知机器人"
+            value={accountKey}
+            placeholder="默认（发给第一位主人）"
             options={[
-              ...friends.map((f) => ({
-                value: f.id,
-                label: f.resolved === false ? f.id + '（名字未解析）' : f.name || f.id,
-                desc:
-                  f.resolved === false
-                    ? f.wxid || undefined
-                    : [
-                        f.remark && f.nick && f.remark !== f.nick ? f.nick : '',
-                        f.alias || f.wxid || f.id,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || undefined,
+              { value: '', label: '默认（发给第一位主人）' },
+              ...connections.map((c) => ({
+                value: JSON.stringify([c.platform, c.id]),
+                label: c.nickname || c.appId || c.selfId || c.id,
+                desc: [c.platform, c.appId || c.selfId || c.id, c.status === 'online' ? '在线' : '离线']
+                  .filter(Boolean)
+                  .join(' · '),
               })),
-              ...(target?.id && !friends.some((f) => f.id === target.id)
-                ? [{ value: target.id, label: target.id, desc: '当前已配置' }]
-                : []),
             ]}
-            customOption={(text) => {
-              const raw = text.trim()
-              if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw)) return null
-              return { value: raw, label: raw, desc: '按输入的 ID 作为通知接收人' }
-            }}
-            onChange={(nextId) => {
-              const [platform, botId] = JSON.parse(accountKey)
-              const clean = String(nextId || '').trim()
+            onChange={(next) => {
+              setAccountKey(String(next))
+              if (!next) {
+                setDraft(setPath(draft, 'noticeTarget', null))
+                return
+              }
+              const [platform, botId] = JSON.parse(String(next))
               setDraft(
-                setPath(
-                  draft,
-                  'noticeTarget',
-                  clean ? { platform, botId, id: clean } : null,
-                ),
+                setPath(draft, 'noticeTarget', {
+                  platform,
+                  botId,
+                  id: target?.platform === platform && target?.botId === botId ? target.id : '',
+                }),
               )
             }}
           />
+        </div>
+        {accountKey ? (
+          <div className="ab-notice-field">
+            <div className="ab-notice-field-label">发给哪位好友</div>
+            <ContactPicker
+              ariaLabel="选择接收人"
+              value={target?.id || ''}
+              showIdentity
+              placeholder={
+                loading
+                  ? '正在读取好友…'
+                  : friends.length
+                    ? '打开列表选一位好友'
+                    : '粘贴用户 ID'
+              }
+              emptyLabel={loading ? '正在读取好友…' : '可直接粘贴数字 ID 或微信号'}
+              onOpen={() => {
+                if (selectedBot && !loading && !friends.length) void loadFriends(selectedBot)
+              }}
+              options={[
+                ...friends.map((f) => ({
+                  value: f.id,
+                  label: f.resolved === false ? f.id + '（名字未解析）' : f.name || f.id,
+                  desc:
+                    f.resolved === false
+                      ? f.wxid || undefined
+                      : [
+                          f.remark && f.nick && f.remark !== f.nick ? f.nick : '',
+                          f.alias || f.wxid || f.id,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || undefined,
+                })),
+                ...(target?.id && !friends.some((f) => f.id === target.id)
+                  ? [{ value: target.id, label: target.id, desc: '当前已配置' }]
+                  : []),
+              ]}
+              customOption={(text) => {
+                const raw = text.trim()
+                if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw)) return null
+                return { value: raw, label: raw, desc: '按输入的 ID 作为接收人' }
+              }}
+              onChange={(nextId) => {
+                const [platform, botId] = JSON.parse(accountKey)
+                const clean = String(nextId || '').trim()
+                setDraft(
+                  setPath(
+                    draft,
+                    'noticeTarget',
+                    clean ? { platform, botId, id: clean } : null,
+                  ),
+                )
+              }}
+            />
+          </div>
         ) : null}
-        {target ? (
+      </div>
+      {target ? (
+        <div className="ab-notice-target-actions">
           <Btn
             small
             kind="ghost"
@@ -244,13 +271,13 @@ function NoticeTargetField({ st, draft, setDraft }) {
               setDraft(setPath(draft, 'noticeTarget', null))
             }}
           >
-            恢复默认
+            恢复默认（发给第一位主人）
           </Btn>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {target?.id ? (
-        <small className="ab-muted">
-          当前通知目标：{target.platform} · {target.botId || '未指定实例'} → {target.id}（保存设置后生效）
+        <small className="ab-muted ab-notice-target-foot">
+          保存设置后生效 · {target.platform}/{target.botId || '—'} → {target.id}
         </small>
       ) : null}
     </div>

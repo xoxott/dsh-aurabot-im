@@ -14,8 +14,8 @@ const PAGE = 40
 
 /**
  * 联系人/群选择：
- * - 桌面端继续用可搜索 Select（带分页加载更多）
- * - 移动端改为全屏选人层（盖在当前设置页上），选完/返回后回到原页面
+ * - 桌面：可搜索 Select
+ * - 窄屏：底部抽屉（保留背后设置页上下文，不再整页盖死）
  */
 export function ContactPicker<T>({
   value,
@@ -56,8 +56,6 @@ export function ContactPicker<T>({
   }
 
   useEffect(() => {
-    // 只用宽度判断：DevTools 开手机模式时 pointer:coarse 也会亮，
-    // 但真正要的是窄屏全屏选人，避免桌面触摸屏误进 sheet。
     const media = window.matchMedia('(max-width:640px)')
     const sync = () => setMobile(media.matches)
     sync()
@@ -70,7 +68,7 @@ export function ContactPicker<T>({
   }, [query, open])
 
   useEffect(() => {
-    const node = sheet.current
+    const node = sheet.current as HTMLDialogElement | null
     if (!open || !mobile || !node) return
     if (!node.open) node.showModal()
     queueMicrotask(() => search.current?.focus({ preventScroll: true }))
@@ -156,78 +154,85 @@ export function ContactPicker<T>({
           <path d="M3 4.5 6 7.5 9 4.5" />
         </svg>
       </button>
-      <dialog
-        ref={sheet}
-        className="ab-contact-sheet"
-        aria-label={title}
-        onClose={close}
-        onCancel={(e) => {
-          e.preventDefault()
-          close()
-        }}
-      >
-        <header className="ab-contact-sheet-head">
-          <button type="button" className="ab-btn sm ab-contact-sheet-back" onClick={close}>
-            ← 返回
-          </button>
-          <b className="ab-contact-sheet-title">{title}</b>
-          <button type="button" className="ab-btn sm" onClick={close}>
-            关闭
-          </button>
-        </header>
-        <p className="ab-contact-sheet-hint">从好友里选一位，或搜索备注/昵称/ID。选好后会回到设置页。</p>
-        <input
-          ref={search}
-          className="ab-input ab-contact-sheet-search"
-          type="search"
-          placeholder="搜索备注/昵称，或粘贴 ID"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          data-empty={(query ?? '') === '' || undefined}
-        />
-        <div
-          className="ab-contact-sheet-list"
-          role="listbox"
+      {open ? (
+        <dialog
+          ref={sheet}
+          className="ab-contact-sheet"
           aria-label={title}
-          onScroll={(e) => {
-            if (!hasMore) return
-            const el = e.currentTarget
-            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
-              setVisibleCount((count) => count + PAGE)
-            }
+          onClose={close}
+          onCancel={(e) => {
+            e.preventDefault()
+            close()
+          }}
+          onClick={(e) => {
+            // 点遮罩（dialog 自身空白）关闭；点面板内容不关
+            if (e.target === e.currentTarget) close()
           }}
         >
-          {visible.length ? (
-            visible.map((option) => (
-              <button
-                key={String(option.value)}
-                type="button"
-                role="option"
-                aria-selected={option.value === value}
-                disabled={option.disabled}
-                className={cx('ab-contact-sheet-item', option.value === value && 'on')}
-                onClick={() => pick(option)}
-              >
-                <span className="ab-contact-sheet-label">{option.optionLabel || option.label}</span>
-                {option.desc ? <small>{option.desc}</small> : null}
+          <div className="ab-contact-sheet-panel" role="document">
+            <div className="ab-contact-sheet-grab" aria-hidden />
+            <header className="ab-contact-sheet-head">
+              <b className="ab-contact-sheet-title">{title}</b>
+              <button type="button" className="ab-btn sm" onClick={close}>
+                完成
               </button>
-            ))
-          ) : (
-            <p className="ab-muted ab-contact-sheet-empty">
-              {emptyLabel || (needle ? '没有匹配的选项' : '暂无可选项')}
-            </p>
-          )}
-          {hasMore ? (
-            <button
-              type="button"
-              className="ab-btn ab-contact-sheet-more"
-              onClick={() => setVisibleCount((count) => count + PAGE)}
+            </header>
+            <input
+              ref={search}
+              className="ab-input ab-contact-sheet-search"
+              type="search"
+              placeholder="搜索备注/昵称，或粘贴 ID"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              data-empty={(query ?? '') === '' || undefined}
+            />
+            <div
+              className="ab-contact-sheet-list"
+              role="listbox"
+              aria-label={title}
+              onScroll={(e) => {
+                if (!hasMore) return
+                const el = e.currentTarget
+                if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+                  setVisibleCount((count) => count + PAGE)
+                }
+              }}
             >
-              加载更多（还剩 {filtered.length - visible.length}）
-            </button>
-          ) : null}
-        </div>
-      </dialog>
+              {visible.length ? (
+                visible.map((option) => (
+                  <button
+                    key={String(option.value)}
+                    type="button"
+                    role="option"
+                    aria-selected={option.value === value}
+                    disabled={option.disabled}
+                    className={cx('ab-contact-sheet-item', option.value === value && 'on')}
+                    onClick={() => pick(option)}
+                  >
+                    <span className="ab-contact-sheet-label">
+                      {option.optionLabel || option.label}
+                    </span>
+                    {option.desc ? <small>{option.desc}</small> : null}
+                  </button>
+                ))
+              ) : (
+                <p className="ab-muted ab-contact-sheet-empty">
+                  {emptyLabel || (needle ? '没有匹配的选项' : '暂无可选项')}
+                </p>
+              )}
+              {hasMore ? (
+                <button
+                  type="button"
+                  className="ab-btn ab-contact-sheet-more"
+                  onClick={() => setVisibleCount((count) => count + PAGE)}
+                >
+                  加载更多（还剩 {filtered.length - visible.length}）
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </dialog>
+      ) : null}
     </div>
   )
 }

@@ -314,46 +314,53 @@
 .ab-root .ab-sel-btn .chev{justify-self:end}
 .ab-contact-picker{display:block;width:100%;min-width:0}
 .ab-contact-picker .ab-contact-trigger{width:100%}
-/* 盖过 UA dialog 默认居中/限宽，避免手机上看成「整页只剩好友列表」 */
+/* 窄屏：底部抽屉，背后设置页仍可见，不再整页替换 */
 dialog.ab-contact-sheet{
   position:fixed !important;
-  inset:0 !important;
+  inset:auto 0 0 0 !important;
   margin:0 !important;
   max-width:none !important;
-  max-height:none !important;
   width:100% !important;
-  height:100% !important;
-  height:100dvh !important;
+  height:min(78dvh,720px) !important;
+  max-height:min(78dvh,720px) !important;
   border:0 !important;
-  border-radius:0 !important;
+  border-radius:16px 16px 0 0 !important;
   padding:0 !important;
   display:flex;
   flex-direction:column;
-  background:var(--ab-canvas,var(--ab-bg,#fff));
+  background:transparent;
   color:var(--ab-ink,var(--ab-text,#1f2328));
   box-sizing:border-box;
+  overflow:hidden;
 }
-dialog.ab-contact-sheet::backdrop{background:color-mix(in srgb,#0b0f14 48%,transparent)}
-.ab-contact-sheet-head{
-  flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;
-  min-height:56px;padding:10px 12px;border-bottom:1px solid var(--ab-hair,var(--ab-line));
+dialog.ab-contact-sheet::backdrop{background:color-mix(in srgb,#0b0f14 45%,transparent)}
+.ab-contact-sheet-panel{
+  display:flex;flex-direction:column;min-height:0;flex:1;
   background:var(--ab-card,#fff);
+  border-radius:16px 16px 0 0;
+  box-shadow:0 -8px 28px color-mix(in srgb,#0b0f14 18%,transparent);
 }
-.ab-contact-sheet-title{margin:0;font-size:16px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ab-contact-sheet-back{justify-self:start}
-.ab-contact-sheet-hint{
-  flex:none;margin:0;padding:8px 14px 0;color:var(--ab-sub,#57606a);font-size:12.5px;line-height:1.45;
+.ab-contact-sheet-grab{
+  flex:none;width:36px;height:4px;margin:8px auto 2px;border-radius:999px;
+  background:var(--ab-line-2,var(--ab-line));
 }
+.ab-contact-sheet-head{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:44px;padding:4px 12px 8px;
+  border-bottom:1px solid var(--ab-hair,var(--ab-line));
+}
+.ab-contact-sheet-title{margin:0;font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ab-contact-sheet-search{
-  flex:none;margin:10px 14px 8px;width:auto;min-height:42px;font-size:16px;
-  color:var(--ab-text,#1f2328);background:var(--ab-card,#fff);
+  flex:none;margin:10px 12px 6px;width:auto;min-height:42px;font-size:16px;
+  color:var(--ab-text,#1f2328);background:var(--ab-bg,var(--ab-card-2,#f6f8fa));
 }
 .ab-contact-sheet-list{
-  flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 10px 24px;
+  flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;
+  padding:4px 10px max(16px,env(safe-area-inset-bottom));
   display:flex;flex-direction:column;gap:6px;
 }
 .ab-contact-sheet-item{
-  display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;
+  display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;
   padding:12px 14px;border:1px solid var(--ab-hair,var(--ab-line));border-radius:12px;
   background:var(--ab-card,#fff);color:var(--ab-text,#1f2328);font:inherit;text-align:left;cursor:pointer;
 }
