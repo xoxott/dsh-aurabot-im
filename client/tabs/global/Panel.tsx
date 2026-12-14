@@ -7,7 +7,7 @@ import { useState, useEffect } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { getPath, setPath } from '../../core/ui/format.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
-import { Btn, Card, Choices, Row, Switch, cx, useField } from '../../core/ui/ui.ts'
+import { Btn, Card, Choices, Row, Select, Switch, cx, useField } from '../../core/ui/ui.ts'
 import styles from './panel.css'
 import { PocketLanPin } from './PocketLanPin.tsx'
 const prefixField = schemaToField(
@@ -17,36 +17,242 @@ const prefixField = schemaToField(
   'commandPrefixes',
 )
 
-function OwnersField({ draft, setDraft, go }) {
+function OwnersField({ draft, setDraft, go, st }) {
   const rows = draft.owners || []
+  const [labels, setLabels] = useState({} as Record<string, string>)
+  const onlineBots = new Set(
+    (st?.connections || [])
+      .filter((c) => c.status === 'online' && c.id)
+      .map((c) => c.platform + '\0' + c.id),
+  )
+  const lookupKey = rows
+    .filter((r) => r.platform && r.botId && r.userId && onlineBots.has(r.platform + '\0' + r.botId))
+    .map((r) => `${r.platform}/${r.botId}/${r.userId}`)
+    .join(',')
+  useEffect(() => {
+    if (!lookupKey) return
+    let alive = true
+    const byBot = new Map<string, { platform: string; botId: string; ids: string[] }>()
+    for (const row of rows) {
+      if (!row.platform || !row.botId || !row.userId) continue
+      if (!onlineBots.has(row.platform + '\0' + row.botId)) continue
+      const k = row.platform + '\0' + row.botId
+      const bucket = byBot.get(k) || { platform: row.platform, botId: row.botId, ids: [] }
+      if (!bucket.ids.includes(row.userId)) bucket.ids.push(row.userId)
+      byBot.set(k, bucket)
+    }
+    ;(async () => {
+      const next: Record<string, string> = {}
+      for (const { platform, botId, ids } of byBot.values()) {
+        try {
+          const r = await get(
+            `/permissions/names?platform=${encodeURIComponent(platform)}&botId=${encodeURIComponent(botId)}&ids=${encodeURIComponent(ids.join(','))}`,
+          )
+          if (!r?.ok) continue
+          for (const id of ids) {
+            const name = r.names?.[id]
+            const account = r.aliases?.[id] || r.wxids?.[id]
+            const label =
+              name && account && name !== account ? `${name} · ${account}` : name || account || ''
+            if (label) next[`${platform}\0${botId}\0${id}`] = label
+          }
+        } catch {
+          // 解析不到时退回展示原始 userId
+        }
+      }
+      if (alive && Object.keys(next).length) setLabels((prev) => ({ ...prev, ...next }))
+    })()
+    return () => {
+      alive = false
+    }
+  }, [lookupKey])
   return (
     <div className="ab-grid">
-      {rows.map((row, i) => (
-        <div key={i} className="ab-flex">
-          <span>
-            {[row.platform, row.botId, row.userId, row.role === 4 ? '管理员' : '拥有者']
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-          <Btn
-            small
-            onClick={() =>
-              setDraft(
-                setPath(
-                  draft,
-                  'owners',
-                  rows.filter((_, j) => j !== i),
-                ),
-              )
-            }
-          >
-            移除
-          </Btn>
-        </div>
-      ))}
+      {rows.map((row, i) => {
+        const label = row.botId ? labels[`${row.platform}\0${row.botId}\0${row.userId}`] : ''
+        const who = label && label !== row.userId ? `${label}（${row.userId}）` : row.userId
+        return (
+          <div key={i} className="ab-flex">
+            <span>
+              {[
+                row.platform,
+                row.botId || '缺少机器人实例',
+                who,
+                row.role === 4 ? '管理员' : '拥有者',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            <Btn
+              small
+              onClick={() =>
+                setDraft(
+                  setPath(
+                    draft,
+                    'owners',
+                    rows.filter((_, j) => j !== i),
+                  ),
+                )
+              }
+            >
+              移除
+            </Btn>
+          </div>
+        )
+      })}
       <Btn small onClick={() => go('bots')}>
         通过机器人私聊验证绑定
       </Btn>
+    </div>
+  )
+}
+
+function NoticeTargetField({ st, draft, setDraft }) {
+  const target = draft.noticeTarget || null
+  const connections = (st?.connections || []).filter((c) => c.platform && c.id)
+  const selectedKey = target?.platform && target?.botId ? JSON.stringify([target.platform, target.botId]) : ''
+  const [accountKey, setAccountKey] = useState(selectedKey)
+  const [friends, setFriends] = useState(
+    [] as {
+      id: string
+      name: string
+      remark?: string
+      nick?: string
+      wxid?: string
+      alias?: string
+      resolved?: boolean
+    }[],
+  )
+  const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    if (selectedKey && selectedKey !== accountKey) setAccountKey(selectedKey)
+  }, [selectedKey])
+  const selectedBot = connections.find((c) => JSON.stringify([c.platform, c.id]) === accountKey)
+  const loadFriends = async (bot) => {
+    if (!bot || bot.status !== 'online') {
+      setFriends([])
+      return
+    }
+    setLoading(true)
+    try {
+      const r = await get(
+        '/permissions/contacts?' + new URLSearchParams({ platform: bot.platform, botId: bot.id }),
+      )
+      setFriends(r?.ok && Array.isArray(r.friends) ? r.friends : [])
+    } catch {
+      setFriends([])
+    } finally {
+      setLoading(false)
+    }
+  }
+  useEffect(() => {
+    if (selectedBot) void loadFriends(selectedBot)
+    else setFriends([])
+  }, [accountKey, selectedBot?.status])
+
+  return (
+    <div className="ab-grid" style={{ width: '100%' }}>
+      <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <Select
+          ariaLabel="通知机器人"
+          value={accountKey}
+          placeholder="选择发送通知的机器人"
+          options={[
+            { value: '', label: '默认（发送给第一位主人）' },
+            ...connections.map((c) => ({
+              value: JSON.stringify([c.platform, c.id]),
+              label: c.nickname || c.appId || c.selfId || c.id,
+              desc: [c.platform, c.appId || c.selfId || c.id, c.status === 'online' ? '在线' : '离线']
+                .filter(Boolean)
+                .join(' · '),
+            })),
+          ]}
+          onChange={(next) => {
+            setAccountKey(String(next))
+            if (!next) {
+              setDraft(setPath(draft, 'noticeTarget', null))
+              return
+            }
+            const [platform, botId] = JSON.parse(String(next))
+            setDraft(
+              setPath(draft, 'noticeTarget', {
+                platform,
+                botId,
+                id: target?.platform === platform && target?.botId === botId ? target.id : '',
+              }),
+            )
+          }}
+        />
+        {accountKey ? (
+          <Select
+            ariaLabel="通知接收人"
+            value={target?.id || ''}
+            showIdentity
+            placeholder={
+              loading
+                ? '正在读取好友…'
+                : friends.length
+                  ? '搜索好友备注/昵称，或粘贴 ID'
+                  : '粘贴接收人用户 ID'
+            }
+            emptyLabel={loading ? '正在读取好友…' : '可直接粘贴接收人数字 ID 或微信号'}
+            onOpen={() => {
+              if (selectedBot && !loading && !friends.length) void loadFriends(selectedBot)
+            }}
+            options={[
+              ...friends.map((f) => ({
+                value: f.id,
+                label: f.resolved === false ? f.id + '（名字未解析）' : f.name || f.id,
+                desc:
+                  f.resolved === false
+                    ? f.wxid || undefined
+                    : [
+                        f.remark && f.nick && f.remark !== f.nick ? f.nick : '',
+                        f.alias || f.wxid || f.id,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || undefined,
+              })),
+              ...(target?.id && !friends.some((f) => f.id === target.id)
+                ? [{ value: target.id, label: target.id, desc: '当前已配置' }]
+                : []),
+            ]}
+            customOption={(text) => {
+              const raw = text.trim()
+              if (!raw || raw.length > 256 || /[\p{Cc}]/u.test(raw)) return null
+              return { value: raw, label: raw, desc: '按输入的 ID 作为通知接收人' }
+            }}
+            onChange={(nextId) => {
+              const [platform, botId] = JSON.parse(accountKey)
+              const clean = String(nextId || '').trim()
+              setDraft(
+                setPath(
+                  draft,
+                  'noticeTarget',
+                  clean ? { platform, botId, id: clean } : null,
+                ),
+              )
+            }}
+          />
+        ) : null}
+        {target ? (
+          <Btn
+            small
+            kind="ghost"
+            onClick={() => {
+              setAccountKey('')
+              setDraft(setPath(draft, 'noticeTarget', null))
+            }}
+          >
+            恢复默认
+          </Btn>
+        ) : null}
+      </div>
+      {target?.id ? (
+        <small className="ab-muted">
+          当前通知目标：{target.platform} · {target.botId || '未指定实例'} → {target.id}（保存设置后生效）
+        </small>
+      ) : null}
     </div>
   )
 }
@@ -366,7 +572,7 @@ function GlobalAccess({ st, draft, setDraft, toast, save, go, reloadAccounts }) 
       </Card>
       <Card title="主人" desc="绑定平台机器人与主人账号。">
         <Row label="主人">
-          <OwnersField draft={draft} setDraft={setDraft} go={go} />
+          <OwnersField draft={draft} setDraft={setDraft} go={go} st={st} />
         </Row>
       </Card>
       <Card title="称呼与指令">
@@ -422,6 +628,12 @@ function GlobalAccess({ st, draft, setDraft, toast, save, go, reloadAccounts }) 
       <Card title="待办通知">
         <Row label="上报给主人" hint="会话等待授权或选择时，私聊提醒主人。">
           {f.sw('notice.enabled')}
+        </Row>
+        <Row
+          label="通知接收对象"
+          hint="留空时默认发给第一位主人。个人号共用机器人时，发给自己容易漏看，可改发到另一个私聊账号。"
+        >
+          <NoticeTargetField st={st} draft={draft} setDraft={setDraft} />
         </Row>
         <Row label="要授权时提醒" hint="工具卡住、等你点批准的时候。">
           {f.sw('notice.approval')}

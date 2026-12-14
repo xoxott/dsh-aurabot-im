@@ -86,7 +86,8 @@ test('忘记和删除流水立即生效', async (t) => {
 test('重启时分别恢复每个账号与主人的最近活动，支持非数字 ID', async (t) => {
   const writer = await setup(t)
   const owners = [
-    { platform: 'matrix', userId: 'alex' },
+    { platform: 'matrix', botId: 'home', userId: 'alex' },
+    { platform: 'matrix', botId: 'work', userId: 'alex' },
     { platform: 'matrix', botId: 'home', userId: 'sam' },
   ]
   const cfg = normalize({ owners, workspaceDir: process.env.AURABOT_DATA_DIR })

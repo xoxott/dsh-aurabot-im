@@ -317,7 +317,7 @@ test('聊天沙盒：网页能拿到状态', async (t) => {
   assert.equal(page.status, 200)
   const html = await page.text()
   assert.match(html, /聊天沙盒/)
-  assert.match(html, /data-adaptive-schemes="default mono"/)
+  assert.match(html, /data-adaptive-schemes="default mono dsh"/)
   const script = await fetch(new URL('/chat.js', page.url))
   assert.equal(script.status, 200)
   assert.match(html, /<script src="\/markdown-it\.js"><\/script>/)

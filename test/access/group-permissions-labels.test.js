@@ -2,10 +2,38 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const source = readFileSync(new URL('../../client/tabs/access/Panel.tsx', import.meta.url), 'utf8')
+const accessSource = readFileSync(
+  new URL('../../client/tabs/access/Panel.tsx', import.meta.url),
+  'utf8',
+)
+const globalSource = readFileSync(
+  new URL('../../client/tabs/global/Panel.tsx', import.meta.url),
+  'utf8',
+)
+const directorySource = readFileSync(
+  new URL('../../client/tabs/access/IdentityDirectory.tsx', import.meta.url),
+  'utf8',
+)
 
-test('群聊权限：从 /permissions/contacts 拉群名展示', () => {
-  assert.match(source, /useGroupLabels/, '应有群名缓存 hook')
-  assert.match(source, /\/permissions\/contacts/, '应调用联系人接口')
-  assert.match(source, /titleOf\(qq\)|titleOf\(id\)|titleOf\(gid\)/, '列表/芯片要用群名')
+test('群聊权限：从 /permissions/contacts 拉群名并提供可搜索 Select 选群', () => {
+  assert.match(accessSource, /useGroupCatalog/, '应有群目录缓存 hook')
+  assert.match(accessSource, /\/permissions\/contacts/, '应调用联系人接口')
+  assert.match(accessSource, /ariaLabel="选择或输入群"/, '添加群白名单应使用可搜索 Select')
+  assert.match(accessSource, /titleOf\(groupId\)|titleOf\(id\)|titleOf\(gid\)/, '列表/芯片要用群名')
+})
+
+test('私聊权限：展示好友备注/微信号/wxid，并支持按账号字段搜索', () => {
+  assert.match(accessSource, /subOf\(/, '应汇总昵称与微信号副标题')
+  assert.match(accessSource, /f\?\.alias \|\| f\?\.wxid/, '副标题应露出微信号或 wxid')
+})
+
+test('全局设置：OwnersField 解析主人名字，待办通知提供 noticeTarget 配置入口', () => {
+  assert.match(globalSource, /\/permissions\/names/, 'OwnersField 应解析主人名字')
+  assert.match(globalSource, /NoticeTargetField/, '待办通知应提供通知接收对象配置')
+  assert.match(globalSource, /noticeTarget/, '应读写 draft.noticeTarget')
+})
+
+test('身份目录：搜索去抖且不清空列表导致闪烁，添加权限支持快捷选机器人', () => {
+  assert.match(directorySource, /debouncedQuery/, '搜索应去抖')
+  assert.match(directorySource, /快捷选机器人/, '添加权限应支持快捷选择机器人实例')
 })

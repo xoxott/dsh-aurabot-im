@@ -145,10 +145,9 @@ export class OneBotBot extends Bot {
     return {
       id,
       name: this.nickname,
-      nick: this.nickname,
       ...(this.accountId ? { account: this.accountId } : {}),
       avatar: avatarOf(id),
-      raw: this.accountId ? { wxid: this.accountId } : undefined,
+      ...(this.accountId ? { raw: { wxid: this.accountId } } : {}),
     }
   }
 

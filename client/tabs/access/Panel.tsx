@@ -37,7 +37,7 @@ function Access(props) {
         />
       </div>
       {tab === 'directory' ? (
-        <IdentityDirectoryPage />
+        <IdentityDirectoryPage connections={props.st?.connections || []} />
       ) : tab === 'whitelist' || tab === 'blacklist' ? (
         <InboundAccessPage {...props} key={tab} blacklist={tab === 'blacklist'} />
       ) : tab === 'people' ? (
@@ -164,29 +164,51 @@ function PrivatePermissions({ st, toast, reload }) {
   const cfg = st.config
   const owners = ownerIds(cfg)
   const privateAllow = (cfg.allow.private || []).map(String)
-  const isOpen = (qq) => privateAllow.includes(String(qq))
+  const isOpen = (userId) => privateAllow.includes(String(userId))
   const saved = [
     cfg.allow.private,
     ...Object.values(cfg.capabilityAllow || {}),
     ...Object.values(cfg.commandAllow || {}),
   ]
   const ids = [...new Set(saved.flat().map(String))].filter((id) => !owners.has(id))
+  type FriendRow = {
+    id: string
+    name?: string
+    remark?: string
+    nick?: string
+    wxid?: string
+    alias?: string
+    account?: string
+    resolved?: boolean
+  }
+  const friendMap = new Map<string, FriendRow>(
+    (friends as FriendRow[]).map((row) => [String(row.id), row]),
+  )
   const names = new Map<string, string>(
-    friends
-      .filter(
-        (row: { id: string; name?: string; resolved?: boolean }) =>
-          row.resolved !== false && row.name && String(row.name) !== String(row.id),
-      )
+    (friends as FriendRow[])
+      .filter((row) => row.resolved !== false && row.name && String(row.name) !== String(row.id))
       .map(({ id, name }): [string, string] => [String(id), String(name)]),
   )
+  const subOf = (userId: string) => {
+    const f = friendMap.get(userId)
+    const parts = [
+      f?.remark && f?.nick && f.remark !== f.nick ? f.nick : '',
+      f?.alias || f?.wxid || f?.account || '',
+      names.get(userId) ? userId : '',
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }
   const q = query.trim().toLowerCase()
-  const matching = [...new Set([...ids, ...names.keys()])].filter(
-    (id) =>
-      !owners.has(id) &&
-      (!q
-        ? ids.includes(id) || names.has(id)
-        : id.includes(q) || names.get(id)?.toLowerCase().includes(q)),
-  )
+  const matching = [...new Set([...ids, ...friendMap.keys()])].filter((userId) => {
+    if (owners.has(userId)) return false
+    if (!q) return ids.includes(userId) || names.has(userId)
+    const f = friendMap.get(userId)
+    return [userId, f?.name, f?.remark, f?.nick, f?.alias, f?.wxid, f?.account].some((v) =>
+      String(v || '')
+        .toLowerCase()
+        .includes(q),
+    )
+  })
   const entries = matching.slice(0, 50)
   const id = selected || (!q ? entries[0] : '')
   const open = Boolean(id && isOpen(id))
@@ -200,10 +222,10 @@ function PrivatePermissions({ st, toast, reload }) {
   const inactive = Object.keys(cfg.commandAllow || {}).filter((key) => has(key) && !known.has(key))
   const quickId = quickId0.trim()
   const canQuickAdd = isChatId(quickId) && !owners.has(quickId) && !isOpen(quickId)
-  const addPrivate = async (qq) => {
-    if (!isChatId(qq) || owners.has(String(qq))) return
-    if (await apply(String(qq), 'private', { chat: true })) {
-      setSelected(String(qq))
+  const addPrivate = async (userId) => {
+    if (!isChatId(userId) || owners.has(String(userId))) return
+    if (await apply(String(userId), 'private', { chat: true })) {
+      setSelected(String(userId))
       setQuickId('')
     }
   }
@@ -319,28 +341,33 @@ function PrivatePermissions({ st, toast, reload }) {
           </div>
         ) : null}
         <div className="ab-permission-people">
-          {entries.map((qq) => (
-            <div key={qq} className="ab-permission-person-row">
-              <button
-                type="button"
-                className={cx('ab-permission-person', qq === id && 'on')}
-                aria-pressed={qq === id}
-                disabled={busy}
-                onClick={() => setSelected(qq)}
-              >
-                <span>
-                  {names.get(qq) || qq}
-                  {names.get(qq) ? <small>{qq}</small> : null}
-                </span>
-                <small>{isOpen(qq) ? '允许私聊' : ids.includes(qq) ? '已暂停' : '未授权'}</small>
-              </button>
-              {!isOpen(qq) ? (
-                <Btn small kind="ghost" disabled={busy} onClick={() => addPrivate(qq)}>
-                  添加
-                </Btn>
-              ) : null}
-            </div>
-          ))}
+          {entries.map((userId) => {
+            const sub = subOf(userId)
+            return (
+              <div key={userId} className="ab-permission-person-row">
+                <button
+                  type="button"
+                  className={cx('ab-permission-person', userId === id && 'on')}
+                  aria-pressed={userId === id}
+                  disabled={busy}
+                  onClick={() => setSelected(userId)}
+                >
+                  <span>
+                    {names.get(userId) || userId}
+                    {sub ? <small>{sub}</small> : null}
+                  </span>
+                  <small>
+                    {isOpen(userId) ? '允许私聊' : ids.includes(userId) ? '已暂停' : '未授权'}
+                  </small>
+                </button>
+                {!isOpen(userId) ? (
+                  <Btn small kind="ghost" disabled={busy} onClick={() => addPrivate(userId)}>
+                    添加
+                  </Btn>
+                ) : null}
+              </div>
+            )
+          })}
         </div>
         {canOpen ? (
           <Btn small disabled={busy} onClick={() => setSelected(q)}>{`查看 ${q} 的权限`}</Btn>
@@ -362,7 +389,7 @@ function PrivatePermissions({ st, toast, reload }) {
         <Card
           title={names.get(id) || id}
           className="ab-permission-card"
-          desc={names.get(id) ? `ID ${id}` : undefined}
+          desc={subOf(id) || undefined}
         >
           <div className="ab-permission-options">
             {toggle({
@@ -454,9 +481,10 @@ function PrivatePermissions({ st, toast, reload }) {
   )
 }
 
-/** 从在线机器人拉群名，避免群权限页只剩数字哈希 */
-function useGroupLabels(st) {
+/** 从在线机器人拉群名与可选群列表，避免群权限页只剩数字哈希 */
+function useGroupCatalog(st) {
   const [labels, setLabels] = useState({} as Record<string, string>)
+  const [catalog, setCatalog] = useState([] as { id: string; name: string; resolved: boolean }[])
   const online = (st.connections || []).filter((row) => row.status === 'online' && row.id)
   const key = online.map((row) => row.platform + '/' + row.id).join(',')
   useEffect(() => {
@@ -464,6 +492,7 @@ function useGroupLabels(st) {
     let alive = true
     ;(async () => {
       const next: Record<string, string> = {}
+      const byId = new Map<string, { id: string; name: string; resolved: boolean }>()
       for (const row of online) {
         try {
           const r = await get(
@@ -472,20 +501,27 @@ function useGroupLabels(st) {
           )
           if (!r?.ok) continue
           for (const g of r.groups || []) {
-            if (g.resolved !== false && g.name && String(g.name) !== String(g.id))
-              next[String(g.id)] = String(g.name)
+            const gid = String(g.id)
+            const resolved = g.resolved !== false && Boolean(g.name) && String(g.name) !== gid
+            if (resolved) next[gid] = String(g.name)
+            const existing = byId.get(gid)
+            if (!existing || (!existing.resolved && resolved)) {
+              byId.set(gid, { id: gid, name: resolved ? String(g.name) : gid, resolved })
+            }
           }
         } catch {
           // 单个机器人失败不影响其它
         }
       }
-      if (alive && Object.keys(next).length) setLabels((prev) => ({ ...prev, ...next }))
+      if (!alive) return
+      if (Object.keys(next).length) setLabels((prev) => ({ ...prev, ...next }))
+      setCatalog([...byId.values()])
     })()
     return () => {
       alive = false
     }
   }, [key])
-  return labels
+  return { labels, catalog }
 }
 
 function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
@@ -493,8 +529,9 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
   const { busy, apply } = usePermissionSave(toast, reload)
   const id = input.trim()
   const groups = st.config.allow.groups
-  const labels = useGroupLabels(st)
+  const { labels, catalog } = useGroupCatalog(st)
   const titleOf = (gid: string) => labels[gid] || gid
+  const availableGroups = catalog.filter((g) => !groups.includes(g.id))
   return (
     <div className="ab-grid">
       <Card
@@ -515,15 +552,37 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
           <p className="ab-muted ab-small">
             这里仅改名单，操作立即生效。新群默认允许 AI 聊天；已有的「仅模块」限制保留。
           </p>
-          <div className="ab-flex" style={{ flexWrap: 'wrap' }}>
-            <input
-              className="ab-input"
-              aria-label="群 ID"
-              placeholder="输入群 ID，或等下方列表显示群名"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              data-empty={(input ?? '') === '' || undefined}
-            />
+          <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+              <Select
+                ariaLabel="选择或输入群"
+                value={input}
+                showIdentity
+                placeholder={
+                  availableGroups.length
+                    ? '搜索群名称，或粘贴群 ID'
+                    : '输入群 ID（在线机器人未拉到未加入的群）'
+                }
+                emptyLabel="没有匹配的群，可直接输入群 ID"
+                options={[
+                  ...availableGroups.map((g) => ({
+                    value: g.id,
+                    label: g.resolved ? g.name : g.id + '（群名未解析）',
+                    desc: g.resolved ? g.id : undefined,
+                  })),
+                  ...(input && !availableGroups.some((g) => g.id === input)
+                    ? [{ value: input, label: titleOf(input), desc: '手动填写' }]
+                    : []),
+                ]}
+                customOption={(text) => {
+                  const raw = text.trim()
+                  if (!raw || !isChannelId(raw)) return null
+                  if (availableGroups.some((g) => g.id === raw)) return null
+                  return { value: raw, label: raw, desc: '按输入的群 ID 添加' }
+                }}
+                onChange={(next) => setInput(String(next))}
+              />
+            </div>
             <Btn
               disabled={busy || !isChannelId(id) || groups.includes(id)}
               onClick={async () => {
@@ -533,20 +592,22 @@ function GroupPermissions({ st, draft, setDraft, toast, reload, go }) {
               添加群聊
             </Btn>
           </div>
-          {groups.map((qq) => (
+          {groups.map((groupId) => (
             <Row
-              key={qq}
-              label={titleOf(qq)}
+              key={groupId}
+              label={titleOf(groupId)}
               hint={
                 [
-                  labels[qq] ? qq : '',
-                  (st.config.group.moduleOnlyGroups || []).includes(qq) ? '仅模块' : '允许 AI 聊天',
+                  labels[groupId] ? groupId : '',
+                  (st.config.group.moduleOnlyGroups || []).includes(groupId)
+                    ? '仅模块'
+                    : '允许 AI 聊天',
                 ]
                   .filter(Boolean)
                   .join(' · ')
               }
             >
-              <Btn small disabled={busy} onClick={() => apply(qq, 'group', { chat: false })}>
+              <Btn small disabled={busy} onClick={() => apply(groupId, 'group', { chat: false })}>
                 移除
               </Btn>
             </Row>

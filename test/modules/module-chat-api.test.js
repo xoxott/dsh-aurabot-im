@@ -34,7 +34,7 @@ async function setup(t, options = {}) {
   const cfg = normalize({
     enabled: true,
     setupDone: true,
-    owners: [{ platform: 'onebot', userId: String(OWNER) }],
+    owners: [{ platform: 'onebot', botId: 'adapter-onebot', userId: String(OWNER) }],
     inboundAccess: {
       limitGroups: true,
       groups: [{ platform: 'onebot', botId: 'adapter-onebot', id: '555' }],

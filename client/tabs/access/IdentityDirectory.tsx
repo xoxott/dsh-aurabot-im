@@ -29,7 +29,7 @@ const empty = (kind: Kind): Entry => ({
   level: null,
 })
 
-function Editor({ initial, existing, onClose, onSave }) {
+function Editor({ initial, existing, connections = [], onClose, onSave }) {
   const [value, setValue] = useState(initial as Entry)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -56,6 +56,7 @@ function Editor({ initial, existing, onClose, onSave }) {
     }
     onSave()
   }
+  const botKey = value.platform && value.botId ? JSON.stringify([value.platform, value.botId]) : ''
   return (
     <Card title={existing ? '编辑权限' : '添加权限'}>
       <Row label="对象">
@@ -70,6 +71,30 @@ function Editor({ initial, existing, onClose, onSave }) {
           }))}
         />
       </Row>
+      {!existing && connections.length ? (
+        <Row label="快捷选机器人" hint="选中后自动填入平台与机器人实例；也可在下方手动填写。">
+          <Select
+            ariaLabel="快捷选机器人"
+            value={botKey}
+            placeholder="从已有机器人选择（可选）"
+            options={[
+              { value: '', label: '手动填写平台与实例' },
+              ...connections
+                .filter((c) => c.platform && c.id)
+                .map((c) => ({
+                  value: JSON.stringify([c.platform, c.id]),
+                  label: c.nickname || c.appId || c.selfId || c.id,
+                  desc: [c.platform, c.id].filter(Boolean).join(' · '),
+                })),
+            ]}
+            onChange={(next) => {
+              if (!next) return
+              const [platform, botId] = JSON.parse(String(next))
+              setValue((current) => ({ ...current, platform, botId }))
+            }}
+          />
+        </Row>
+      ) : null}
       {field('平台', 'platform', true)}
       {field('机器人实例', 'botId', true)}
       {field('平台 ID', 'id', true)}
@@ -116,42 +141,50 @@ function Editor({ initial, existing, onClose, onSave }) {
   )
 }
 
-export function IdentityDirectoryPage() {
+export function IdentityDirectoryPage({ connections = [] }: { connections?: any[] } = {}) {
   const [table, setTable] = useState('users')
   const [q, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [offset, setOffset] = useState(0)
   const [revision, refresh] = useState(0)
   const [editor, setEditor] = useState(null)
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(q), 200)
+    return () => clearTimeout(t)
+  }, [q])
   useEffect(() => {
     let alive = true
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       const params = new URLSearchParams({
         table,
-        q,
+        q: debouncedQuery,
         offset: String(offset),
         limit: String(pageSize),
       })
       const result = await get('/panel/identities?' + params)
       if (!alive) return
+      setLoading(false)
       setError(result.ok ? '' : result.message)
       if (result.ok) setData(result)
       timer = setTimeout(poll, 3500)
     }
-    setData(null)
+    setLoading(true)
     void poll()
     return () => {
       alive = false
       clearTimeout(timer)
     }
-  }, [table, q, offset, revision])
+  }, [table, debouncedQuery, offset, revision])
   if (editor)
     return (
       <Editor
         initial={editor.value}
         existing={editor.existing}
+        connections={connections}
         onClose={() => setEditor(null)}
         onSave={() => {
           setEditor(null)
@@ -169,6 +202,7 @@ export function IdentityDirectoryPage() {
             { value: 'channels', label: '频道' },
           ]}
           onChange={(next) => {
+            setData(null)
             setTable(next)
             setOffset(0)
           }}
@@ -193,9 +227,9 @@ export function IdentityDirectoryPage() {
         </Btn>
       </div>
       {error ? <p role="alert">{error}</p> : null}
-      {!data ? (
+      {!data && loading ? (
         <p className="ab-muted">读取中…</p>
-      ) : !data.rows.length ? (
+      ) : data && !data.rows.length ? (
         <p className="ab-muted">没有匹配的记录</p>
       ) : null}
       {(data?.rows ?? []).map((row: Entry) => {

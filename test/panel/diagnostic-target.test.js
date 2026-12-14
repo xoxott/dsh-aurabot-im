@@ -10,7 +10,10 @@ test('自测只发送到所选在线账号绑定的主人，发送前重新核�
     selfId: id,
     status: 'online',
   }))
-  const config = { enabled: true, owners: [{ platform: 'matrix', userId: '@alice' }] }
+  const config = {
+    enabled: true,
+    owners: [{ platform: 'matrix', botId: 'work', userId: '@alice' }],
+  }
   const sent = []
   let beforeSend = () => {}
   registerDiagnostics({
@@ -41,6 +44,7 @@ test('自测只发送到所选在线账号绑定的主人，发送前重新核�
     { ...work, type: 'group' },
     { ...work, id: 'outsider' },
     { ...work, platform: 'other' },
+    { ...work, botId: 'home', selfId: 'home' },
   ]) {
     assert.equal((await post(target)).ok, false)
   }
