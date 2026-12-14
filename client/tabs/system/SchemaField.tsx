@@ -525,7 +525,13 @@ function FieldInput({ field, value, onChange, saved, accounts, siblings }: Props
       </div>
     )
   } else if (field.type === 'switch' || field.type === 'boolean') {
-    input = <Switch on={value === true} onChange={onChange} title={label} />
+    input = field.disabled ? (
+      <span className="ab-muted" aria-label={label}>
+        {value === true ? '已启用' : '未启用'}
+      </span>
+    ) : (
+      <Switch on={value === true} onChange={onChange} title={label} />
+    )
   } else if (botRole(field.role)) {
     const platforms = botRole(field.role).platforms
     const rows = accounts.filter(

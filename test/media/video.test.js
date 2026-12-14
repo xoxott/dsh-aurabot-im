@@ -344,6 +344,10 @@ test('视频页使用同一份配置声明呈现接口分支和共用超时', as
   const c = readClientSource()
   assert.match(c, /video: rootConfigPage\(videoConfig,/)
   assert.match(c, /video: \['video', 'local'\],/)
+  assert.match(c, /navigate: false/, '选本地脚本应留在本页，只提示去自定义服务启用')
+  assert.match(c, /前往自定义服务启用/)
+  const localStatus = fields.find((field) => field.key === 'local.video')
+  assert.equal(localStatus?.disabled, true, '本地脚本状态只读，不能当开关拨')
 })
 
 test('记忆行带 QQ 号，重名分得清；已经带了就不重复', () => {

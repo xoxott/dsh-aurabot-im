@@ -5,7 +5,7 @@ import { getPath, setPath } from '../../core/ui/format.ts'
 import { SchemaField, fieldVisible } from './SchemaField.tsx'
 import { SchemaRows } from './SchemaRows.tsx'
 
-type RedirectRule = { tab: string; label?: string; hint?: string }
+type RedirectRule = { tab: string; label?: string; hint?: string; navigate?: boolean }
 
 export function rootConfigPage(
   config: SchemaNode,
@@ -59,7 +59,8 @@ export function rootConfigPage(
               saved={getPath(draft, field.key + 'Set') === true}
               onChange={(value) => {
                 const rule = redirects[field.key]?.[String(value ?? '')]
-                if (rule && go) {
+                // navigate !== false：选到该选项时直接跳转（如「自定义接口」）
+                if (rule && go && rule.navigate !== false) {
                   go(rule.tab)
                   return
                 }

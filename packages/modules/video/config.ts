@@ -23,7 +23,9 @@ export const config = Schema.intersect([
       'local.video': Schema.boolean()
         .disabled()
         .title('本地脚本状态')
-        .description('在「自定义服务」中配置并启用 video.mjs。'),
+        .description(
+          '只读状态，不能在这里拨开。请到「自定义服务」生成并启用 video.mjs；启用后这里会显示「已启用」。',
+        ),
     }).description('接口选择'),
     Schema.object({
       [provider]: Schema.const('minimax'),

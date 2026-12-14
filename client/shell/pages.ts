@@ -44,6 +44,12 @@ export const nativePages = {
   video: rootConfigPage(videoConfig, '生视频', {
     redirects: {
       'video.provider': {
+        local: {
+          tab: 'local',
+          label: '前往自定义服务启用 →',
+          hint: '本地脚本开关在「自定义服务」里：生成并启用 video.mjs 后，本页状态才会变成「已启用」。',
+          navigate: false,
+        },
         custom: {
           tab: 'local',
           label: '前往自定义服务 →',
