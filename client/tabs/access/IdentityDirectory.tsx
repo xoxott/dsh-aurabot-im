@@ -29,14 +29,15 @@ const empty = (kind: Kind): Entry => ({
 })
 
 function Field({ label, hint = undefined, children }) {
+  // 不要用 <label> 包 ContactPicker/Select：点标题会激活触发器，下拉会误开
   return (
-    <label className="ab-identity-field">
-      <span className="ab-identity-field-label">
+    <div className="ab-identity-field">
+      <div className="ab-identity-field-label">
         <b>{label}</b>
         {hint ? <small>{hint}</small> : null}
-      </span>
-      <span className="ab-identity-field-ctl">{children}</span>
-    </label>
+      </div>
+      <div className="ab-identity-field-ctl">{children}</div>
+    </div>
   )
 }
 
