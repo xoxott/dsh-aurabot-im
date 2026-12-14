@@ -221,9 +221,11 @@
 @container ab-content (max-width:720px){.ab-root .ab-row .ab-setting-actions>.ab-range{flex:1 1 auto;max-width:none}}
 .ab-root .ab-timeline-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin:8px 0 14px}
 .ab-root .ab-timeline-filters .ab-select{width:100%;min-width:0}
-.ab-root .ab-sel-btn:has(.ab-selected-identity){height:auto;min-height:44px}
-.ab-root .ab-selected-identity{display:grid;gap:3px;min-width:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
-.ab-selected-identity small{color:var(--ab-sub);font-variant-numeric:tabular-nums}
+.ab-root .ab-sel-btn:has(.ab-selected-identity){min-height:0}
+.ab-root .ab-selected-identity{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;text-align:start}
+.ab-selected-identity b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.ab-selected-identity small{flex:0 1 auto;max-width:48%;overflow:hidden;text-overflow:ellipsis;color:var(--ab-sub);font-variant-numeric:tabular-nums}
+.ab-selected-identity small::before{content:"· ";color:var(--ab-dim)}
 .ab-root .ab-capabilities{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:8px;margin-block:10px}
 .ab-root .ab-capabilities:empty{display:none}
 .ab-root .ab-capabilities .ab-note{margin:0}
