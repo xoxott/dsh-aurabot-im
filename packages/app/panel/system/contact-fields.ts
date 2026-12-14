@@ -1,5 +1,8 @@
 import { displayName } from '../../../../src/core/config/display-name.ts'
+import { isWechatServiceAccount } from '../../../../src/core/config/wechat-service-account.ts'
 import type { Guild, User } from '../../../../src/types/adapter/bot.ts'
+
+export { isWechatServiceAccount }
 
 export interface NormalizedContact {
   id: string

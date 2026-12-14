@@ -5,6 +5,7 @@ import { registerIdentityRoutes } from '../../packages/app/panel/system/identity
 function setup({ userRows = [], channelRows = [], privateRows = [], bot }) {
   const routes = new Map()
   const relabels = []
+  const removed = []
   let friendCalls = 0
   let guildCalls = 0
   let userCalls = 0
@@ -47,7 +48,9 @@ function setup({ userRows = [], channelRows = [], privateRows = [], bot }) {
         relabels.push({ key, name, nickname })
       },
       async edit() {},
-      async remove() {},
+      async remove(key) {
+        removed.push(key)
+      },
     },
     {
       get: (id, platform) =>
@@ -61,6 +64,7 @@ function setup({ userRows = [], channelRows = [], privateRows = [], bot }) {
   return {
     get: (query) => routes.get('/panel/identities')({ method: 'GET', query }),
     relabels,
+    removed,
     counts: () => ({ friendCalls, guildCalls, userCalls }),
   }
 }
@@ -178,4 +182,42 @@ test('私聊会话：好友表没有名字时用 getUser 补全，并只查一�
   assert.equal(second.rows[0].name, '小明')
   assert.equal(h.counts().userCalls, 1, '写回好友缓存后轮询不再重复 getUser')
   assert.equal(h.relabels.length, 1, '同一主体只 relabel 一次')
+})
+
+test('私聊会话：公众号（gh_）视为脏数据，列表剔除并 remove', async () => {
+  const h = setup({
+    privateRows: [
+      {
+        platform: 'onebot',
+        botId: 'b1',
+        kind: 'private',
+        id: '672218291',
+        name: '乾坤知评',
+        nickname: '',
+      },
+    ],
+    bot: {
+      id: 'b1',
+      platform: 'onebot',
+      selfId: '9999',
+      status: 'online',
+      getSelf: async () => ({ id: '9999', name: '机器人' }),
+      getFriendList: async () => [],
+      getGuildList: async () => [],
+      getUser: async (id) => ({
+        id,
+        name: '乾坤知评',
+        nick: '乾坤知评',
+        raw: { nickname: '乾坤知评', wxid: 'gh_c7e6050a63bd' },
+      }),
+    },
+  })
+
+  const first = await h.get({ table: 'private' })
+  assert.equal(first.ok, true)
+  assert.equal(first.rows.length, 0, '公众号私聊不应出现在列表')
+  assert.equal(h.relabels.length, 0, '不要把公众号名写进目录')
+  assert.equal(h.removed.length, 1)
+  assert.equal(h.removed[0].id, '672218291')
+  assert.equal(h.removed[0].kind, 'private')
 })

@@ -4,7 +4,12 @@ import type {
   SubjectKind,
 } from '../../../../src/core/store/identity.ts'
 import type { BotLike } from '../../../../src/types/adapter/bot.ts'
-import { bareIdName, normalizeContactUser, normalizeGuild } from './contact-fields.ts'
+import {
+  bareIdName,
+  isWechatServiceAccount,
+  normalizeContactUser,
+  normalizeGuild,
+} from './contact-fields.ts'
 import { looksLikeCompositeDisplayName } from '../../../../src/core/store/identity.ts'
 
 const kinds = new Set<SubjectKind>(['user', 'group', 'private', 'channel'])
@@ -72,6 +77,10 @@ export function registerIdentityRoutes(
         const friends = await bot.getFriendList()
         for (const u of friends) {
           const item = normalizeContactUser(u)
+          if (isWechatServiceAccount(item.id, item.account, item.wxid, item.alias)) {
+            byId.set(item.id, { account: item.account || item.wxid || item.alias || item.id })
+            continue
+          }
           const name = item.resolved ? item.name : ''
           const nickname = item.nick
           if (name || item.account)
@@ -120,6 +129,13 @@ export function registerIdentityRoutes(
           const isSelf = id === String(bot.selfId || '')
           const user = isSelf ? await bot.getSelf() : await bot.getUser(id)
           const item = normalizeContactUser({ ...user, id })
+          // 公众号 / 系统号：只记下账号方便列表剔除，不要当好友名写回
+          if (isWechatServiceAccount(item.id, item.account, item.wxid, item.alias)) {
+            byId.set(id, {
+              account: item.account || item.wxid || item.alias || id,
+            })
+            return
+          }
           if (!item.resolved && !item.account) return
           const prev = byId.get(id) || {}
           byId.set(id, {
@@ -136,6 +152,24 @@ export function registerIdentityRoutes(
     const cacheKey = platform + '\0' + botId
     const hit = friendCache.get(cacheKey)
     if (hit) friendCache.set(cacheKey, { at: hit.at, byId })
+  }
+
+  function purgeServiceIdentity(row: {
+    platform: string
+    botId: string
+    kind: string
+    id: string
+  }) {
+    void directory
+      .remove({
+        platform: row.platform,
+        botId: row.botId,
+        kind: row.kind as 'user' | 'group' | 'channel' | 'private',
+        id: row.id,
+      })
+      .catch(() => {
+        // 主人保护等失败就留着，下次列表再试
+      })
   }
 
   http.route('/panel/identities', async (req) => {
@@ -173,16 +207,29 @@ export function registerIdentityRoutes(
             : await labelsFor(platform, botId)
         if (table !== 'channels') {
           const needLookup = rows
-            .filter(
-              (row) =>
-                bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name),
-            )
+            .filter((row) => {
+              if (isWechatServiceAccount(row.id, row.name, row.nickname)) return true
+              if (bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name))
+                return true
+              // 私聊里已有展示名但不在好友表：仍要查账号，识别公众号脏数据
+              if (table === 'private' && !labels.get(row.id)?.name) return true
+              return false
+            })
             .map((row) => row.id)
           await fillMissingUserLabels(platform, botId, labels, needLookup)
         }
-        return rows.map((row) => {
+        return rows.flatMap((row) => {
           const label = labels.get(row.id)
-          if (!label) return table === 'channels' ? row : { ...row, account: '' }
+          const account = table === 'channels' ? '' : label?.account || ''
+          // 公众号等服务号不是好友：从私聊/用户目录剔除，避免脏数据占位
+          if (
+            table !== 'channels' &&
+            isWechatServiceAccount(row.id, account, row.name, row.nickname)
+          ) {
+            purgeServiceIdentity(row)
+            return []
+          }
+          if (!label) return [table === 'channels' ? row : { ...row, account: '' }]
           const sk = table + '\0' + row.platform + '\0' + row.botId + '\0' + row.id
           if (
             (bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name)) &&
@@ -200,15 +247,17 @@ export function registerIdentityRoutes(
                 relabelOnce.delete(sk)
               })
           }
-          return {
-            ...row,
-            name:
-              bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name)
-                ? label.name || row.name
-                : row.name,
-            nickname: row.nickname || label.nickname || '',
-            ...(table === 'channels' ? {} : { account: label.account || '' }),
-          }
+          return [
+            {
+              ...row,
+              name:
+                bareIdName(row.name, row.id) || looksLikeCompositeDisplayName(row.name)
+                  ? label.name || row.name
+                  : row.name,
+              nickname: row.nickname || label.nickname || '',
+              ...(table === 'channels' ? {} : { account }),
+            },
+          ]
         })
       }),
     )

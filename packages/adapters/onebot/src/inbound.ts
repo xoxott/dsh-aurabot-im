@@ -1,4 +1,5 @@
 import type { InboundMessage } from '../../../../src/types/adapter/adapter.ts'
+import { isWechatServiceAccount } from '../../../../src/core/config/wechat-service-account.ts'
 import { contactDisplayName } from './contact-label.ts'
 import { fromOneBot } from './element.ts'
 
@@ -24,11 +25,24 @@ export function isMessageEvent(event: unknown): event is MessageEvent {
   if (!event || typeof event !== 'object') return false
   const value = event as Record<string, unknown>
   // message_sent 回显不是收到的消息；user_id=self_id 的回显由 client 按 message_id 过滤
-  return (
-    value.post_type === 'message' &&
-    value.user_id != null &&
-    (value.message_type === 'private' || (value.message_type === 'group' && value.group_id != null))
+  if (
+    value.post_type !== 'message' ||
+    value.user_id == null ||
+    !(
+      value.message_type === 'private' ||
+      (value.message_type === 'group' && value.group_id != null)
+    )
   )
+    return false
+  // 公众号 / 微信团队等不是好友私聊，进身份目录只会变成脏数据
+  if (value.message_type === 'private') {
+    const sender =
+      value.sender && typeof value.sender === 'object'
+        ? (value.sender as { wxid?: unknown; alias?: unknown })
+        : undefined
+    if (isWechatServiceAccount(value.user_id, sender?.wxid, sender?.alias)) return false
+  }
+  return true
 }
 
 export function inboundOf(event: MessageEvent): InboundMessage {

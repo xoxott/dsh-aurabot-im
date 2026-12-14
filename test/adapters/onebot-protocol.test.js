@@ -449,6 +449,22 @@ test('message_sent 回显不当作收到的消息', () => {
   assert.equal(isMessageEvent({ ...base, self_id: undefined }), true)
 })
 
+test('公众号 / 微信系统号私聊不当作收到的消息', () => {
+  const base = {
+    post_type: 'message',
+    message_type: 'private',
+    user_id: 672218291,
+    self_id: 2,
+    message: [],
+  }
+  assert.equal(
+    isMessageEvent({ ...base, sender: { wxid: 'gh_c7e6050a63bd', nickname: '乾坤知评' } }),
+    false,
+  )
+  assert.equal(isMessageEvent({ ...base, user_id: 'filehelper' }), false)
+  assert.equal(isMessageEvent({ ...base, sender: { wxid: 'wxid_friend' } }), true)
+})
+
 test('只丢机器人自己发出的 message_id；同号在别的设备发的消息照常收到', async () => {
   const mock = await startMockOneBot({ selfId: BOT })
   const h = connect(forwardEp(mock))
