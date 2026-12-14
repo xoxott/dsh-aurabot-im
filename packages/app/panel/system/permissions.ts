@@ -18,35 +18,100 @@ export function registerPermissionRoutes({
 }) {
   registerIdentityRoutes(http, directory, bots)
   const { route, query, readBody } = http
-  // 通讯录短缓存：好友表只拉一次，/friends 与 /contacts 共用，避免私聊页再整表打网关。
+  // 通讯录短缓存：好友表 /friends 与 /contacts 共用。
+  // 还有未解析昵称时用更短 TTL，方便下次打开继续补名。
   const CONTACT_LIST_TTL_MS = 120_000
-  const contactListCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
+  const CONTACT_LIST_TTL_PENDING_MS = 45_000
+  const FRIEND_LOOKUP_BATCH = 16
+  const FRIEND_LOOKUP_CONCURRENCY = 4
+  const contactListCache = new Map<
+    string,
+    { at: number; ttl: number; payload: Record<string, unknown> }
+  >()
   const cachedContactList = async (
     key: string,
-    build: () => Promise<Record<string, unknown>>,
+    build: () => Promise<Record<string, unknown> & { ttl?: number }>,
   ) => {
     const hit = contactListCache.get(key)
-    if (hit && Date.now() - hit.at < CONTACT_LIST_TTL_MS) return hit.payload
+    if (hit && Date.now() - hit.at < hit.ttl) return hit.payload
     const payload = await build()
-    if (payload?.ok) contactListCache.set(key, { at: Date.now(), payload })
+    if (payload?.ok) {
+      contactListCache.set(key, {
+        at: Date.now(),
+        ttl: Number(payload.ttl) > 0 ? Number(payload.ttl) : CONTACT_LIST_TTL_MS,
+        payload,
+      })
+    }
     return payload
   }
   const friendListKey = (bot: { platform: string; id: string }) =>
     'friend-list:' + bot.platform + ':' + bot.id
+  const isServiceFriend = (f: {
+    id: string
+    account?: string
+    wxid?: string
+    alias?: string
+    name?: string
+    nick?: string
+  }) => isWechatServiceAccount(f.id, f.account, f.wxid, f.alias, f.name, f.nick)
+  const mapPool = async <T>(items: T[], limit: number, worker: (item: T) => Promise<void>) => {
+    let index = 0
+    const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (index < items.length) {
+        const current = items[index++]
+        await worker(current)
+      }
+    })
+    await Promise.all(runners)
+  }
+  const enrichUnresolvedFriends = async (
+    bot: { getUser?: (id: string) => Promise<unknown> },
+    friends: ReturnType<typeof normalizeContactUser>[],
+  ) => {
+    if (typeof bot.getUser !== 'function') return friends
+    const missing = friends.filter((f) => !f.resolved).slice(0, FRIEND_LOOKUP_BATCH)
+    if (!missing.length) return friends
+    const byId = new Map(friends.map((f) => [f.id, f]))
+    await mapPool(missing, FRIEND_LOOKUP_CONCURRENCY, async (f) => {
+      try {
+        const user = await bot.getUser!(f.id)
+        const next = normalizeContactUser({ ...(user as object), id: f.id } as never)
+        if (isServiceFriend(next)) {
+          byId.delete(f.id)
+          return
+        }
+        if (next.resolved || (next.account && next.account !== next.id)) byId.set(f.id, next)
+      } catch {
+        // 单个查不到就保持原样，不影响整表
+      }
+    })
+    return [...byId.values()]
+  }
+  const sortFriends = (friends: ReturnType<typeof normalizeContactUser>[]) =>
+    friends.slice().sort((a, b) => {
+      if (a.resolved !== b.resolved) return a.resolved ? -1 : 1
+      return String(a.name || a.id).localeCompare(String(b.name || b.id), 'zh')
+    })
   const loadFriendsCached = async (bot: {
     platform: string
     id: string
     getFriendList: () => Promise<unknown[]>
+    getUser?: (id: string) => Promise<unknown>
   }) => {
     const cached = await cachedContactList(friendListKey(bot), async () => {
       // wxbot 的 get_friend_list 本质是「通讯录」：已滤 gh_/部分系统号，
-      // 但仍会漏进 mphelper、公众号助手、银行客服等；面板选人时再滤一层。
-      const friends = (await bot.getFriendList().catch(() => []))
+      // 但仍会漏进助手号/银行客服；面板选人时再滤一层。
+      // 对仍缺昵称的（含自定义微信号）再 getUser 点查一批，绕过 filler 只认 wxid_* 的限制。
+      let friends = (await bot.getFriendList().catch(() => []))
         .map((user) => normalizeContactUser(user as never))
-        .filter(
-          (f) => !isWechatServiceAccount(f.id, f.account, f.wxid, f.alias, f.name, f.nick),
-        )
-      return { ok: true, friends }
+        .filter((f) => !isServiceFriend(f))
+      friends = sortFriends(await enrichUnresolvedFriends(bot, friends))
+      const pending = friends.some((f) => !f.resolved)
+      return {
+        ok: true,
+        friends,
+        ttl: pending ? CONTACT_LIST_TTL_PENDING_MS : CONTACT_LIST_TTL_MS,
+      }
     })
     return Array.isArray(cached.friends) ? cached.friends : []
   }

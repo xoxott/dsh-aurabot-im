@@ -64,20 +64,22 @@ test('/permissions/contacts：未解析好友标记 resolved=false，已解析�
   const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
   assert.equal(res.ok, true)
   assert.equal(res.friends.length, 3)
+  const byId = Object.fromEntries(res.friends.map((f) => [f.id, f]))
 
-  assert.equal(res.friends[0].resolved, false)
+  assert.equal(byId['111222'].resolved, false)
   // 没昵称时用 wxid/微信号当展示名，避免只剩裸数字 ID
-  assert.equal(res.friends[0].name, 'wxid_raw')
-  assert.equal(res.friends[0].wxid, 'wxid_raw')
+  assert.equal(byId['111222'].name, 'wxid_raw')
+  assert.equal(byId['111222'].wxid, 'wxid_raw')
 
-  assert.equal(res.friends[1].resolved, true)
-  assert.equal(res.friends[1].name, '老王')
-  assert.equal(res.friends[1].remark, '老王')
-  assert.equal(res.friends[1].nick, '王哥')
-  assert.equal(res.friends[1].alias, 'wang88')
+  assert.equal(byId['333444'].resolved, true)
+  assert.equal(byId['333444'].name, '老王')
+  assert.equal(byId['333444'].remark, '老王')
+  assert.equal(byId['333444'].nick, '王哥')
+  assert.equal(byId['333444'].alias, 'wang88')
 
-  assert.equal(res.friends[2].resolved, true)
-  assert.equal(res.friends[2].name, 'Alice')
+  assert.equal(byId['555666'].resolved, true)
+  assert.equal(byId['555666'].name, 'Alice')
+  assert.equal(res.friends[0].resolved, true, '已解析好友应排在未解析前面')
 
   assert.equal(res.groups[0].resolved, false)
   assert.equal(res.groups[1].resolved, true)
@@ -104,10 +106,12 @@ test('/permissions/friends：与 contacts 共享归一化逻辑，返回 resolve
 
   const res = await call('/permissions/friends', { platform: 'onebot', botId: 'bot1' })
   assert.equal(res.ok, true)
-  assert.equal(res.friends[0].resolved, false)
-  assert.equal(res.friends[1].resolved, true)
-  assert.equal(res.friends[1].alias, 'chen_id')
-  assert.equal(res.friends[1].wxid, 'wxid_c')
+  const byId = Object.fromEntries(res.friends.map((f) => [f.id, f]))
+  assert.equal(byId['111222'].resolved, false)
+  assert.equal(byId['333444'].resolved, true)
+  assert.equal(byId['333444'].alias, 'chen_id')
+  assert.equal(byId['333444'].wxid, 'wxid_c')
+  assert.equal(res.friends[0].id, '333444', '已解析应排前')
 })
 
 test('/permissions/contacts：过滤助手号/公众号/银行客服，不当事好友候选', async () => {
@@ -132,6 +136,37 @@ test('/permissions/contacts：过滤助手号/公众号/银行客服，不当事
     res.friends.map((f) => f.wxid || f.id),
     ['wxid_real', 'nana986262'],
   )
+})
+
+test('/permissions/contacts：缺昵称时 getUser 点查补名，已解析排前面', async () => {
+  let looked = 0
+  const call = createHarness({
+    id: 'bot1',
+    platform: 'onebot',
+    selfId: '999',
+    status: 'online',
+    getFriendList: async () => [
+      { id: '10', name: '10', nick: '', raw: { wxid: 'nana986262' } },
+      { id: '20', name: '阿花', nick: '阿花', raw: { nickname: '阿花', wxid: 'wxid_hua' } },
+    ],
+    getUser: async (id) => {
+      looked += 1
+      assert.equal(id, '10')
+      return {
+        id: '10',
+        name: '娜娜',
+        nick: '娜娜',
+        raw: { nickname: '娜娜', remark: '', wxid: 'nana986262', alias: 'nana986262' },
+      }
+    },
+    getGuildList: async () => [],
+  })
+  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  assert.equal(res.ok, true)
+  assert.equal(looked, 1)
+  assert.equal(res.friends[0].id, '20', '已有昵称的应排在前面')
+  assert.equal(res.friends[1].resolved, true)
+  assert.equal(res.friends[1].name, '娜娜')
 })
 
 test('/permissions/contacts：短时间内重复请求应命中服务端缓存，不重复打适配器', async () => {
