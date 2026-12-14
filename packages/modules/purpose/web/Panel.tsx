@@ -25,6 +25,7 @@ export function SpeakUp({ st, draft, setDraft, toast }) {
   const [closedReminders, setClosedReminders] = useState(() => new Set())
   const [selected, setSelected] = useState('')
   const [detail, setDetail] = useState(null)
+  const [contactLabels, setContactLabels] = useState({} as Record<string, string>)
   const targets = onlineOwnerTargets(draft.owners || [], st.connections || [])
   const choices = ownerChoices(targets, st.connections || [])
   const key = choices.some((option) => option.value === selected) ? selected : ''
@@ -64,6 +65,31 @@ export function SpeakUp({ st, draft, setDraft, toast }) {
       active = false
     }
   }, [key, st])
+  // 私聊白名单只存 ID；「找谁」要和会话限制一样把昵称解析出来，避免只剩一串数字。
+  useEffect(() => {
+    if (!target?.platform || !target?.botId || !contacts.length) return
+    let alive = true
+    const ids = contacts.slice(0, 20)
+    void get(
+      `/permissions/names?platform=${encodeURIComponent(target.platform)}&botId=${encodeURIComponent(target.botId)}&ids=${encodeURIComponent(ids.join(','))}`,
+    )
+      .then((r) => {
+        if (!alive || !r?.ok) return
+        const next: Record<string, string> = {}
+        for (const id of ids) {
+          const name = r.names?.[id]
+          const account = r.aliases?.[id] || r.wxids?.[id]
+          if (name && account && name !== account) next[id] = `${name} · ${account}`
+          else if (name) next[id] = name
+          else if (account) next[id] = account
+        }
+        if (Object.keys(next).length) setContactLabels((prev) => ({ ...prev, ...next }))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [target?.platform, target?.botId, contacts.join(',')])
   const current = detail?.key === key ? detail.purpose : null
   const reminders = (current?.reminders || []).filter(
     (r) => !closedReminders.has(JSON.stringify([key, r.id])),
@@ -174,23 +200,31 @@ export function SpeakUp({ st, draft, setDraft, toast }) {
           <Card title="找谁" desc="主人以外，还可以主动联系这个机器人私聊白名单中的用户。">
             {contacts.length ? (
               <div className="ab-proactive-contacts">
-                {contacts.map((id) => (
-                  <label key={id}>
-                    <input
-                      type="checkbox"
-                      checked={settings.allow.includes(id)}
-                      onChange={(e) =>
-                        change({
-                          ...settings,
-                          allow: e.target.checked
-                            ? [...settings.allow, id]
-                            : settings.allow.filter((person) => person !== id),
-                        })
-                      }
-                    />
-                    {id}
-                  </label>
-                ))}
+                {contacts.map((id) => {
+                  const label = contactLabels[id]
+                  return (
+                    <label key={id}>
+                      <input
+                        type="checkbox"
+                        checked={settings.allow.includes(id)}
+                        onChange={(e) =>
+                          change({
+                            ...settings,
+                            allow: e.target.checked
+                              ? [...settings.allow, id]
+                              : settings.allow.filter((person) => person !== id),
+                          })
+                        }
+                      />
+                      <span className="ab-proactive-contact">
+                        <b>{label && label !== id ? label : id}</b>
+                        {label && label !== id ? (
+                          <small className="ab-muted">{id}</small>
+                        ) : null}
+                      </span>
+                    </label>
+                  )
+                })}
               </div>
             ) : (
               <span className="ab-muted">暂无可选联系人。请先在私聊白名单添加具体用户。</span>

@@ -37,3 +37,11 @@
   gap: 8px;
   overflow-wrap: anywhere;
 }
+.ab-proactive-contact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ab-proactive-contact small {
+  font-size: 12px;
+}
