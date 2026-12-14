@@ -46,6 +46,18 @@ test('白名单 UI：自定义 Select 不能包在 label 里', () => {
 
 test('可搜索下拉：空查询时限制大列表 DOM，避免几百好友卡顿', () => {
   const controls = readFileSync(new URL('../../client/core/ui/Controls.tsx', import.meta.url), 'utf8')
-  assert.match(controls, /LARGE_LIST\s*=\s*60/, '空查询时只渲染前 60 项')
-  assert.match(controls, /输入关键词继续筛选/, '应提示继续输入筛选')
+  assert.match(controls, /PAGE\s*=\s*40/, '下拉分页每次加载 40 项')
+  assert.match(controls, /加载更多/, '应提供加载更多而不是只能靠搜索')
+  assert.match(controls, /setVisibleCount/, '应维护可见条数做懒加载')
+})
+
+test('白名单联系人：移动端走独立查询页，桌面端保留 Select', () => {
+  assert.match(source, /ContactPicker/, '白名单目标应使用 ContactPicker')
+  const picker = readFileSync(
+    new URL('../../client/core/ui/ContactPicker.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(picker, /ab-contact-sheet/, '移动端应打开全屏联系人查询页')
+  assert.match(picker, /加载更多/, '查询页应支持分页加载更多')
+  assert.match(picker, /onScroll/, '滚动到底应继续懒加载')
 })

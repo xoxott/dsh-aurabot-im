@@ -369,15 +369,17 @@ body[data-ds-dark-theme] .ab-root,.ab-root.ab-dark{--ab-deep:#9cc4f5;--ab-sea:#6
 .ab-sel-btn .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ab-sel-btn .chev{flex:none;color:var(--ab-dim);transition:transform 75ms}
 .ab-sel.open .chev{transform:rotate(180deg)}
-.ab-sel-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:100%;max-height:300px;overflow:auto;padding:5px;border-radius:12px;background:var(--ab-card);border:1px solid var(--ab-line-2);box-shadow:0 12px 32px rgba(0,0,0,.16);animation:abPop 60ms ease-out}
+.ab-sel-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:100%;max-height:300px;overflow:auto;padding:6px;border-radius:12px;background:var(--ab-card);border:1px solid var(--ab-line-2);box-shadow:0 12px 32px rgba(0,0,0,.16);animation:abPop 60ms ease-out}
 @keyframes abPop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.ab-sel-opt{display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--ab-text);white-space:nowrap}
-.ab-sel-opt .ck{width:14px;flex:none;color:var(--ab-sea);font-weight:700}
+.ab-sel-opt{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;color:var(--ab-text);white-space:nowrap}
+.ab-sel-opt .ck{width:14px;flex:none;color:var(--ab-sea);font-weight:700;line-height:1.4}
 .ab-sel-opt .tx{flex:1;min-width:0}
-.ab-sel-opt .ds{display:block;font-size:11.5px;color:var(--ab-dim);margin-top:1px;white-space:normal}
+.ab-sel-opt .ds{display:block;font-size:12px;color:var(--ab-dim);margin-top:3px;line-height:1.35;white-space:normal}
 .ab-sel-opt.act{background:var(--ab-hover)}
 .ab-sel-opt.on{background:var(--ab-foam);color:var(--ab-deep);font-weight:560}
-.ab-sel-group{font-size:11px;color:var(--ab-dim);padding:6px 10px 2px;letter-spacing:.04em}
+.ab-sel-group{font-size:11px;color:var(--ab-dim);padding:8px 12px 4px;letter-spacing:.04em}
+.ab-sel-more{display:block;width:100%;margin-top:4px;padding:10px 12px;border:0;border-radius:10px;background:var(--ab-hover);color:var(--ab-sea);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-align:center}
+.ab-sel-more:hover{background:var(--ab-foam)}
 .ab-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;width:100%}
 .ab-choice{border:1px solid var(--ab-line-2);border-radius:12px;padding:10px 12px;background:var(--ab-card);cursor:pointer;text-align:left;font:inherit;color:var(--ab-text);transition:border-color 60ms,box-shadow 60ms}
 .ab-choice:hover{border-color:var(--ab-sky)}

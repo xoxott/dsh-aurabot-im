@@ -236,6 +236,7 @@ function Select<T>({
   const listId = useRef(null)
   if (!listId.current) listId.current = 'ab-sel-list-' + ++nextSelectId
   const [query, setQuery] = useState('')
+  const [visibleCount, setVisibleCount] = useState(40)
   const [triggerHeight, setTriggerHeight] = useState(0)
   const needle = query.trim().toLocaleLowerCase()
   const matches = (option: Choice<T>, term: string) =>
@@ -250,9 +251,15 @@ function Select<T>({
       ? customOption(query.trim())
       : null
   const filtered = extra && String(extra.value) !== '' ? [...choices, extra] : choices
+  const PAGE = 40
+  const visible = filtered.slice(0, Math.max(PAGE, visibleCount))
+  const hasMore = filtered.length > visible.length
   const trigger = useRef(null)
   const search = useRef(null)
   const cur = options.find((o) => o.value === value)
+  useEffect(() => {
+    setVisibleCount(PAGE)
+  }, [needle])
   useEffect(() => {
     if (!open) return
     const close = (e) => {
@@ -332,7 +339,10 @@ function Select<T>({
     if (disabled) return
     setTriggerHeight(trigger.current?.getBoundingClientRect().height || 0)
     setQuery('')
-    setAct(cur && !cur.disabled ? options.indexOf(cur) : options.findIndex((o) => !o.disabled))
+    const index =
+      cur && !cur.disabled ? options.indexOf(cur) : options.findIndex((o) => !o.disabled)
+    setVisibleCount(Math.max(PAGE, (index >= 0 ? index : 0) + 1))
+    setAct(index)
     setOpen(true)
     onOpen?.()
   }
@@ -346,9 +356,7 @@ function Select<T>({
       e.preventDefault()
       if (!open) return openAt()
       const direction = e.key === 'ArrowDown' ? 1 : -1
-      const navLimit =
-        !needle && filtered.length > 60 ? Math.min(filtered.length, 60) : filtered.length
-      const navList = filtered.slice(0, navLimit)
+      const navList = visible
       let index = act < 0 && direction < 0 ? 0 : act
       for (let i = 0; i < navList.length; i++) {
         index = (index + direction + navList.length) % navList.length
@@ -361,15 +369,11 @@ function Select<T>({
       e.preventDefault()
       e.stopPropagation()
       if (!open) openAt()
-      else if (filtered[act]) pick(filtered[act], e)
+      else if (visible[act]) pick(visible[act], e)
     }
   }
   let lastGroup = null
   const items = []
-  // 通讯录类下拉常有几百项：空查询时不一次挂满 DOM，否则打开就会卡半秒。
-  const LARGE_LIST = 60
-  const capped = Boolean(open && !needle && filtered.length > LARGE_LIST)
-  const visible = capped ? filtered.slice(0, LARGE_LIST) : filtered
   if (open)
     visible.forEach((o, i) => {
       if (o.group && o.group !== lastGroup)
@@ -407,11 +411,20 @@ function Select<T>({
         </div>,
       )
     })
-  if (capped)
+  if (open && hasMore)
     items.push(
-      <div key="more" className="ab-sel-group">
-        输入关键词继续筛选（共 {filtered.length} 项）
-      </div>,
+      <button
+        key="more"
+        type="button"
+        className="ab-sel-more"
+        onMouseDown={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          setVisibleCount((count) => count + PAGE)
+        }}
+      >
+        加载更多（还剩 {filtered.length - visible.length}）
+      </button>,
     )
   return (
     <div
@@ -439,7 +452,7 @@ function Select<T>({
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listId.current : undefined}
-          aria-activedescendant={open && filtered[act] ? listId.current + '-' + act : undefined}
+          aria-activedescendant={open && visible[act] ? listId.current + '-' + act : undefined}
         >
           {showIdentity && cur?.desc ? (
             <span className="ab-selected-identity">
@@ -472,7 +485,7 @@ function Select<T>({
           aria-autocomplete="list"
           aria-controls={listId.current}
           aria-expanded={true}
-          aria-activedescendant={filtered[act] ? listId.current + '-' + act : undefined}
+          aria-activedescendant={visible[act] ? listId.current + '-' + act : undefined}
           className="ab-sel-search"
           style={triggerHeight ? { height: triggerHeight } : undefined}
           placeholder="输入关键词筛选"

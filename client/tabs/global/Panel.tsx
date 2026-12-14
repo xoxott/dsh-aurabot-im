@@ -7,7 +7,7 @@ import { useState, useEffect } from '../../core/ui/react.ts'
 import { get, getCached, post } from '../../core/api/api.ts'
 import { getPath, setPath } from '../../core/ui/format.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
-import { Btn, Card, Choices, Row, Select, Switch, cx, useField } from '../../core/ui/ui.ts'
+import { Btn, Card, Choices, ContactPicker, Row, Select, Switch, cx, useField } from '../../core/ui/ui.ts'
 import styles from './panel.css'
 import { PocketLanPin } from './PocketLanPin.tsx'
 const prefixField = schemaToField(
@@ -184,7 +184,7 @@ function NoticeTargetField({ st, draft, setDraft }) {
           }}
         />
         {accountKey ? (
-          <Select
+          <ContactPicker
             ariaLabel="通知接收人"
             value={target?.id || ''}
             showIdentity

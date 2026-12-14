@@ -7,7 +7,7 @@ import {
 } from '../../../src/chat/inbound/filter/global-access.ts'
 import { isAccountEnabled } from '../../core/ui/bot-account.ts'
 import { useEffect, useState } from '../../core/ui/react.ts'
-import { Btn, Card, Select, Switch } from '../../core/ui/ui.ts'
+import { Btn, Card, ContactPicker, Select, Switch } from '../../core/ui/ui.ts'
 import { get, getCached } from '../../core/api/api.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
@@ -287,7 +287,7 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             datalist 在这个自定义 UI 里不会渲染成下拉，用户只能盲填 ID。
             customOption 仅在粘贴「像账号 ID」的内容且通讯录里没有时出现。
           */}
-          <Select
+          <ContactPicker
             ariaLabel={target}
             value={id}
             showIdentity

@@ -312,6 +312,36 @@
 .ab-root .ab-sel-search:is(:focus,:focus-visible){outline:0;border-color:var(--ab-sea);box-shadow:0 0 0 3px var(--ab-foam-2)}
 .ab-root .ab-label small{font-size:max(12px,.85em);line-height:1.6}
 .ab-root .ab-sel-btn .chev{justify-self:end}
+.ab-contact-picker{display:block;width:100%;min-width:0}
+.ab-contact-picker .ab-contact-trigger{width:100%}
+.ab-contact-sheet{
+  position:fixed;inset:0;margin:0;max-width:none;max-height:none;width:100%;height:100dvh;
+  border:0;border-radius:0;padding:0;display:flex;flex-direction:column;background:var(--ab-canvas);color:var(--ab-ink);
+}
+.ab-contact-sheet::backdrop{background:color-mix(in srgb,#0b0f14 42%,transparent)}
+.ab-contact-sheet-head{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:56px;padding:10px 14px;border-bottom:1px solid var(--ab-hair);background:var(--ab-card);
+}
+.ab-contact-sheet-head>b{font-size:16px;font-weight:700}
+.ab-contact-sheet-search{
+  flex:none;margin:12px 14px 8px;width:auto;min-height:42px;font-size:16px;
+}
+.ab-contact-sheet-list{
+  flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 10px 24px;
+  display:flex;flex-direction:column;gap:6px;
+}
+.ab-contact-sheet-item{
+  display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;
+  padding:12px 14px;border:1px solid var(--ab-hair);border-radius:12px;background:var(--ab-card);
+  color:inherit;font:inherit;text-align:left;cursor:pointer;
+}
+.ab-contact-sheet-item.on{border-color:var(--ab-sea);background:var(--ab-foam)}
+.ab-contact-sheet-item:active{background:var(--ab-hover)}
+.ab-contact-sheet-label{font-size:15px;font-weight:600;line-height:1.35}
+.ab-contact-sheet-item small{color:var(--ab-sub);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.ab-contact-sheet-empty{padding:24px 12px;text-align:center}
+.ab-contact-sheet-more{width:100%;margin-top:4px;min-height:42px}
 @container ab-content (min-width:481px) and (max-width:679px){
   .ab-root .ab-card.ab-schema-form>.ab-row:has(>.ab-ctl){grid-template-columns:minmax(0,1fr)!important;gap:6px}
   .ab-root .ab-card.ab-schema-form>.ab-row>.ab-label{display:block;grid-column:1;grid-row:auto}
