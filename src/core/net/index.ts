@@ -315,6 +315,42 @@ function gatewayActionOf(el: MediaElement | null | undefined, override?: string)
   return 'get_image'
 }
 
+function isStickerAttrs(attrs: MediaElement['attrs']) {
+  const flag = attrs && (attrs as { sticker?: unknown }).sticker
+  return flag === true || flag === 'true' || flag === '1' || flag === 1
+}
+
+async function gatewayMediaBytes(
+  bot: MediaResolver,
+  action: string,
+  fileId: string,
+  o: FetchOptions,
+): Promise<Buffer> {
+  const info = await bot.internal<{ file?: string; url?: string; base64?: string }>(
+    action,
+    { file: fileId },
+    { timeoutMs: action === 'get_image' ? 15000 : 60000 },
+  )
+  const candidates = [
+    info?.file,
+    info?.url,
+    info?.base64 ? `base64://${info.base64}` : '',
+  ].filter(Boolean)
+  let lastErr: unknown = null
+  for (const src of candidates) {
+    try {
+      const allowLocal =
+        src === info?.file
+          ? o.allowGatewayLocal !== false || o.allowLocal !== false
+          : o.allowLocal
+      return await fetchImage(src, { ...o, allowLocal })
+    } catch (error) {
+      lastErr = error
+    }
+  }
+  throw lastErr || new Error('网关没有返回可用媒体')
+}
+
 export async function elementBytes(
   el: MediaElement | null | undefined,
   bot?: MediaResolver | null,
@@ -325,6 +361,35 @@ export async function elementBytes(
     (x): x is string => typeof x === 'string' && Boolean(x.trim()),
   )
   let lastErr = null
+  const fileId =
+    (typeof attrs.file === 'string' && attrs.file.trim()) ||
+    (typeof attrs.url === 'string' &&
+    attrs.url.trim() &&
+    !/^(?:https?:|base64:\/\/|data:|file:)/i.test(attrs.url) &&
+    !/^[a-zA-Z]:[\\/]/.test(attrs.url) &&
+    !attrs.url.startsWith('/')
+      ? attrs.url.trim()
+      : '') ||
+    // 微信动画表情：file 常是 http(s) 直链，仍应交网关 get_image（可能要 aes 解密）
+    (isStickerAttrs(attrs) && typeof attrs.file === 'string' && attrs.file.trim()
+      ? attrs.file.trim()
+      : '') ||
+    (isStickerAttrs(attrs) && typeof attrs.url === 'string' && attrs.url.trim()
+      ? attrs.url.trim()
+      : '')
+  const action = gatewayActionOf(el, o.gatewayAction)
+  // 表情优先走网关：明文 CDN 也可能加密，AuraBot 直拉常拿到乱码
+  if (bot?.internal && fileId && (isStickerAttrs(attrs) || action !== 'get_image')) {
+    try {
+      return await gatewayMediaBytes(bot, action, fileId, o)
+    } catch (error) {
+      lastErr = error
+      if (action !== 'get_image') {
+        // 视频/文件没有直链可退，直接抛
+        if (!tries.some((s) => /^(?:https?:|base64:\/\/|data:)/i.test(s))) throw error
+      }
+    }
+  }
   for (const src of tries) {
     try {
       if (bot?.readAsset && /^https?:\/\//i.test(src)) {
@@ -340,39 +405,9 @@ export async function elementBytes(
       lastErr = error
     }
   }
-  const fileId =
-    (typeof attrs.file === 'string' && attrs.file.trim()) ||
-    (typeof attrs.url === 'string' &&
-    attrs.url.trim() &&
-    !/^(?:https?:|base64:\/\/|data:|file:)/i.test(attrs.url) &&
-    !/^[a-zA-Z]:[\\/]/.test(attrs.url) &&
-    !attrs.url.startsWith('/')
-      ? attrs.url.trim()
-      : '')
-  if (bot?.internal && fileId) {
-    const action = gatewayActionOf(el, o.gatewayAction)
+  if (bot?.internal && fileId && !isStickerAttrs(attrs)) {
     try {
-      const info = await bot.internal<{ file?: string; url?: string; base64?: string }>(
-        action,
-        { file: fileId },
-        { timeoutMs: action === 'get_image' ? 15000 : 60000 },
-      )
-      const candidates = [
-        info?.file,
-        info?.url,
-        info?.base64 ? `base64://${info.base64}` : '',
-      ].filter(Boolean)
-      for (const src of candidates) {
-        try {
-          const allowLocal =
-            src === info?.file
-              ? o.allowGatewayLocal !== false || o.allowLocal !== false
-              : o.allowLocal
-          return await fetchImage(src, { ...o, allowLocal })
-        } catch (error) {
-          lastErr = error
-        }
-      }
+      return await gatewayMediaBytes(bot, action, fileId, o)
     } catch (error) {
       lastErr = error
     }

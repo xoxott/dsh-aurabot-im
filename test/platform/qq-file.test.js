@@ -188,6 +188,14 @@ test('带文字说明的 sub_type 7 算表情，没说明的不算', () => {
   assert.equal(isStickerSegment(image({ sub_type: 0, summary: '[图片]' })), false)
 })
 
+test('微信 sticker:1 算动画表情', () => {
+  const image = (data) => ({ type: 'image', data })
+  assert.equal(isStickerSegment(image({ file: 'https://cdn.example/sticker', sticker: '1' })), true)
+  assert.equal(isStickerSegment(image({ file: 'cdn-id', sticker: true })), true)
+  assert.equal(isStickerSegment(image({ file: 'cdn-id', sticker: '0' })), false)
+  assert.equal(isStickerSegment(image({ file: 'cdn-id' })), false)
+})
+
 test('图片文件只在确认能看图时下载；大小、地址和文件内容均受限', async () => {
   const image = file({ name: '原图.JPG' })
   let reads = 0

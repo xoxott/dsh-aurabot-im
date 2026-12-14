@@ -10,6 +10,9 @@ export function isStickerSegment(seg) {
   if (seg.type === 'mface') return true
   if (seg.type !== 'image') return false
   const d = seg.data
+  // 微信 wxbot：{ type: image, data: { file, sticker: '1' } }
+  const flag = d.sticker ?? d.is_sticker ?? d.isSticker
+  if (flag === true || flag === 1 || flag === '1' || flag === 'true') return true
   const sub = String(d.sub_type ?? d.subType ?? '')
   if (sub === '1') return true
 

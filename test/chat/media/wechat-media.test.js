@@ -43,6 +43,38 @@ test('elementBytes：视频元素走 get_video', async () => {
   assert.deepEqual(calls, [['get_video', { file: 'cdn-video-1' }]])
 })
 
+test('微信动画表情：识别为 sticker，优先 get_image', async () => {
+  const { isSticker, parseInbound } = await import(
+    '../../../packages/modules/chat/events/parse.ts'
+  )
+  const els = fromOneBot([
+    { type: 'image', data: { file: 'https://cdn.example/a.gif', sticker: '1' } },
+  ])
+  assert.equal(els[0].attrs.sticker, true)
+  assert.equal(isSticker(els[0]), true)
+  const msg = parseInbound({
+    type: 'private',
+    bot: { platform: 'onebot', id: 'a', selfId: '1' },
+    userId: '2',
+    channelId: '2',
+    elements: els,
+  })
+  assert.equal(msg.stickers.length, 1)
+  assert.equal(msg.images.length, 0)
+  assert.match(msg.text, /表情/)
+
+  const calls = []
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+  const out = await elementBytes(els[0], {
+    internal: async (action, params) => {
+      calls.push([action, params])
+      return { base64: bytes.toString('base64') }
+    },
+  })
+  assert.deepEqual(out, bytes)
+  assert.deepEqual(calls[0], ['get_image', { file: 'https://cdn.example/a.gif' }])
+})
+
 test('imagesOf：视频抽帧失败时记入 failed（无 FFmpeg/坏数据）', async () => {
   const account = { id: 'stable' }
   const reader = createImageReader({

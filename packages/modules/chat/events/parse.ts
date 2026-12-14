@@ -53,8 +53,11 @@ export interface ParsedMessage {
   botId: string
 }
 
-export const isSticker = (el: Element) =>
-  el.type === 'image' && (el.attrs.sticker === true || el.attrs.sticker === 'true')
+export const isSticker = (el: Element) => {
+  if (el.type !== 'image') return false
+  const flag = el.attrs?.sticker
+  return flag === true || flag === 'true' || flag === '1' || flag === 1
+}
 
 export function cardText(raw: unknown) {
   try {
