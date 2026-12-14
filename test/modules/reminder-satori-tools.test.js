@@ -125,6 +125,17 @@ test('#88 入站消息与引用块按 Satori XML 严格转义属性且保留元�
     '<message id="m2" userId="u2" userName="路人" mentioned="true"><at id="bot1" name="小鱼"/> 嗨</message>',
   )
   assert.match(identityNote('sandbox', 'bot1'), /role="bot"/)
+
+  const noise =
+    "<msg> <op id='11'> <name>HandOffMaster</name> <arg>x</arg> </op> </msg>"
+  assert.deepEqual(
+    flatHistory(
+      [{ id: 'noise', userId: 'bot1', userName: '小鱼', content: noise, createdAt: 0 }],
+      'bot1',
+    ),
+    [],
+    '微信会话状态/多端同步 XML 不能进补看历史',
+  )
 })
 
 test('#89 会话绑定对重复工具名与冲突 legacy 别名严格去重', () => {

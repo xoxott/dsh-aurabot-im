@@ -47,6 +47,13 @@ export function historyBeforeTurn(messages: Message[], currentIds: ReadonlySet<s
   return firstCurrent < 0 ? ordered : ordered.slice(0, firstCurrent)
 }
 
+/** 微信多端同步/会话状态通知，不是聊天内容（HandOff、朋友圈状态、lastMessage 等）。 */
+export function isProtocolNoise(text: string) {
+  const raw = String(text || '')
+  if (/^\s*<msg[^>]*>\s*<op\b/i.test(raw)) return true
+  return /HandOffMaster|MomentsTimelineStatus|<name>\s*lastMessage\s*<\/name>/i.test(raw)
+}
+
 export function flatHistory(
   messages: Message[],
   selfId: string,
@@ -59,7 +66,7 @@ export function flatHistory(
       ? describe(message.elements, mentions)
       : message.content || ''
     const text = content.replace(/\s+/g, ' ').trim().slice(0, 160)
-    if (!text) return []
+    if (!text || isProtocolNoise(text) || isProtocolNoise(content)) return []
     const userId = String(message.userId ?? '').trim()
     const userName = String(message.userName ?? '').trim() || userId
     const rawId = String(message.id ?? '').trim()
