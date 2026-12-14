@@ -1,5 +1,5 @@
 import styles from './panel.css'
-import { onlineOwnerTargets } from '../../../../src/core/bot/owner-targets.ts'
+import { configurableOwnerTargets } from '../../../../src/core/bot/owner-targets.ts'
 import {
   accountSettings,
   privateContacts,
@@ -10,6 +10,8 @@ import React, { useState, useEffect } from '../../../../client/core/ui/react.ts'
 import { get, post } from '../../../../client/core/api/api.ts'
 import { Btn, Card, FieldSaved, Row, Select, useField } from '../../../../client/core/ui/ui.ts'
 import { PACING_PRESETS, PurposeStatus } from './Activity.tsx'
+
+const SELECTED_KEY = 'aurabot.purpose.selected-owner'
 
 export function SpeakUp({ st, draft, setDraft, toast }) {
   const more = (title, items) =>
@@ -23,28 +25,48 @@ export function SpeakUp({ st, draft, setDraft, toast }) {
       </Card>
     ) : null
   const [closedReminders, setClosedReminders] = useState(() => new Set())
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(() => {
+    try {
+      return sessionStorage.getItem(SELECTED_KEY) || ''
+    } catch {
+      return ''
+    }
+  })
   const [detail, setDetail] = useState(null)
   const [contactLabels, setContactLabels] = useState({} as Record<string, string>)
-  const targets = onlineOwnerTargets(draft.owners || [], st.connections || [])
-  const choices = ownerChoices(targets, st.connections || [])
+  // 离线也能改节奏并保存；只有「现在就让ta来找我」仍要求在线
+  const targets = configurableOwnerTargets(draft.owners || [], st.connections || [])
+  const choices = ownerChoices(targets, st.connections || [], { requireOnline: false })
   const key = choices.some((option) => option.value === selected) ? selected : ''
   const target = key ? JSON.parse(key) : undefined
+  const selectedOnline = Boolean(choices.find((option) => option.value === key)?.online)
   const accountKey = target && proactiveAccountKey(target)
   const settings = target && accountSettings(draft, target)
   const savedRoot = React.useContext(FieldSaved) as Record<string, any>
   const savedSettings = target ? accountSettings(st.config, target) : undefined
-  function change(settings) {
+  function change(nextSettings) {
     if (!accountKey) return
-    setDraft({
-      ...draft,
+    setDraft((prev) => ({
+      ...prev,
       speakUp: {
-        ...draft.speakUp,
-        accounts: { ...draft.speakUp?.accounts, [accountKey]: settings },
+        ...prev.speakUp,
+        accounts: { ...prev.speakUp?.accounts, [accountKey]: nextSettings },
       },
-    })
+    }))
   }
   const f = useField({ speakUp: settings || {} }, (patch) => change(patch.speakUp))
+  const onlyChoice = choices.length === 1 ? choices[0].value : ''
+  useEffect(() => {
+    if (key) {
+      try {
+        sessionStorage.setItem(SELECTED_KEY, key)
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+    if (onlyChoice) setSelected(onlyChoice)
+  }, [key, onlyChoice])
   const contacts = target
     ? privateContacts(draft.inboundAccess, target).filter(
         (id) =>
@@ -121,12 +143,18 @@ export function SpeakUp({ st, draft, setDraft, toast }) {
               {current
                 ? '今天已联系 ' + current.count + ' 次'
                 : key
-                  ? '正在读取会话'
-                  : '请选择机器人和主人'}
+                  ? selectedOnline
+                    ? '正在读取会话'
+                    : '机器人离线：仍可改节奏并保存，找我需上线后'
+                  : choices.length
+                    ? '请先选择机器人和主人，才能改联系节奏'
+                    : '没有可用的主人账号：请先在全局设置里绑定主人，并确认机器人已登录'}
             </span>
             <Btn
               small
-              disabled={!target || !st.purpose?.available || !settings.enabled}
+              disabled={
+                !target || !selectedOnline || !st.purpose?.available || !settings?.enabled
+              }
               onClick={async () => {
                 const r = await post('/panel/purpose/run', { target })
                 toast(r.message, r.ok ? 'ok' : 'err')
@@ -136,6 +164,11 @@ export function SpeakUp({ st, draft, setDraft, toast }) {
             </Btn>
           </div>
         </Card>
+        {!target && (
+          <p className="ab-note" role="status">
+            联系节奏、话题和小闹钟都按「机器人 → 主人」分别保存。选好上方账号后修改，页面底部会出现「保存设置」。
+          </p>
+        )}
         {target && (
           <Card
             title="联系节奏"

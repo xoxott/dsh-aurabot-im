@@ -148,27 +148,34 @@ export function AccountIdentity({ row, rows }) {
   )
 }
 
-export function ownerChoices(targets, accounts) {
+export function ownerChoices(
+  targets,
+  accounts,
+  { requireOnline = true }: { requireOnline?: boolean } = {},
+) {
   return targets.flatMap((target) => {
     const bot = accounts.find(
       (row) =>
         isAccountEnabled(row) &&
-        row.status === 'online' &&
+        (!requireOnline || row.status === 'online') &&
         row.platform === target.platform &&
         row.id === target.botId &&
         row.selfId,
     )
     if (!bot) return []
+    const online = bot.status === 'online'
     const value = JSON.stringify({ ...target, selfId: bot.selfId })
     const identity = [accountName(bot, accounts), bot.platform, accountNumber(bot)]
       .filter((value, index, values) => values.indexOf(value) === index)
       .join(' · ')
+    const mark = online ? '' : `（${STATUS_TEXT[bot.status] || '离线'}）`
     return [
       {
         value,
-        label: identity + ' → ' + target.id,
-        optionLabel: accountName(bot, accounts),
+        label: identity + mark + ' → ' + target.id,
+        optionLabel: accountName(bot, accounts) + mark,
         desc: bot.platform + ' · ' + accountNumber(bot) + ' → ' + target.id,
+        online,
       },
     ]
   })
