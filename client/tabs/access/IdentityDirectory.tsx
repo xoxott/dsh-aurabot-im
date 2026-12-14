@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
-import { Btn, Card, Row, Seg, Select } from '../../core/ui/ui.ts'
+import { Btn, Card, ContactPicker, Seg, Select } from '../../core/ui/ui.ts'
 
 type Kind = 'user' | 'group' | 'channel' | 'private'
 interface Entry {
@@ -27,23 +27,25 @@ const empty = (kind: Kind): Entry => ({
   level: null,
 })
 
+function Field({ label, hint = undefined, children }) {
+  return (
+    <label className="ab-identity-field">
+      <span className="ab-identity-field-label">
+        <b>{label}</b>
+        {hint ? <small>{hint}</small> : null}
+      </span>
+      <span className="ab-identity-field-ctl">{children}</span>
+    </label>
+  )
+}
+
 function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
   const [value, setValue] = useState(initial as Entry)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [contacts, setContacts] = useState({ friends: [], groups: [] })
+  const [loadingContacts, setLoadingContacts] = useState(false)
   const set = (key: string, next) => setValue((current) => ({ ...current, [key]: next }))
-  const field = (label: string, key: string, fixed = false) => (
-    <Row label={label}>
-      <input
-        className="ab-input"
-        aria-label={label}
-        value={value[key]}
-        disabled={existing && fixed}
-        onChange={(e) => set(key, e.target.value)}
-        data-empty={(value[key] ?? '') === '' || undefined}
-      />
-    </Row>
-  )
   const write = async (action: string) => {
     setBusy(true)
     const result = await post('/panel/identities/edit', { ...value, action })
@@ -55,9 +57,36 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
     onSave()
   }
   const botKey = value.platform && value.botId ? JSON.stringify([value.platform, value.botId]) : ''
+  const wantsFriends = value.kind === 'user' || value.kind === 'private'
+  const candidates = wantsFriends ? contacts.friends || [] : contacts.groups || []
+
+  useEffect(() => {
+    if (!value.platform || !value.botId || existing) return
+    let alive = true
+    setLoadingContacts(true)
+    void get(
+      '/permissions/contacts?' +
+        new URLSearchParams({ platform: value.platform, botId: value.botId }),
+    )
+      .then((r) => {
+        if (!alive) return
+        if (r?.ok) setContacts({ friends: r.friends || [], groups: r.groups || [] })
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setLoadingContacts(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [value.platform, value.botId, existing])
+
   return (
-    <div className="ab-grid">
-      <Row label="对象">
+    <div className="ab-identity-form">
+      <p className="ab-muted ab-small">
+        这里登记的是<strong>身份等级</strong>（0 封禁～3 普通；4/5 需私聊绑定），不是「私聊用户」里的功能开关。
+      </p>
+      <Field label="对象">
         <Select
           ariaLabel="对象"
           value={value.kind}
@@ -68,13 +97,13 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
             label: String(name),
           }))}
         />
-      </Row>
+      </Field>
       {!existing && connections.length ? (
-        <Row label="快捷选机器人" hint="选中后自动填入平台与机器人实例；也可在下方手动填写。">
+        <Field label="机器人" hint="选中后自动填入平台与实例，并可从通讯录选人。">
           <Select
             ariaLabel="快捷选机器人"
             value={botKey}
-            placeholder="从已有机器人选择（可选）"
+            placeholder="从已有机器人选择"
             options={[
               { value: '', label: '手动填写平台与实例' },
               ...connections
@@ -86,23 +115,113 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
                 })),
             ]}
             onChange={(next) => {
-              if (!next) return
+              if (!next) {
+                setValue((current) => ({ ...current, platform: '', botId: '' }))
+                return
+              }
               const [platform, botId] = JSON.parse(String(next))
               setValue((current) => ({ ...current, platform, botId }))
             }}
           />
-        </Row>
+        </Field>
       ) : null}
-      {field('平台', 'platform', true)}
-      {field('机器人实例', 'botId', true)}
-      {field('平台 ID', 'id', true)}
-      {field('备注', 'alias')}
-      <Row
+      <div className="ab-identity-form-pair">
+        <Field label="平台">
+          <input
+            className="ab-input"
+            aria-label="平台"
+            value={value.platform}
+            disabled={existing}
+            onChange={(e) => set('platform', e.target.value)}
+            data-empty={(value.platform ?? '') === '' || undefined}
+          />
+        </Field>
+        <Field label="机器人实例">
+          <input
+            className="ab-input"
+            aria-label="机器人实例"
+            value={value.botId}
+            disabled={existing}
+            onChange={(e) => set('botId', e.target.value)}
+            data-empty={(value.botId ?? '') === '' || undefined}
+          />
+        </Field>
+      </div>
+      <Field
+        label="平台 ID"
+        hint={
+          existing
+            ? undefined
+            : loadingContacts
+              ? '正在读取通讯录…'
+              : candidates.length
+                ? '可从通讯录选择，或直接粘贴 ID'
+                : '粘贴数字 ID / wxid / 群 ID'
+        }
+      >
+        {existing ? (
+          <input
+            className="ab-input"
+            aria-label="平台 ID"
+            value={value.id}
+            disabled
+            data-empty={(value.id ?? '') === '' || undefined}
+          />
+        ) : (
+          <ContactPicker
+            ariaLabel="平台 ID"
+            value={value.id}
+            showIdentity
+            placeholder={candidates.length ? '搜索备注/昵称，或粘贴 ID' : '粘贴平台 ID'}
+            emptyLabel="可直接粘贴 ID"
+            options={[
+              ...candidates.map((c) => ({
+                value: c.id,
+                label: c.resolved === false ? c.id + '（名字未解析）' : c.name || c.id,
+                desc:
+                  [
+                    c.remark && c.nick && c.remark !== c.nick ? c.nick : '',
+                    c.alias || c.wxid || c.id,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || undefined,
+              })),
+              ...(value.id && !candidates.some((c) => c.id === value.id)
+                ? [{ value: value.id, label: value.id, desc: '手动填写' }]
+                : []),
+            ]}
+            customOption={(text) => {
+              const raw = text.trim()
+              if (!raw || raw.length > 256) return null
+              return { value: raw, label: raw, desc: '按输入的 ID 登记' }
+            }}
+            onChange={(next) => {
+              const id = String(next)
+              const hit = candidates.find((c) => c.id === id)
+              setValue((current) => ({
+                ...current,
+                id,
+                alias: current.alias || hit?.remark || hit?.name || '',
+              }))
+            }}
+          />
+        )}
+      </Field>
+      <Field label="备注">
+        <input
+          className="ab-input"
+          aria-label="备注"
+          value={value.alias}
+          onChange={(e) => set('alias', e.target.value)}
+          data-empty={(value.alias ?? '') === '' || undefined}
+        />
+      </Field>
+      <Field
         label={value.kind === 'user' ? '用户等级' : '进入所需等级'}
         hint={
           value.kind === 'user'
-            ? '4、5 级需通过机器人私聊绑定。机器人实例留空时，封禁覆盖此平台的所有实例。'
-            : '0 为关闭频道，1 至 5 为最低用户等级。'
+            ? '0 封禁；1–3 普通；4/5 需私聊绑定。实例留空时封禁覆盖该平台全部实例。'
+            : '0 关闭频道；1–5 为进入所需的最低用户等级。'
         }
       >
         <Select
@@ -113,17 +232,25 @@ function EditorForm({ initial, existing, connections = [], onClose, onSave }) {
           options={[
             {
               value: '',
-              label: value.owner ? (value.effective === 4 ? '管理员 · 4' : '拥有者 · 5') : '默认',
+              label: value.owner ? (value.effective === 4 ? '管理员 · 4' : '拥有者 · 5') : '默认（1）',
             },
             ...(value.kind !== 'user' ? [0, 1, 2, 3, 4, 5] : value.botId ? [0, 1, 2, 3] : [0]).map(
-              (n) => ({ value: String(n), label: String(n) }),
+              (n) => ({
+                value: String(n),
+                label:
+                  n === 0
+                    ? '0 · 封禁'
+                    : n <= 3
+                      ? String(n) + ' · 普通'
+                      : String(n),
+              }),
             ),
           ]}
         />
-      </Row>
+      </Field>
       {error ? <p role="alert">{error}</p> : null}
-      <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <Btn kind="primary" disabled={busy} onClick={() => write('save')}>
+      <div className="ab-identity-form-actions">
+        <Btn kind="primary" disabled={busy || !value.platform || !value.id} onClick={() => write('save')}>
           保存
         </Btn>
         <Btn disabled={busy} onClick={onClose}>
@@ -161,7 +288,7 @@ function EditorSheet({ open, title, children, onClose }) {
         onClose()
       }}
     >
-      <header className="ab-contact-sheet-head">
+      <header className="ab-identity-sheet-head">
         <b>{title}</b>
         <button type="button" className="ab-btn sm" onClick={onClose}>
           关闭
@@ -216,7 +343,10 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
 
   return (
     <div className="ab-access-page">
-      <Card title="平台权限" desc="收到消息时自动登记用户和频道。同一平台内按机器人实例区分。">
+      <Card
+        title="平台权限"
+        desc="收到消息时自动登记用户和频道，并维护 0–5 身份等级。功能授权请到「私聊用户 / 群聊」。"
+      >
         <div className="ab-identity-toolbar">
           <Seg
             value={table}
@@ -318,7 +448,7 @@ export function IdentityDirectoryPage({ connections = [] }: { connections?: any[
       </Card>
       <EditorSheet
         open={Boolean(editor)}
-        title={editor?.existing ? '编辑权限' : '添加权限'}
+        title={editor?.existing ? '编辑身份等级' : '添加身份等级'}
         onClose={() => setEditor(null)}
       >
         {editor ? (

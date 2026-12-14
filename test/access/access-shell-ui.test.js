@@ -46,9 +46,12 @@ test('群聊：主从 drill-down，白名单添加独立', () => {
   assert.match(groups, /GroupOverrides/, '保留 GroupOverrides 导出兼容')
 })
 
-test('平台权限：工具条分区 + 编辑 sheet + 分页文案', () => {
+test('平台权限：工具条分区 + 编辑弹层 + 分页文案', () => {
   assert.match(directory, /ab-identity-toolbar/, '工具条')
-  assert.match(directory, /ab-identity-sheet/, '编辑全屏 sheet')
+  assert.match(directory, /ab-identity-sheet/, '编辑用 dialog 弹层')
+  assert.match(directory, /ab-identity-form/, '表单应紧凑排布，不走通栏 Row')
+  assert.match(directory, /ContactPicker/, '添加时可从通讯录选平台 ID')
+  assert.match(directory, /身份等级/, '文案应说明是等级而非功能授权')
   assert.match(directory, /第 \$\{pageIndex\} 页|上一页/, '分页控件')
 })
 
