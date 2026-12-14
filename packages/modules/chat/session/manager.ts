@@ -1,7 +1,13 @@
 import { isPrivateRoom, scopeOfRoom, userOf } from '../../../../src/core/bot/room.ts'
 import { openHarnessSession } from './reset-guard.ts'
-import { recordHarnessSession, rememberSessions, sameLogin } from './ownership.ts'
+import {
+  archiveHarnessSession,
+  recordHarnessSession,
+  rememberSessions,
+  sameLogin,
+} from './ownership.ts'
 import { isOwnerRoom } from '../../../../src/core/config/owners.ts'
+import { listMembership } from '../../../../src/chat/inbound/filter/global-access.ts'
 import {
   workspaceDirOf,
   toolWorkspaceDirOf,
@@ -41,6 +47,7 @@ export function createSessionManager({
   hooks,
   mount,
   contactLabel,
+  isFriend,
 }) {
   const { pnow, map, saveMap, sessionPersona }: ReturnType<typeof createSessionStore> = store
   const sessionFailures = new Map()
@@ -472,7 +479,7 @@ export function createSessionManager({
 
   /**
    * 扫 sessions.json 里已落盘的脏私聊标题：剥 wxid_、尽量用通讯录可搜微信号补齐。
-   * 好友表刷新后调用，把侧栏里历史脏数据一并清掉。
+   * live / debug 两条会话分别带或不带「（调试）」，避免侧栏看起来像重复数据。
    */
   async function scrubStoredPrivateTitles() {
     if (isDisposed?.()) return { updated: 0 }
@@ -486,7 +493,6 @@ export function createSessionManager({
       const prevTitle = String(rec?.title || '')
       if (!prevTitle) continue
       const prevScore = privateSessionTitleScore(prevTitle, uid)
-      if (prevScore >= 3) continue
 
       let lookedUp = ''
       if (typeof contactLabel === 'function') {
@@ -497,19 +503,76 @@ export function createSessionManager({
         }
       }
       if (isDisposed?.()) return { updated }
-      const peer = preferSessionPeerLabel(prevTitle, uid, lookedUp)
+      const peer =
+        prevScore >= 3
+          ? preferSessionPeerLabel(prevTitle, uid, '')
+          : preferSessionPeerLabel(prevTitle, uid, lookedUp)
       const platform = scopeOfRoom(chatId)?.platform || String(prevTitle).split(/\s+/)[0] || 'onebot'
       const who = personaDataDir(cfg, pnow()) === dataDir() ? '' : `${selfName(cfg)} · `
       const nextBare = `${platform} 私聊 · ${who}${peer}`
-      const keepDebug = /（调试）$/.test(prevTitle) || Boolean(cfg.debug)
-      const nextTitle = nextBare + (keepDebug ? '（调试）' : '')
-      if (
-        nextTitle === prevTitle ||
-        privateSessionTitleScore(nextTitle, uid) < prevScore ||
-        (privateSessionTitleScore(nextTitle, uid) === prevScore &&
-          nextBare === prevTitle.replace(/（调试）$/, ''))
-      )
-        continue
+      if (prevScore < 3 && privateSessionTitleScore(nextBare, uid) < prevScore) continue
+
+      const liveSid = String(rec.sessions?.live || '').trim()
+      const debugSid = String(rec.sessions?.debug || '').trim()
+      const activeSid = String(rec.sessionId || '').trim()
+      const sids = [...new Set([activeSid, liveSid, debugSid].filter(Boolean))]
+      if (!sids.length) continue
+
+      let renamed = false
+      for (const sid of sids) {
+        const isDebug =
+          (debugSid && sid === debugSid) ||
+          (!debugSid && sid === activeSid && (rec.mode || 'live') === 'debug')
+        const nextTitle = nextBare + (isDebug ? '（调试）' : '')
+        try {
+          await controller().rename({ sessionId: sid, title: nextTitle })
+          renamed = true
+        } catch (error) {
+          log.debug('清理会话标题失败：', error instanceof Error ? error.message : error)
+        }
+      }
+      const mapTitle =
+        nextBare +
+        ((rec.mode || 'live') === 'debug' || (activeSid && activeSid === debugSid && activeSid)
+          ? '（调试）'
+          : '')
+      if (!renamed && mapTitle === prevTitle) continue
+      chats[chatId] = { ...rec, title: mapTitle }
+      updated++
+    }
+    if (updated) {
+      mm.chats = chats
+      saveMap(mm)
+      log.info(`已清理 ${updated} 条脏私聊会话标题`)
+    }
+    return { updated }
+  }
+
+  /**
+   * 清掉「非好友且不在私聊白名单」的历史私聊会话（公众号/陌生人等），
+   * 避免侧栏堆着不会再回的会话。主人私聊与白名单用户保留。
+   */
+  async function pruneNonFriendPrivateSessions() {
+    if (isDisposed?.() || typeof isFriend !== 'function') return { removed: 0 }
+    const cfg = getConfig()
+    const mm = map()
+    const chats = mm.chats || {}
+    const reg = dsh.workspaceRegistry || dsh.get('workspaceRegistry')
+    let removed = 0
+    for (const [chatId, rec] of Object.entries(chats) as [string, any][]) {
+      if (!isPrivateRoom(chatId) || isOwnerRoom(cfg, chatId)) continue
+      const uid = userOf(chatId)
+      if (!uid) continue
+      if (isFriend(uid)) continue
+      const scope = scopeOfRoom(chatId)
+      const listed =
+        scope &&
+        listMembership(
+          cfg.inboundAccess,
+          { platform: scope.platform, id: scope.botId },
+          { type: 'private', channelId: uid, userId: uid },
+        ) === 'whitelisted'
+      if (listed) continue
 
       const sids = [
         ...new Set(
@@ -520,20 +583,27 @@ export function createSessionManager({
       ]
       for (const sid of sids) {
         try {
-          await controller().rename({ sessionId: sid, title: nextTitle })
+          if (reg?.archiveSession) await archiveHarnessSession(reg, sid, true)
         } catch (error) {
-          log.debug('清理会话标题失败：', error instanceof Error ? error.message : error)
+          log.debug(
+            `归档非好友会话失败 ${sid}：`,
+            error instanceof Error ? error.message : error,
+          )
+        }
+        if (mm.bindings) {
+          delete mm.bindings[sessionKey(sid)]
+          delete mm.bindings[sid]
         }
       }
-      chats[chatId] = { ...rec, title: nextTitle }
-      updated++
+      delete chats[chatId]
+      removed++
     }
-    if (updated) {
+    if (removed) {
       mm.chats = chats
       saveMap(mm)
-      log.info(`已清理 ${updated} 条脏私聊会话标题`)
+      log.info(`已清理 ${removed} 条非好友私聊会话`)
     }
-    return { updated }
+    return { removed }
   }
 
   const dispose = () => {
@@ -550,6 +620,7 @@ export function createSessionManager({
     applyModel,
     targetModel,
     scrubStoredPrivateTitles,
+    pruneNonFriendPrivateSessions,
     health,
     isCreating,
     dispose,

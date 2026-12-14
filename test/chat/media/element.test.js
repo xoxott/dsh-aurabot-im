@@ -132,6 +132,13 @@ test('OneBot 互转：文本 / at / 图片 / 语音 / 引用', () => {
   assert.equal(back[4].type, 'reply')
 })
 
+test('OneBot 图片只有 file id 时仍保留 attrs.file，供 get_image 解析', () => {
+  const [image] = fromOneBot([{ type: 'image', data: { file: 'mmexport123.jpg' } }])
+  assert.equal(image.type, 'image')
+  assert.equal(image.attrs.file, 'mmexport123.jpg')
+  assert.equal(image.attrs.url, 'mmexport123.jpg')
+})
+
 test('字符串也能直接当元素源', () => {
   assert.equal(stringify('你好'), '你好')
   assert.equal(toText('**加粗**'), '**加粗**')

@@ -328,11 +328,20 @@ export async function elementBytes(
       lastErr = error
     }
   }
-  if (bot?.internal && typeof attrs.file === 'string' && attrs.file) {
+  const fileId =
+    (typeof attrs.file === 'string' && attrs.file.trim()) ||
+    (typeof attrs.url === 'string' &&
+    attrs.url.trim() &&
+    !/^(?:https?:|base64:\/\/|data:|file:)/i.test(attrs.url) &&
+    !/^[a-zA-Z]:[\\/]/.test(attrs.url) &&
+    !attrs.url.startsWith('/')
+      ? attrs.url.trim()
+      : '')
+  if (bot?.internal && fileId) {
     try {
       const info = await bot.internal<{ file?: string; url?: string }>(
         'get_image',
-        { file: attrs.file },
+        { file: fileId },
         { timeoutMs: 15000 },
       )
       for (const src of [info?.file, info?.url].filter(Boolean)) {

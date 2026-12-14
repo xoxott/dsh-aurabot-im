@@ -51,9 +51,14 @@ export function fromOneBot(segments: unknown): Element[] {
       continue
     }
     if (type === 'image' || type === 'voice' || type === 'video' || type === 'file') {
-      const url = String(data.url ?? data.file ?? '')
-      const attrs: Record<string, unknown> = { url }
-      if (data.file && data.url) attrs.file = data.file
+      // 微信 OneBot 常只给 file id（不是 http/路径）。url 与 file 必须分开留着，
+      // 否则 elementBytes 只会把 id 当网址拉，永远走不到 get_image。
+      const file = String(data.file ?? '').trim()
+      const url = String(data.url ?? '').trim()
+      const attrs: Record<string, unknown> = {}
+      if (url) attrs.url = url
+      else if (file) attrs.url = file
+      if (file) attrs.file = file
       if (data.name) attrs.name = data.name
       if (isStickerSegment(raw)) {
         attrs.sticker = true

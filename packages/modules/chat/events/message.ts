@@ -577,6 +577,12 @@ export function createIncomingMessages({
       const note = animatedNote(imgs)
       if (note) turnNotes.push(note)
     }
+    const imageFails = Array.isArray(imgs?.failed) ? imgs.failed : []
+    if (imageFails.length) {
+      turnNotes.push(
+        `（有 ${imageFails.length} 张图没拉下来，模型看不到原图：${imageFails.slice(0, 3).join('；')}）`,
+      )
+    }
 
     if (
       quoted?.ok &&

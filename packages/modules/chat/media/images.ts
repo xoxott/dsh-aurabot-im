@@ -17,7 +17,10 @@ const sameMedia = (a, b) =>
 export interface CreateImageReaderOptions {
   bot: () => MediaResolver | undefined
   getConfig: () => Record<string, any>
-  log: { debug(message: string, error?: unknown): void }
+  log: {
+    debug(message: string, error?: unknown): void
+    warn?(message: string, error?: unknown): void
+  }
   currentMedia: () => object | undefined
   recentMediaOf: (chatId: string, userId?: string) => Array<Record<string, any>>
 }
@@ -49,17 +52,25 @@ export function createImageReader({
 
   async function imagesOf(msg) {
     const account = currentMedia()
-    const out = []
+    const out: Array<Record<string, any>> & { failed?: string[] } = []
+    const failed: string[] = []
     const limits = mediaLimits(getConfig().media)
     const media = msg.media || [...msg.stickers, ...msg.images]
+    const finish = (rows: Array<Record<string, any>> & { failed?: string[] }) => {
+      rows.failed = failed
+      return rows
+    }
     for (const [index, el] of media.slice(0, limits.maxImages).entries()) {
-      if (!account || currentMedia() !== account) return []
+      if (!account || currentMedia() !== account) return finish([])
       try {
         const raw = await elementBytes(el, bot(), { maxBytes: fileLimitBytes(getConfig()) })
         const frames = gifFrames(raw)
         const buf = await fitForModel(raw)
         const mime = mimeOf(buf)
-        if (!mime.startsWith('image/')) continue
+        if (!mime.startsWith('image/')) {
+          failed.push(`第 ${index + 1} 张不是图片（${mime || '未知类型'}）`)
+          continue
+        }
         const source =
           msg.chatId &&
           recentMediaOf(msg.chatId).find(
@@ -77,10 +88,12 @@ export function createImageReader({
           ...(source ? { name: `qqref-${source.messageId}-${source.imageIndex}` } : {}),
         })
       } catch (error) {
-        log.debug('图片下载失败：', error.message)
+        const reason = error instanceof Error ? error.message : String(error)
+        failed.push(`第 ${index + 1} 张下载失败：${reason}`)
+        ;(log.warn || log.debug)('图片下载失败：', reason)
       }
     }
-    return currentMedia() === account ? out : []
+    return finish(currentMedia() === account ? out : [])
   }
 
   return { imagesOf, fitForModel, animatedNote }

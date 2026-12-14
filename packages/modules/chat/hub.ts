@@ -421,6 +421,7 @@ export function createHub({
     hooks,
     mount,
     contactLabel,
+    isFriend,
   })
   const sessions = { ...manager, agentFor }
   const {
@@ -429,13 +430,14 @@ export function createHub({
     systemSessionCooldown,
     targetModel,
     scrubStoredPrivateTitles,
+    pruneNonFriendPrivateSessions,
     health: sessionHealth,
     isCreating,
     dispose: disposeSessions,
   } = sessions
 
   async function scrubPrivateTitlesNow(reason = '') {
-    // 先本地剥 wxid_（不依赖网关），再刷好友表补可搜微信号
+    // 先本地剥 wxid_（不依赖网关），再刷好友表补可搜微信号 / 清非好友残留
     try {
       await scrubStoredPrivateTitles?.()
     } catch (error) {
@@ -447,6 +449,7 @@ export function createHub({
     try {
       await refreshFriends()
       await scrubStoredPrivateTitles?.()
+      await pruneNonFriendPrivateSessions?.()
     } catch (error) {
       log.debug(
         `刷好友后清理私聊标题失败${reason ? `（${reason}）` : ''}：`,
