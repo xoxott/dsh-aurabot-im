@@ -25,8 +25,9 @@ export function chatLabelForLog(chatId: unknown, opts: LabelOptions = {}): strin
     getConfig: opts.getConfig,
     nickname: nick,
     name: String(profile.name || '').trim(),
-    // 档案 alias = 适配器写入的可搜微信号；wxid_* 在 format 里会被丢掉
+    // 档案 alias = 适配器写入的可搜微信号；wxid_* 在 format 里单独回落
     alias: String(profile.alias || '').trim(),
+    wxid: String(profile.wxid || '').trim(),
     groupName,
   })
 }

@@ -10,6 +10,8 @@ export type ChatLabelOptions = {
   name?: string
   /** 可搜微信号（自定义 alias）；不要传 wxid_* */
   alias?: string
+  /** 微信内部号 wxid_*；没有备注/昵称/微信号时再露 */
+  wxid?: string
   /** 群名 / 频道名 */
   groupName?: string
 }
@@ -62,8 +64,18 @@ export function chatLabelForLog(chatId: unknown, opts: ChatLabelOptions = {}): s
 
   const id = room.id
   const fromNick = peerFromNickname(opts.nickname, id)
-  const account =
-    searchableWechatId(opts.alias) || fromNick.account || id
+  const searchable = searchableWechatId(opts.alias) || fromNick.account
+  const wxid = (() => {
+    for (const value of [opts.wxid, opts.alias]) {
+      const text = String(value || '').trim()
+      if (text && isAutoFilledWechatId(text)) return text
+    }
+    return ''
+  })()
+  // 有名字时括号：可搜微信号 > 数字 id（不拿 wxid 冒充微信号）
+  const account = searchable || id
+  // 没名字时：备注/昵称已空 → 微信号 > 微信 id > 数字 id
+  const barePeer = searchable || wxid || id
   const display = String(opts.name || fromNick.name || '').trim()
 
   if (room.kind === 'private') {
@@ -73,7 +85,7 @@ export function chatLabelForLog(chatId: unknown, opts: ChatLabelOptions = {}): s
     }
     if (display && display !== account) return `${display}（${account}）私聊`
     if (display) return `${display}私聊`
-    return account !== id ? `私聊 ${account}` : `私聊 ${id}`
+    return barePeer !== id ? `私聊 ${barePeer}` : `私聊 ${id}`
   }
 
   if (room.kind === 'group' || room.kind === 'channel') {

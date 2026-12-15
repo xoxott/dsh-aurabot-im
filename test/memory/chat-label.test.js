@@ -63,6 +63,29 @@ test('朋友私聊：没有档案时至少写成「私聊 id」', () => {
   assert.equal(label, '私聊 3336893712')
 })
 
+test('朋友私聊：没有名字时微信号优先于微信 id，再才是数字 id', () => {
+  assert.equal(
+    coreLabel('private:3336893712#onebot/adapter-onebot', { alias: 'SXX868898' }),
+    '私聊 SXX868898',
+  )
+  assert.equal(
+    coreLabel('private:3336893712#onebot/adapter-onebot', {
+      alias: 'wxid_abc',
+      wxid: 'wxid_abc',
+    }),
+    '私聊 wxid_abc',
+  )
+  assert.equal(
+    chatLabelForLog('private:3336893712#onebot/adapter-onebot', {
+      getConfig: ownerCfg,
+      load: () => ({
+        profiles: { '3336893712': { wxid: 'wxid_only_here' } },
+      }),
+    }),
+    '私聊 wxid_only_here',
+  )
+})
+
 test('朋友私聊：昵称串已带「名 · 微信号」时也能拆开', () => {
   const label = coreLabel('private:3336893712#onebot/adapter-onebot', {
     nickname: 'Joker · wjl2273308280',

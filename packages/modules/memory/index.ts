@@ -9,6 +9,10 @@ import {
   type BotRef,
 } from '../../../src/core/config/bot-overrides.ts'
 import { parseAffinityTags } from '../../../src/chat/reply/format/affinity-tag.ts'
+import { chatLabelForLog as formatChatLabel } from '../../../src/core/bot/chat-label.ts'
+import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
+import { normalizeContactUser } from '../../app/panel/system/contact-fields.ts'
+import { chatLabelForLog } from './engine/chat-label.ts'
 
 import { createSuperAgent } from './super-agent.ts'
 import { roomMemory } from './rooms.ts'
@@ -732,10 +736,86 @@ export async function apply(ctx, config) {
   })
 
   ctx.server.get('/memory/recalls', async (req) => {
-    const targetMemory = storeFor(botFromReq(req))
+    const ref = botFromReq(req)
+    const targetMemory = storeFor(ref)
     const limit = Math.min(200, Math.max(1, Math.trunc(Number(http.query(req).limit) || 20)))
     const all = targetMemory.recalls()
-    return { ok: true, list: all.slice(0, limit), total: all.length, hasMore: all.length > limit }
+    const slice = all.slice(0, limit)
+    const getConfig = () => ctx.root.config
+    const profiles = new Map(
+      (targetMemory.profiles?.() || []).map((p: { qq?: string }) => [String(p.qq || ''), p]),
+    )
+    const bot =
+      ref?.platform && ref?.botId
+        ? ctx.bots?.get?.(ref.botId, ref.platform)
+        : undefined
+    const contactCache = new Map<string, { name: string; alias: string; wxid: string; nickname: string }>()
+    const lookupContact = async (userId: string) => {
+      const id = String(userId || '').trim()
+      if (!id) return null
+      const hit = contactCache.get(id)
+      if (hit) return hit
+      if (typeof bot?.getUser !== 'function') return null
+      try {
+        const user = await bot.getUser(id)
+        const contact = normalizeContactUser(user)
+        const aliasRaw = String(contact.alias || '').trim()
+        const searchable = aliasRaw && !isAutoFilledWechatId(aliasRaw) ? aliasRaw : ''
+        // 备注 → 昵称 → 微信号 → 微信 id（与通讯录展示一致）
+        const name = String(contact.remark || contact.nick || '').trim()
+        const wxid = String(contact.wxid || '').trim()
+        const row = {
+          name,
+          alias: searchable || aliasRaw,
+          wxid,
+          nickname: name
+            ? searchable && searchable !== name
+              ? `${name} · ${searchable}`
+              : name
+            : searchable || wxid,
+        }
+        contactCache.set(id, row)
+        // 顺手补进档案，下次不用再裸数字
+        if (row.name || row.alias) targetMemory.setPersonName?.(id, row.name, row.alias)
+        if (row.wxid) targetMemory.setPersonWxid?.(id, row.wxid)
+        return row
+      } catch {
+        return null
+      }
+    }
+    const list = []
+    for (const row of slice) {
+      const where = String(row?.where || '')
+      const room = roomOf(where)
+      let whereLabel = chatLabelForLog(where, {
+        getConfig,
+        load: () => ({
+          profiles: Object.fromEntries(profiles),
+          insightNames: Object.fromEntries(
+            (targetMemory.insights?.() || []).map((x: { key?: string; name?: string }) => [
+              String(x.key || ''),
+              String(x.name || ''),
+            ]),
+          ),
+        }),
+      })
+      // 只有整段还是裸数字时才点查；已有「名字（id）」的不要再打 getUser
+      const barePrivate = room?.kind === 'private' && whereLabel === `私聊 ${room.id}`
+      if (barePrivate && room?.id) {
+        const contact = await lookupContact(room.id)
+        if (contact) {
+          whereLabel = formatChatLabel(where, {
+            getConfig,
+            name: contact.name,
+            alias: contact.alias,
+            wxid: contact.wxid,
+            nickname: contact.nickname,
+          })
+        }
+      }
+      list.push({ ...row, whereLabel })
+    }
+    return { ok: true, list, total: all.length, hasMore: all.length > limit }
   })
 
   ctx.server.post('/memory/ui', async (req) => {

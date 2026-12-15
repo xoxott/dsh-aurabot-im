@@ -1437,7 +1437,9 @@ function PersonaTimeline({ toast }) {
   )
 }
 
-function recallWhereLabel(where) {
+function recallWhereLabel(where, whereLabel = '') {
+  const labeled = String(whereLabel || '').trim()
+  if (labeled) return labeled
   const raw = String(where || '')
   const kind = raw.startsWith('group:') ? '群' : raw.startsWith('private:') ? '私聊' : ''
   const rest = raw.replace(/^(private|group):/, '')
@@ -1489,7 +1491,9 @@ function RecallLog() {
                       {timeAgo(r.at)}
                     </time>
                     <span aria-hidden="true">·</span>
-                    <span title={String(r.where || '')}>{recallWhereLabel(r.where)}</span>
+                    <span title={String(r.where || '')}>
+                      {recallWhereLabel(r.where, r.whereLabel)}
+                    </span>
                   </span>
                 </header>
                 <p className="ab-recall-query">{'「' + q.slice(0, 80) + (q.length > 80 ? '…' : '') + '」'}</p>
