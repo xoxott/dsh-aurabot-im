@@ -6,6 +6,7 @@ import {
   ownerId as configOwner,
 } from '../../../../../src/core/config/owners.ts'
 import { isSharedRoom, roomKey, roomOf } from '../../../../../src/core/bot/room.ts'
+import { searchableWechatId } from '../../../../../src/core/bot/chat-label.ts'
 import type { OwnerChannel } from '../../owners.ts'
 import { dataDir, readJson, writeJson } from '../../../../../src/core/store/index.ts'
 import { isSessionBackoff } from '../../../../../src/chat/session-backoff.ts'
@@ -397,17 +398,16 @@ export function createPurpose({
     }
   }
 
-  const friendName = (friend) => {
+  const friendProfile = (friend) => {
     try {
-      return (
-        memoryOf()
-          ?.profiles?.()
-          .find((p) => p.qq === friend)?.name || '这位朋友'
-      )
+      return memoryOf()?.profiles?.().find((p) => p.qq === friend) || null
     } catch {
-      return '这位朋友'
+      return null
     }
   }
+  const friendName = (friend) => friendProfile(friend)?.name || '这位朋友'
+  const friendAccount = (friend) =>
+    searchableWechatId(friendProfile(friend)?.alias) || String(friend || '')
 
   /** 日志里写清「约到几点」，别只说「改约下一次」 */
   function formatNextFire(at: number, now = Date.now()) {
@@ -422,9 +422,10 @@ export function createPurpose({
   }
 
   function purposeWho(cfg, friend = '') {
-    if (friend) return `对象=${friendName(friend)}（${friend}）`
+    if (friend) return `对象=${friendName(friend)}（${friendAccount(friend)}）`
     const owner = ownerId(cfg)
-    return `对象=主人${cfg.ownerName ? ` ${cfg.ownerName}` : ''}${owner ? `（${owner}）` : ''}`
+    const account = owner ? friendAccount(owner) : ''
+    return `对象=主人${cfg.ownerName ? ` ${cfg.ownerName}` : ''}${account ? `（${account}）` : ''}`
   }
 
   function promptFor(cfg, config, selected, ctx, state, now = Date.now(), friend = '') {

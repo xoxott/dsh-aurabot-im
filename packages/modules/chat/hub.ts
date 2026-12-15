@@ -16,7 +16,9 @@ import { createSessionManager } from './session/manager.ts'
 
 import { createDeliverySources } from './delivery/sources.ts'
 import { dataDir } from '../../../src/core/store/index.ts'
-import { isSharedRoom, targetForAccount } from '../../../src/core/bot/room.ts'
+import { isSharedRoom, roomOf, targetForAccount } from '../../../src/core/bot/room.ts'
+import { chatLabelForLog, rewriteRoomKeysInLog } from '../../../src/core/bot/chat-label.ts'
+import { peerFromSessionTitle } from './session/title.ts'
 import { describeReplyDifferences } from '../../../src/chat/reply/format/platform.ts'
 import {
   parseReply,
@@ -62,7 +64,7 @@ export function createHub({
   scope,
   dsh,
   getConfig: sharedConfig,
-  log,
+  log: rawLog,
   bot: botOf,
   resolveBot,
   stickers,
@@ -127,6 +129,51 @@ export function createHub({
     groupNames,
   } = groups
   const ENGAGE_MS = 3 * 60_000
+
+  /** 日志里的 private:uid#… 换成「名字（微信号）私聊」，排障时一眼能认。 */
+  function labelChat(chatId: string) {
+    const room = roomOf(chatId)
+    if (!room) return chatId
+    const meta =
+      room.kind === 'private' && typeof personMeta === 'function' ? personMeta(room.id) : null
+    let nickname = ''
+    try {
+      nickname = peerFromSessionTitle(String(map().chats?.[chatId]?.title || ''))
+    } catch {
+      nickname = ''
+    }
+    return chatLabelForLog(chatId, {
+      getConfig,
+      nickname,
+      name: meta?.name,
+      alias: meta?.alias,
+      groupName:
+        room.kind === 'group' || room.kind === 'channel'
+          ? String(groupNames.get(room.id) || '')
+          : '',
+    })
+  }
+  function wrapLog(base: typeof rawLog) {
+    if (!base) return base
+    const paint = (fn: ((...args: unknown[]) => unknown) | undefined) => {
+      if (typeof fn !== 'function') return fn
+      return (...args: unknown[]) => {
+        if (typeof args[0] === 'string') {
+          args = [rewriteRoomKeysInLog(args[0], labelChat), ...args.slice(1)]
+        }
+        return fn(...args)
+      }
+    }
+    return {
+      ...base,
+      debug: paint(base.debug),
+      info: paint(base.info),
+      warn: paint(base.warn),
+      error: paint(base.error),
+    }
+  }
+  const log = wrapLog(rawLog)
+
   const { refreshFriends, isFriend, membersOf, userName, contactLabel } = createDirectory(botOf, log)
 
   const scopeDir = ['bots', `${scope.platform}-${scope.botId}`.replace(/[^\w.-]/g, '_')]

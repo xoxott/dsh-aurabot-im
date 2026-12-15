@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chatLabelForLog } from '../../packages/modules/memory/engine/chat-label.ts'
+import {
+  chatLabelForLog as coreLabel,
+  rewriteRoomKeysInLog,
+  searchableWechatId,
+} from '../../src/core/bot/chat-label.ts'
 
 const ownerCfg = () => ({
   ownerName: '主人',
@@ -14,10 +19,38 @@ test('主人私聊：显示主人名而不是整段 room key', () => {
   assert.equal(label, '主人私聊（787192042）')
 })
 
-test('朋友私聊：优先档案称呼，并保留数字 id', () => {
+test('主人私聊：有可搜微信号时括号用微信号', () => {
+  const label = chatLabelForLog('private:787192042#onebot/adapter-onebot', {
+    getConfig: ownerCfg,
+    load: () => ({ profiles: { '787192042': { alias: 'wen_real88', name: '温' } } }),
+  })
+  assert.equal(label, '主人私聊（wen_real88）')
+})
+
+test('朋友私聊：名字 + 可搜微信号，不用数字哈希', () => {
   const label = chatLabelForLog('private:3336893712#onebot/adapter-onebot', {
     getConfig: ownerCfg,
-    load: () => ({ profiles: { '3336893712': { alias: 'Joker', name: '旧名' } } }),
+    load: () => ({
+      profiles: { '3336893712': { alias: 'wjl2273308280', name: 'Joker' } },
+    }),
+  })
+  assert.equal(label, 'Joker（wjl2273308280）私聊')
+})
+
+test('朋友私聊：没有微信号时退回数字 id', () => {
+  const label = chatLabelForLog('private:3336893712#onebot/adapter-onebot', {
+    getConfig: ownerCfg,
+    load: () => ({ profiles: { '3336893712': { name: 'Joker' } } }),
+  })
+  assert.equal(label, 'Joker（3336893712）私聊')
+})
+
+test('朋友私聊：wxid_ 不当成微信号', () => {
+  const label = chatLabelForLog('private:3336893712#onebot/adapter-onebot', {
+    getConfig: ownerCfg,
+    load: () => ({
+      profiles: { '3336893712': { alias: 'wxid_abc123', name: 'Joker' } },
+    }),
   })
   assert.equal(label, 'Joker（3336893712）私聊')
 })
@@ -30,9 +63,29 @@ test('朋友私聊：没有档案时至少写成「私聊 id」', () => {
   assert.equal(label, '私聊 3336893712')
 })
 
+test('朋友私聊：昵称串已带「名 · 微信号」时也能拆开', () => {
+  const label = coreLabel('private:3336893712#onebot/adapter-onebot', {
+    nickname: 'Joker · wjl2273308280',
+  })
+  assert.equal(label, 'Joker（wjl2273308280）私聊')
+})
+
 test('群聊：带上群名', () => {
   const label = chatLabelForLog('group:99#onebot/adapter-onebot', {
     hub: { groupNames: new Map([['99', '摸鱼群']]) },
   })
   assert.equal(label, '群 摸鱼群（99）')
+})
+
+test('searchableWechatId：丢掉 wxid_', () => {
+  assert.equal(searchableWechatId('wxid_abc'), '')
+  assert.equal(searchableWechatId('wjl2273308280'), 'wjl2273308280')
+})
+
+test('日志正文里的 room key 会被换成可读标签', () => {
+  const key = 'private:3336893712#onebot/adapter-onebot'
+  const out = rewriteRoomKeysInLog(`${key}：合并了 2 条消息一起交给她`, () =>
+    coreLabel(key, { name: 'Joker', alias: 'wjl2273308280' }),
+  )
+  assert.equal(out, 'Joker（wjl2273308280）私聊：合并了 2 条消息一起交给她')
 })

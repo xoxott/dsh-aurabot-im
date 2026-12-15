@@ -1,4 +1,4 @@
-import { isOwnerRoom } from '../../../../src/core/config/owners.ts'
+import { chatLabelForLog as formatChatLabel } from '../../../../src/core/bot/chat-label.ts'
 import { roomOf } from '../../../../src/core/bot/room.ts'
 
 type LabelOptions = {
@@ -10,34 +10,23 @@ type LabelOptions = {
 }
 
 /**
- * 记忆日志用的会话标签：别把整段 private:uid#platform/bot 甩给排障的人。
- * 例：Joker（3336893712）私聊、主人私聊（787192042）、群 摸鱼（123）
+ * 记忆日志用的会话标签：从档案补名字和可搜微信号。
+ * 例：Joker（wjl2273308280）私聊、主人私聊（wen_real88）、群 摸鱼（123）
  */
 export function chatLabelForLog(chatId: unknown, opts: LabelOptions = {}): string {
   const raw = String(chatId || '').trim()
-  if (!raw) return '未知会话'
-  const room = roomOf(raw)
-  if (!room) return raw.length > 48 ? raw.slice(0, 45) + '…' : raw
-
-  const id = room.id
   const state = typeof opts.load === 'function' ? opts.load() || {} : {}
   const nick = String(opts.nickname || state.insightNames?.[raw] || '').trim()
+  const room = roomOf(raw)
+  const profile = room ? (state.profiles || {})[room.id] || {} : {}
+  const groupName = room ? String(opts.hub?.groupNames?.get?.(room.id) || '').trim() : ''
 
-  if (room.kind === 'private') {
-    if (opts.getConfig && isOwnerRoom(opts.getConfig(), raw)) {
-      const owner = String(opts.getConfig().ownerName || '主人').trim() || '主人'
-      return `${owner}私聊（${id}）`
-    }
-    const profile = (state.profiles || {})[id] || {}
-    const name = String(nick || profile.alias || profile.name || '').trim()
-    return name ? `${name}（${id}）私聊` : `私聊 ${id}`
-  }
-
-  if (room.kind === 'group' || room.kind === 'channel') {
-    const kind = room.kind === 'group' ? '群' : '频道'
-    const groupName = String(opts.hub?.groupNames?.get?.(id) || nick || '').trim()
-    return groupName ? `${kind} ${groupName}（${id}）` : `${kind} ${id}`
-  }
-
-  return `${room.kind} ${id}`
+  return formatChatLabel(raw, {
+    getConfig: opts.getConfig,
+    nickname: nick,
+    name: String(profile.name || '').trim(),
+    // 档案 alias = 适配器写入的可搜微信号；wxid_* 在 format 里会被丢掉
+    alias: String(profile.alias || '').trim(),
+    groupName,
+  })
 }
