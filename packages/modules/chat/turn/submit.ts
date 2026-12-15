@@ -1,6 +1,6 @@
 import { sessionKey, SOURCE_KIND } from '../context/context.ts'
 import { requestIdentity } from '../context/identity.ts'
-import { flatHistory, historyBeforeTurn } from '../history.ts'
+import { flatHistory, historyBeforeTurn, identityNote } from '../history.ts'
 import { clockLabel } from '../../../../src/chat/reply/index.ts'
 import { type PushToSessionOptions } from './options.ts'
 import { packEvidence } from '../recall.ts'
@@ -88,13 +88,26 @@ export function createTurnSubmission({
         limit: Math.min(100, count + currentIds.size),
       })
       const previous = historyBeforeTurn(list, currentIds)
-      const lines = flatHistory(filterHistory(chat.chatId, previous), bot.selfId, {
+      // 网关可能给数字 uin，配置/资料里也可能是 wxid；都认作自己，避免把自己的话标成对方
+      const selfIds = [
+        bot.selfId,
+        bot.user?.id,
+        bot.user?.account,
+        bot.user?.raw && typeof bot.user.raw === 'object' ? bot.user.raw.wxid : '',
+      ]
+      const lines = flatHistory(filterHistory(chat.chatId, previous), selfIds, {
         channelType: tgt.kind,
         clockLabel,
       }).slice(-count)
       if (!lines.length) return content
       log.info(`${chat.chatId}：新会话，补看最近 ${lines.length} 条历史`)
-      const block = `【你刚上线，先补看最近 ${lines.length} 条${tgt.kind === 'private' ? '私聊' : tgt.kind === 'channel' ? '频道' : '群'}记录】\n${lines.join('\n')}\n【补看结束，接着回下面这条】`
+      const kind =
+        tgt.kind === 'private' ? '私聊' : tgt.kind === 'channel' ? '频道' : '群'
+      const block =
+        identityNote(String(bot.platform || chat.platform || ''), String(bot.selfId || '')) +
+        `\n【你刚上线，先补看最近 ${lines.length} 条${kind}记录】\n` +
+        `（from="你"/role="bot" = 你自己发过的；from="对方" = 对面说的。不要把你自己的话当成对方或自动回复。）\n` +
+        `${lines.join('\n')}\n【补看结束，接着回下面这条】`
       return [{ type: 'text', text: block }, ...content]
     } catch (error) {
       log.debug?.('补历史失败（不影响正常回复）：', error.message)

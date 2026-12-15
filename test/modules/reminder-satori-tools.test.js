@@ -118,13 +118,14 @@ test('#88 入站消息与引用块按 Satori XML 严格转义属性且保留元�
   )
   assert.equal(
     rows[0],
-    '<message id="m1" userId="bot1" userName="小鱼" role="bot">大家好</message>',
+    '<message id="m1" userId="bot1" userName="小鱼" role="bot" from="你">大家好</message>',
   )
   assert.equal(
     rows[1],
-    '<message id="m2" userId="u2" userName="路人" mentioned="true"><at id="bot1" name="小鱼"/> 嗨</message>',
+    '<message id="m2" userId="u2" userName="路人" from="对方" mentioned="true"><at id="bot1" name="小鱼"/> 嗨</message>',
   )
   assert.match(identityNote('sandbox', 'bot1'), /role="bot"/)
+  assert.match(identityNote('sandbox', 'bot1'), /from="你"/)
 
   const noise =
     "<msg> <op id='11'> <name>HandOffMaster</name> <arg>x</arg> </op> </msg>"

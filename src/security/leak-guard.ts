@@ -207,6 +207,9 @@ export function memoryPromptRanges(text, { toEndOfText = false }: MemoryPromptRa
   )) {
     ranges.push({ start: m.index, end: m.index + m[0].length })
   }
+  for (const m of text.matchAll(/【发言身份】[^\n]*/g)) {
+    ranges.push({ start: m.index, end: m.index + m[0].length })
+  }
   for (const m of text.matchAll(
     /【你刚上线，先补看最近[^】\n]*】[\s\S]*?【补看结束，接着回下面这条】/g,
   )) {

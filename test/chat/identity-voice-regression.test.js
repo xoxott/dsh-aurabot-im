@@ -40,19 +40,28 @@ test('补读同名群友和机器人：账号、@ 对象及自身标识不丢失
   )
   assert.match(
     rows[0],
-    /^<message userId="10001" userName="同名用户" role="bot">机器人说的<\/message>$/,
+    /^<message userId="10001" userName="同名用户" role="bot" from="你">机器人说的<\/message>$/,
   )
   assert.match(
     rows[1],
-    /^<message userId="10002" userName="同名用户"><at id="10003"\/>你做的<\/message>$/,
+    /^<message userId="10002" userName="同名用户" from="对方"><at id="10003"\/>你做的<\/message>$/,
   )
   assert.match(rows[2], /mentioned="true"/)
   assert.match(
     flatHistory([{ user_id: 123, nickname: '旧格式', raw_message: '旧消息' }], '10001')[0],
-    /userId="123" userName="旧格式">旧消息<\/message>/,
+    /userId="123" userName="旧格式" from="对方">旧消息<\/message>/,
   )
   assert.deepEqual(flatHistory([null], '10001'), [])
   assert.match(identityNote('sandbox', '10001'), /当前平台是 sandbox，你的账号 ID 是 10001/)
+  assert.match(identityNote('sandbox', '10001'), /from="你"/)
+  assert.match(
+    flatHistory([{ user_id: 10001, message: [{ type: 'text', data: { text: '我发的' } }] }], [
+      'wxid_x',
+      '10001',
+    ])[0],
+    /role="bot" from="你"/,
+    '数字 uin 与 wxid 都要能认出是自己',
+  )
 })
 
 test('过滤未注册的 replace 元素，代码内的标签示例保留', () => {
@@ -123,6 +132,6 @@ test('历史格式化可沿用调用方的日期标签', () => {
   assert.equal(called, 1700000000000)
   assert.match(
     rows[0],
-    /^<message userId="10002" userName="10002" time="\[日期标签\]">昨天的消息<\/message>$/,
+    /^<message userId="10002" userName="10002" from="对方" time="\[日期标签\]">昨天的消息<\/message>$/,
   )
 })

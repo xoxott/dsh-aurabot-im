@@ -64,9 +64,12 @@ test('补看历史与跨会话转达也带时间标签', () => {
   )
   assert.match(
     rows[0],
-    /^<message userId="10002" userName="10002" time="昨天 23:05">昨天的消息<\/message>$/,
+    /^<message userId="10002" userName="10002" from="对方" time="昨天 23:05">昨天的消息<\/message>$/,
   )
-  assert.match(rows[1], /^<message userId="10002" userName="10002">缺少时间的消息<\/message>$/)
+  assert.match(
+    rows[1],
+    /^<message userId="10002" userName="10002" from="对方">缺少时间的消息<\/message>$/,
+  )
 
   assert.match(hub, /earlier\.map\(\(x\) => `\$\{clockLabel\(x\.at\)\} 你：\$\{x\.text\}`\)/)
   assert.doesNotMatch(hub, /toTimeString\(\)\.slice\(0, 5\)/)
