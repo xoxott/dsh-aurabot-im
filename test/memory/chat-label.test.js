@@ -77,9 +77,11 @@ test('群聊：带上群名', () => {
   assert.equal(label, '群 摸鱼群（99）')
 })
 
-test('searchableWechatId：丢掉 wxid_', () => {
+test('searchableWechatId：丢掉 wxid_、纯数字和昵称', () => {
   assert.equal(searchableWechatId('wxid_abc'), '')
   assert.equal(searchableWechatId('wjl2273308280'), 'wjl2273308280')
+  assert.equal(searchableWechatId('3336893712'), '')
+  assert.equal(searchableWechatId('观山海未眠'), '')
 })
 
 test('日志正文里的 room key 会被换成可读标签', () => {

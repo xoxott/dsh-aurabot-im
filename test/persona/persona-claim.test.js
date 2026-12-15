@@ -143,7 +143,7 @@ test('待认领期间和老版本一样：当前人格也用根目录', async ()
   await say('还是老样子吗')
   const entry = sessionsOf(dataDir)[`private:${OWNER}#onebot/adapter-onebot`]
   assert.ok(entry?.sessionId)
-  assert.equal(entry.title, 'onebot · 20000002 · 主人私聊（10000001）', '平台 + 机器人 + 主人账号')
+  assert.equal(entry.title, 'onebot · 主人私聊', '无昵称时不挂数字 ID')
   pendingSession = entry.sessionId
   assert.ok((await memories()).some((m) => m.text === '主人喜欢吃辣'))
   assert.equal(existsSync(xiaoxingDir()), false)

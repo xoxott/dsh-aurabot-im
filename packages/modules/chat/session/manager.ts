@@ -25,6 +25,7 @@ import { createSessionModels } from './models.ts'
 import {
   botSessionLabel,
   dirtyOwnerSessionTitle,
+  displayLabelFromContact,
   ownerAccountForTitle,
   ownerSessionTitle,
   preferSessionPeerLabel,
@@ -516,6 +517,7 @@ export function createSessionManager({
       const prevScore = privateSessionTitleScore(prevTitle, uid)
 
       let lookedUp = ''
+      let botLookedUp = ''
       if (typeof contactLabel === 'function') {
         try {
           lookedUp = String((await contactLabel(uid)) || '').trim()
@@ -530,14 +532,28 @@ export function createSessionManager({
       const who = personaDataDir(cfg, pnow()) === dataDir() ? '' : `${selfName(cfg)} · `
       let nextBare = ''
       if (ownerRoom) {
-        if (!dirtyOwnerSessionTitle(prevTitle) && !lookedUp) continue
         const bot = scope ? resolveBot(scope.botId, scope.platform) : null
         const selfId = String(bot?.selfId || '')
+        if (selfId && typeof contactLabel === 'function') {
+          try {
+            botLookedUp = String((await contactLabel(selfId)) || '').trim()
+          } catch (error) {
+            log.debug(
+              '清理标题时补查机器人资料失败：',
+              error instanceof Error ? error.message : error,
+            )
+          }
+        }
+        if (isDisposed?.()) return { updated }
+        if (!dirtyOwnerSessionTitle(prevTitle) && !lookedUp && !botLookedUp) continue
+        const botLabel =
+          botSessionLabel(bot ? { ...bot, selfId } : null) ||
+          displayLabelFromContact(botLookedUp, selfId)
         nextBare = ownerSessionTitle({
           platform,
           ownerName: cfg.ownerName || '主人',
           personaPrefix: who,
-          botLabel: botSessionLabel(bot ? { ...bot, selfId } : null),
+          botLabel,
           ownerAccount: ownerAccountForTitle({ nickname: lookedUp, userId: uid }, uid),
         })
         if (nextBare === prevTitle.replace(/（调试）$/, '')) continue

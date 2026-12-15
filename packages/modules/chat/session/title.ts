@@ -77,9 +77,31 @@ export function dirtyPrivateSessionTitle(title: string, userId: string) {
   return privateSessionTitleScore(title, userId) <= 1
 }
 
+/** 侧栏可读短名：不要纯数字 ID / wxid_。 */
+export function readableSessionTag(value: unknown, userId = ''): string {
+  const text = String(value ?? '').trim()
+  const id = String(userId || '').trim()
+  if (!text || text === id || /^\d+$/.test(text) || isAutoFilledWechatId(text)) return ''
+  return text
+}
+
 /**
- * 机器人侧栏短标签：昵称 > 可搜微信号 > 非 wxid 的 selfId > botId。
- * 多机器人时用来区分两段都叫「主人私聊」的会话。
+ * 从「主名 · 微信号」展示串里抽出侧栏用的机器人/对方短名。
+ * 优先主名，其次可搜微信号；绝不回落数字 ID。
+ */
+export function displayLabelFromContact(nickname: unknown, userId = ''): string {
+  const uid = String(userId || '').trim()
+  const peered = peerFromNickname(nickname, uid)
+  return (
+    readableSessionTag(peered.name, uid) ||
+    peered.account ||
+    readableSessionTag(sessionPeerLabel({ nickname: String(nickname || ''), userId: uid }), uid)
+  )
+}
+
+/**
+ * 机器人侧栏短标签：昵称 > 可搜微信号。
+ * 不用数字 selfId / 适配器 id，避免侧栏出现「onebot · 3336893712 · 主人私聊」。
  */
 export function botSessionLabel(bot: {
   id?: string
@@ -88,16 +110,13 @@ export function botSessionLabel(bot: {
 } | null) {
   if (!bot) return ''
   const selfId = String(bot.selfId || '').trim()
-  const nick = String(bot.user?.nick || bot.user?.name || '').trim()
-  const account = searchableWechatId(bot.user?.account)
-  if (nick && nick !== selfId && !isAutoFilledWechatId(nick)) return nick
-  if (account) return account
-  if (selfId && !isAutoFilledWechatId(selfId)) return selfId
-  return String(bot.id || '').trim()
+  const nick = readableSessionTag(bot.user?.nick || bot.user?.name, selfId)
+  if (nick) return nick
+  return searchableWechatId(bot.user?.account)
 }
 
 /**
- * 主人私聊侧栏标题：带上机器人账号 + 主人可搜号/ID，避免多机器人撞成「onebot · 主人私聊」。
+ * 主人私聊侧栏标题：带上机器人昵称 + 主人可搜微信号，避免多机器人撞名，也不挂数字 ID。
  * 例：onebot · 观山海 · 主人私聊（wen_real88）
  */
 export function ownerSessionTitle(opts: {
@@ -111,25 +130,33 @@ export function ownerSessionTitle(opts: {
   const platform = String(opts.platform || 'onebot').trim() || 'onebot'
   const owner = String(opts.ownerName || '主人').trim() || '主人'
   const who = String(opts.personaPrefix || '')
-  const bot = String(opts.botLabel || '').trim()
-  const account = String(opts.ownerAccount || '').trim()
+  const bot = readableSessionTag(opts.botLabel) || searchableWechatId(opts.botLabel)
+  const account = searchableWechatId(opts.ownerAccount)
   const mid = bot ? `${bot} · ` : ''
   const suffix = account ? `（${account}）` : ''
   return `${platform} · ${who}${mid}${owner}私聊${suffix}`
 }
 
-/** 从聊天对象抽出主人侧栏括号里用的账号（可搜微信号优先，否则 userId）。 */
+/** 主人侧栏括号：只放可搜微信号，不放昵称或数字 ID。 */
 export function ownerAccountForTitle(chat: { nickname?: string; userId?: string }, userId = '') {
   const uid = String(userId || chat.userId || '').trim()
-  const peered = peerFromNickname(chat.nickname, uid)
-  return peered.account || uid
+  return peerFromNickname(chat.nickname, uid).account
 }
 
-/** 旧版「平台 · 主人私聊」未带主人账号括号时，侧栏分不清多机器人。 */
+/**
+ * 主人私聊标题是否仍难辨认：缺机器人短名、中间挂了数字 ID、或括号里是昵称/数字。
+ */
 export function dirtyOwnerSessionTitle(title: string) {
   const bare = String(title || '')
     .replace(/（调试）$/, '')
     .trim()
   if (!bare) return true
-  return !/私聊（[^）]+）$/.test(bare)
+  if (/ · \d+ · .+私聊/.test(bare)) return true
+  if (/私聊（\d+）$/.test(bare)) return true
+  if (/私聊（[^）]*[\u3400-\u9fff][^）]*）$/.test(bare)) return true
+  // 已有可读机器人名（平台 · 名 · 主人私聊）
+  if (/ · .+ · .+私聊/.test(bare)) return false
+  // 仅有可搜微信号括号也算可辨
+  if (/私聊（[A-Za-z][\w.-]{4,}）$/.test(bare)) return false
+  return true
 }

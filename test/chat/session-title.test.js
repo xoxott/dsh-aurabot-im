@@ -4,6 +4,7 @@ import {
   botSessionLabel,
   dirtyOwnerSessionTitle,
   dirtyPrivateSessionTitle,
+  displayLabelFromContact,
   ownerAccountForTitle,
   ownerSessionTitle,
   peerFromSessionTitle,
@@ -69,7 +70,7 @@ test('preferSessionPeerLabel：旧脏标题可就地剥 wxid_，通讯录可补�
   )
 })
 
-test('ownerSessionTitle：带上机器人与主人账号，多机器人可区分', () => {
+test('ownerSessionTitle：用机器人昵称 + 可搜微信号，不挂数字 ID', () => {
   assert.equal(
     ownerSessionTitle({
       platform: 'onebot',
@@ -83,14 +84,35 @@ test('ownerSessionTitle：带上机器人与主人账号，多机器人可区分
       platform: 'onebot',
       personaPrefix: '小星 · ',
       botLabel: 'Joker',
-      ownerAccount: '10000001',
+      ownerAccount: 'wjl2273308280',
     }),
-    'onebot · 小星 · Joker · 主人私聊（10000001）',
+    'onebot · 小星 · Joker · 主人私聊（wjl2273308280）',
+  )
+  assert.equal(
+    ownerSessionTitle({
+      platform: 'onebot',
+      botLabel: '3336893712',
+      ownerAccount: '787192042',
+    }),
+    'onebot · 主人私聊',
+    '数字 ID 不能进标题',
+  )
+  assert.equal(
+    ownerSessionTitle({
+      platform: 'onebot',
+      botLabel: '观山海未眠',
+      ownerAccount: '观山海未眠',
+    }),
+    'onebot · 观山海未眠 · 主人私聊',
+    '中文昵称只放中间，不进括号冒充微信号',
   )
   assert.equal(dirtyOwnerSessionTitle('onebot · 主人私聊'), true)
+  assert.equal(dirtyOwnerSessionTitle('onebot · 3336893712 · 主人私聊（wjl2273308280）'), true)
+  assert.equal(dirtyOwnerSessionTitle('onebot · 787192042 · 主人私聊（观山海未眠）'), true)
   assert.equal(dirtyOwnerSessionTitle('onebot · 观山海 · 主人私聊（wen_real88）'), false)
   assert.equal(ownerAccountForTitle({ nickname: '温 · wen_real88', userId: '1' }, '1'), 'wen_real88')
-  assert.equal(ownerAccountForTitle({ userId: '787192042' }, '787192042'), '787192042')
+  assert.equal(ownerAccountForTitle({ nickname: '观山海未眠', userId: '787192042' }, '787192042'), '')
+  assert.equal(ownerAccountForTitle({ userId: '787192042' }, '787192042'), '')
   assert.equal(
     botSessionLabel({
       id: 'adapter-onebot',
@@ -99,10 +121,8 @@ test('ownerSessionTitle：带上机器人与主人账号，多机器人可区分
     }),
     '观山海',
   )
-  assert.equal(
-    botSessionLabel({ id: 'adapter-onebot', selfId: '20000002', user: {} }),
-    '20000002',
-  )
+  assert.equal(botSessionLabel({ id: 'adapter-onebot', selfId: '20000002', user: {} }), '')
+  assert.equal(displayLabelFromContact('Joker · wjl2273308280', '3336893712'), 'Joker')
 })
 
 test('contactAccountLabel：绝不把 wxid_* 当成可搜微信号', () => {

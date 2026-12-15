@@ -14,10 +14,15 @@ export type ChatLabelOptions = {
   groupName?: string
 }
 
-/** 可展示、可搜索的微信号；wxid_* 搜不到，不当成微信号。 */
+/**
+ * 可展示、可搜索的微信号。
+ * wxid_* 搜不到；纯数字是内部/QQ 号；含汉字的是昵称——都不当微信号。
+ */
 export function searchableWechatId(value: unknown): string {
   const text = String(value ?? '').trim()
   if (!text || isAutoFilledWechatId(text)) return ''
+  if (/^\d+$/.test(text)) return ''
+  if (/[\u3400-\u9fff]/.test(text)) return ''
   return text
 }
 
