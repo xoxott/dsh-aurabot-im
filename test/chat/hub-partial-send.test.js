@@ -20,6 +20,32 @@ test('部分失败要留痕（日志里能看出少了几段）', () => {
   )
 })
 
+test('对话记忆与出站回执只认实发气泡', () => {
+  const src = HUB()
+  assert.match(src, /itemsToReplyFrames\(sentItems/, 'sentReply 要从实发条目还原')
+  assert.match(src, /archiveSent/, '对话记忆走 archiveSent')
+  assert.match(src, /result\?\.sentReply/, '归档用投递回执里的 sentReply')
+  assert.doesNotMatch(
+    src,
+    /if \(!turnToken\?\.replySenders\) archiveReply\(\)/,
+    '不能再发送前按整轮原文归档',
+  )
+})
+
+test('已开始发送的多气泡不被新消息整轮作废', () => {
+  const src = HUB()
+  assert.match(
+    src,
+    /opts\.replyToken\?\.superseded && !sentItems\.length/,
+    '只在还没发出任何段时才因顶替中止',
+  )
+  assert.match(
+    src,
+    /turnGuard\.running\.has\(msg\.chatId\)/,
+    '入站顶替仅在生成中生效，避免会话已落盘却发不出',
+  )
+})
+
 test('lastBotToOwner 也只记真发出去的内容', () => {
   const src = HUB()
   assert.match(

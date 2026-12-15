@@ -298,6 +298,49 @@ export function itemsToLine(items, resolveSticker: (value?: unknown) => any = ()
     .join(' ')
 }
 
+function escapeMessageBody(value: string) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+/** 把实际发出去的气泡还原成带 <message> 的归档原文，避免记忆里留下「打算说但没发出」的版本。 */
+export function itemsToReplyFrames(items, resolveSticker: (value?: unknown) => any = () => null) {
+  return (items || [])
+    .map((i) => {
+      if (!i) return ''
+      if (i.kind === 'text' || i.kind === 'voice') {
+        const body = escapeMessageBody(String(i.value ?? ''))
+        return body ? `<message>${body}</message>` : ''
+      }
+      if (i.kind === 'image') {
+        const src = escapeMessageBody(String(i.value ?? '')).replace(/"/g, '&quot;')
+        return src ? `<message><img src="${src}"/></message>` : ''
+      }
+      if (i.kind === 'file') {
+        const src = escapeMessageBody(String(i.value ?? '')).replace(/"/g, '&quot;')
+        const name = escapeMessageBody(String(i.name || ''))
+        return src
+          ? `<message><file src="${src}"${name ? ` name="${name}"` : ''}/></message>`
+          : ''
+      }
+      if (i.kind === 'sticker') {
+        const item = i.value && typeof i.value === 'object' ? i.value : resolveSticker(i.value)
+        const name = escapeMessageBody(String(item?.name || i.value || ''))
+        return name ? `<message><sticker name="${name}"/></message>` : '<message>[表情]</message>'
+      }
+      if (i.kind === 'elements') {
+        const body = escapeMessageBody(itemsToLine([i], resolveSticker))
+        return body ? `<message>${body}</message>` : ''
+      }
+      const body = escapeMessageBody(itemsToLine([i], resolveSticker))
+      return body ? `<message>${body}</message>` : ''
+    })
+    .filter(Boolean)
+    .join('')
+}
+
 function pushText(items, s, framed: boolean) {
   const source = String(s || '')
   if (framed && /`{3,}|~{3,}/.test(source)) {

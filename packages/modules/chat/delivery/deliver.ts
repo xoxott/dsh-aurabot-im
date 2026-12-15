@@ -8,6 +8,7 @@ import {
   stripAffinityTags,
   parseMoodTag,
   itemsToLine,
+  itemsToReplyFrames,
   tidyPunctuation,
   hasSuspectTagShape,
   bubbleDelay,
@@ -385,7 +386,9 @@ export function createDeliver(deps: DeliverDeps) {
     const sentItems = []
     await failStore.run(failures, async () => {
       for (let i = 0; i < items.length; i++) {
-        if (isDisposed() || opts.replyToken?.superseded) return
+        if (isDisposed()) return
+        // 已发出至少一段后就发完本轮气泡，避免 DSH 会话里已有的后半段发不到微信
+        if (opts.replyToken?.superseded && !sentItems.length) return
         const it = items[i]
         const firstBubble = quoteFirstOnly
           ? !sentItems.length &&
@@ -522,9 +525,14 @@ export function createDeliver(deps: DeliverDeps) {
     if (said) await logChat(chatId, 'bot', said, '', { interaction: [...interacted] })
 
     const unattempted = items.length - sentItems.length
-    if (failures.length && unattempted > 0) {
+    if (unattempted > 0) {
+      const why = failures[0]
+        ? failures[0]
+        : opts.replyToken?.superseded
+          ? '本轮被新消息顶掉'
+          : '发送中断'
       log.warn(
-        `${chatId}：这一轮有 ${unattempted}/${items.length} 段没发出去（${failures[0]}），流水只记了实际发出的 ${sentItems.length} 段`,
+        `${chatId}：这一轮有 ${unattempted}/${items.length} 段没发出去（${why}），流水只记了实际发出的 ${sentItems.length} 段`,
       )
     }
 
@@ -537,13 +545,23 @@ export function createDeliver(deps: DeliverDeps) {
         ].slice(-5),
       )
 
+    const sentReply = itemsToReplyFrames(sentItems, (q) => stickers.match(q))
     noteTurnActivity(chatId, sentItems)
-    onActivity?.({ kind: 'out', chatId, reply: text, rawReply, userText: opts.userText || '' })
+    onActivity?.({
+      kind: 'out',
+      chatId,
+      reply: sentReply || text,
+      rawReply,
+      userText: opts.userText || '',
+    })
     return {
       missedAt,
       failed: failures.length,
       errors: failures,
       sent: sentTexts.join(' '),
+      sentReply,
+      planned: items.length,
+      delivered: sentItems.length,
       ...receipt,
     }
   }

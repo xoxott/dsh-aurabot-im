@@ -297,11 +297,11 @@ export function createTurnEvents({
       const archiveNamespace = st.archiveNamespace
       const contextAt = st.archiveContextAt
       const suppressArchive = st.suppressDelivery
-      const archiveReply = () => {
+      const archiveSent = (sentText) => {
+        const body = String(sentText || '').trim()
         if (
           !completed ||
-          turnToken?.superseded ||
-          !(text || preface) ||
+          !body ||
           !archiveNamespace ||
           suppressArchive ||
           chatId.startsWith('system:') ||
@@ -312,7 +312,7 @@ export function createTurnEvents({
           conversationArchive(archiveNamespace)
             .append(chatId, {
               role: 'assistant',
-              text: mergeStepText(preface?.text, text),
+              text: body,
               id: key + ':turn:' + d.turn,
               contextAt,
               speakerId: selfId() || '',
@@ -322,7 +322,6 @@ export function createTurnEvents({
           log.warn('对话记忆保存失败：', error.message)
         }
       }
-      if (!turnToken?.replySenders) archiveReply()
       if (st.pendingArchiveNamespace) {
         st.archiveNamespace = st.pendingArchiveNamespace
         st.pendingArchiveNamespace = ''
@@ -389,7 +388,8 @@ export function createTurnEvents({
       if (!text && preface) {
         return preface.delivery
           .then((result) => {
-            if (turnToken?.replySenders && result?.sent) archiveReply()
+            if (result?.sentReply) archiveSent(result.sentReply)
+            else if (result?.sent) archiveSent(preface.text)
             onTurnEnd?.({
               ok: Boolean(result?.sent && !result.failed),
               silent: !result?.sent,
@@ -444,19 +444,27 @@ export function createTurnEvents({
           replyToken: turnToken,
         })
           .then((result) => {
-            if (turnToken?.replySenders && (result?.sent || result?.sentTypes?.length))
-              archiveReply()
+            const sentReply = String(result?.sentReply || '').trim()
+            if (sentReply) archiveSent(mergeStepText(preface?.text, sentReply))
             try {
               const queued = Boolean(result?.queuedTypes?.length)
               const sentOk = Boolean(result?.sent)
               const failed = Number(result?.failed || 0) > 0
+              const partial =
+                Number(result?.planned || 0) > 0 &&
+                Number(result?.delivered || 0) < Number(result?.planned || 0)
               const queuedHint = queued
                 ? '有内容在等待断线补发，请勿重复发送；对照聊天记录确认是否已到'
                 : ''
+              const partialHint = partial
+                ? `只发出 ${result.delivered}/${result.planned} 段，会话原文可能仍含未发出内容`
+                : ''
               onTurnEnd?.({
-                ok: Boolean(result?.silent || (result && !failed && (sentOk || queued))),
+                ok: Boolean(
+                  result?.silent || (result && !failed && !partial && (sentOk || queued)),
+                ),
                 silent: Boolean(result?.silent),
-                error: result?.errors?.[0] || queuedHint || '',
+                error: result?.errors?.[0] || partialHint || queuedHint || '',
                 result,
               })
             } catch (error) {

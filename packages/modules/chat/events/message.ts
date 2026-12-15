@@ -504,7 +504,9 @@ export function createIncomingMessages({
 
     const previous = turnGuard.busyTurns.get(msg.chatId)
     if (!session.replyTo) {
-      if (previous?.replySenders?.has(msg.userId)) {
+      // 只在「还在生成」时顶替：生成结果已经写进 DSH 会话后若再整轮作废，
+      // 会话记录和微信实发会对不上。投递中的多气泡发完再处理新消息。
+      if (previous?.replySenders?.has(msg.userId) && turnGuard.running.has(msg.chatId)) {
         previous.superseded = true
         previous.delivery?.abort()
       }

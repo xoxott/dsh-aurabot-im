@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseReply, itemsToLine } from '../../../src/chat/reply/index.ts'
+import { parseReply, itemsToLine, itemsToReplyFrames } from '../../../src/chat/reply/index.ts'
 
 const kinds = (r) => r.items.map((i) => [i.kind, i.value])
 
@@ -41,6 +41,20 @@ test('只有 <file> 的回复不算沉默', () => {
 
 test('itemsToLine 把文件条目写成可读文本', () => {
   assert.equal(itemsToLine([{ kind: 'file', value: '/tmp/a.zip', name: 'a.zip' }]), '[文件] a.zip')
+})
+
+test('itemsToReplyFrames 只还原实发气泡，供对话记忆对齐微信', () => {
+  assert.equal(
+    itemsToReplyFrames([
+      { kind: 'text', value: '第一句' },
+      { kind: 'text', value: '第二句 <3' },
+    ]),
+    '<message>第一句</message><message>第二句 &lt;3</message>',
+  )
+  assert.equal(
+    itemsToReplyFrames([{ kind: 'text', value: '只发出去的这一句' }]),
+    '<message>只发出去的这一句</message>',
+  )
 })
 
 test('Satori message 元素各发一条，显式换行属于本条，空元素只作边界', () => {

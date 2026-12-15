@@ -135,7 +135,7 @@ export function createOutbound(deps: OutboundDeps) {
     const replyCurrent = () =>
       scope?.chatId !== chatId ||
       !scope.incomingReply ||
-      (!scope.replyToken?.superseded && groupChatAllowed(chatId))
+      ((!scope.replyToken?.superseded || scope.sent > 0) && groupChatAllowed(chatId))
     if (!replyCurrent()) return null
     let verdict = opts.outboundVerdict || null
     if (wantsOutbound(opts)) {
