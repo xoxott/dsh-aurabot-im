@@ -7,10 +7,12 @@ import { isAccountEnabled } from '../../core/ui/BotAccount.tsx'
 import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
 import { loadContacts, peekContacts } from './contacts-cache.ts'
+import { contactDetail, contactTitle } from './contact-label.ts'
 import { usePermissionSave } from './permission-save.ts'
+import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
 
 const PAGE = 40
-const LABEL_STORE = 'aurabot-private-user-labels'
+const LABEL_STORE = 'aurabot-private-user-labels-v2'
 type FriendRow = {
   id: string
   name?: string
@@ -203,25 +205,29 @@ export function PrivatePermissions({ st, toast, reload }) {
   const labels = knownLabels as Record<string, { name?: string; wxid?: string; alias?: string }>
   const titleOf = (userId: string) => {
     const id = String(userId)
-    const known = labels[id]?.name
-    if (known && known !== id) return known
     const f = friendMap.get(id)
-    if (f?.resolved !== false && f?.name && String(f.name) !== id) return String(f.name)
-    if (f?.remark && f.remark !== id) return String(f.remark)
-    if (f?.nick && f.nick !== id) return String(f.nick)
-    return id
+    const known = labels[id]
+    return contactTitle(id, {
+      name: known?.name || f?.name,
+      remark: f?.remark,
+      nick: f?.nick,
+      alias: known?.alias || f?.alias,
+      wxid: known?.wxid || f?.wxid,
+      account: f?.account,
+    })
   }
   const subOf = (userId: string) => {
     const id = String(userId)
     const f = friendMap.get(id)
     const known = labels[id]
-    const title = titleOf(id)
-    const parts = [
-      f?.remark && f?.nick && f.remark !== f.nick && f.nick !== title ? f.nick : '',
-      known?.alias || f?.alias || known?.wxid || f?.wxid || f?.account || '',
-      title !== id ? id : '',
-    ].filter(Boolean)
-    return parts.join(' · ')
+    return contactDetail(id, {
+      name: known?.name || f?.name,
+      remark: f?.remark,
+      nick: f?.nick,
+      alias: known?.alias || f?.alias,
+      wxid: known?.wxid || f?.wxid,
+      account: f?.account,
+    })
   }
   // 好友表到位后，把已授权用户的备注/昵称写进展示缓存
   useEffect(() => {
@@ -232,18 +238,21 @@ export function PrivatePermissions({ st, toast, reload }) {
       for (const userId of ids) {
         const f = friendMap.get(userId)
         if (!f) continue
-        const name = String(
+        const rawName = String(
           f.resolved === false ? f.remark || f.nick || '' : f.name || '',
         ).trim()
+        const name =
+          rawName && rawName !== userId && !isAutoFilledWechatId(rawName) ? rawName : ''
         const wxid = String(f.wxid || '').trim()
         const alias = String(f.alias || '').trim()
-        if ((!name || name === userId) && !wxid && !alias) continue
+        const searchable = alias && !isAutoFilledWechatId(alias) ? alias : ''
+        if (!name && !wxid && !searchable) continue
         const cur = next[userId] || {}
         const patch = {
           ...cur,
-          ...(name && name !== userId ? { name } : {}),
+          ...(name ? { name } : {}),
           ...(wxid ? { wxid } : {}),
-          ...(alias ? { alias } : {}),
+          ...(searchable ? { alias: searchable } : {}),
         }
         if (patch.name === cur.name && patch.wxid === cur.wxid && patch.alias === cur.alias)
           continue

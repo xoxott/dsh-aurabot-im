@@ -23,7 +23,36 @@ test('白名单 UI：目标选择是可搜索下拉（不是原生 datalist）',
   assert.doesNotMatch(source, /已选：/, '选中态由 Select 自身展示，不要再叠一行「已选」')
   assert.match(source, /showIdentity/, '选中后应同时露出名字和微信号')
   assert.match(source, /通讯录里没有，按粘贴的 ID 添加/, '手动项文案要说清楚用途')
-  assert.match(source, /nameOf\(rule\.id\)/, '规则行应优先显示名字而不是裸 ID')
+  assert.match(source, /titleOf\(rule\.id\)/, '规则行应优先显示名字而不是裸 ID')
+  assert.match(source, /contactTitle|contact-label/, '展示优先级应走统一 contact-label')
+})
+
+test('白名单展示：备注 > 昵称 > 微信号 > wxid，不把 wxid 当主名', async () => {
+  const { contactTitle, contactDetail } = await import(
+    '../../client/tabs/access/contact-label.ts'
+  )
+  assert.equal(
+    contactTitle('787192042', {
+      name: 'wxid_280l76cylbox22',
+      nick: '观山海未眠',
+      alias: 'MiracleAwaits',
+      wxid: 'wxid_280l76cylbox22',
+    }),
+    '观山海未眠',
+  )
+  assert.equal(
+    contactDetail('787192042', {
+      name: 'wxid_280l76cylbox22',
+      nick: '观山海未眠',
+      alias: 'MiracleAwaits',
+      wxid: 'wxid_280l76cylbox22',
+    }),
+    'MiracleAwaits',
+  )
+  assert.equal(
+    contactTitle('1', { remark: '南城', nick: '昵称', wxid: 'wxid_x' }),
+    '南城',
+  )
 })
 
 test('白名单 UI：机器人下拉改用可搜索的 Select', () => {

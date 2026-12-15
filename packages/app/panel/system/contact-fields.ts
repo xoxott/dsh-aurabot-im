@@ -1,5 +1,8 @@
 import { displayName } from '../../../../src/core/config/display-name.ts'
-import { isWechatServiceAccount } from '../../../../src/core/config/wechat-service-account.ts'
+import {
+  isAutoFilledWechatId,
+  isWechatServiceAccount,
+} from '../../../../src/core/config/wechat-service-account.ts'
 import type { Guild, User } from '../../../../src/types/adapter/bot.ts'
 
 export { isWechatServiceAccount }
@@ -52,9 +55,9 @@ export function normalizeContactUser(u: User): NormalizedContact {
   const fallbackName = !remark && !rawNick && !bareIdName(u.name, id) ? String(u.name).trim() : ''
   const nick = rawNick || fallbackName
   const resolved = Boolean(remark || nick)
-  // 昵称还没补上时：优先露出微信号/wxid，避免列表只剩「数字ID（名字未解析）」
-  // 自定义微信号不是 wxid_*：依赖面板 getUser 点查（见 permissions.enrichUnresolvedFriends）
-  const unresolvedLabel = account && account !== id ? account : id
+  // 未解析时：可搜微信号 > wxid_* > 数字 id；绝不用 wxid 冒充「已解析名字」
+  const searchable = alias && !isAutoFilledWechatId(alias) ? alias : ''
+  const unresolvedLabel = searchable || (wxid && isAutoFilledWechatId(wxid) ? wxid : '') || id
   return {
     id,
     wxid,

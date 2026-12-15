@@ -9,6 +9,8 @@ import { isAccountEnabled } from '../../core/ui/bot-account.ts'
 import { useEffect, useState } from '../../core/ui/react.ts'
 import { Btn, Card, ContactPicker, Select, Switch } from '../../core/ui/ui.ts'
 import { get, getCached } from '../../core/api/api.ts'
+import { contactDetail, contactTitle } from './contact-label.ts'
+import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
 interface Account {
@@ -25,7 +27,8 @@ const lists: { key: ListKey; title: string; target: string }[] = [
   { key: 'blockedUsers', title: '用户黑名单', target: '用户 ID' },
 ]
 
-const NAME_CACHE_KEY = 'aurabot:whitelist-labels:v2'
+// v3：丢掉把 wxid_* 当成「名字」的脏缓存
+const NAME_CACHE_KEY = 'aurabot:whitelist-labels:v3'
 type Labels = Record<string, { name?: string; wxid?: string; alias?: string }>
 const PAGE = 40
 
@@ -105,62 +108,86 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   const wanted = wantsFriends ? 'friends' : 'groups'
   const candidates: Contact[] = (contacts as Record<string, Contact[]>)[wanted] ?? []
   const kindLabel = wantsFriends ? '好友' : '群'
-  const nameOf = (value: string) =>
-    labels[value]?.name ||
-    [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.name ||
-    ''
-  const nickOf = (value: string) =>
-    [...contacts.friends, ...contacts.groups].find((c) => c.id === value)?.nick || ''
-  const wxidOf = (value: string) => {
-    const hit = [...contacts.friends, ...contacts.groups].find((c) => c.id === value)
-    return labels[value]?.alias || hit?.alias || labels[value]?.wxid || hit?.wxid || value
+  const fieldsOf = (value: string): Contact => {
+    const hit =
+      [...contacts.friends, ...contacts.groups].find((c) => c.id === value) || ({} as Contact)
+    const known = labels[value] || {}
+    return {
+      id: value,
+      name: known.name || hit.name || '',
+      remark: hit.remark || '',
+      nick: hit.nick || '',
+      alias: known.alias || hit.alias || '',
+      wxid: known.wxid || hit.wxid || '',
+      resolved: hit.resolved,
+    }
   }
+  const titleOf = (value: string) => contactTitle(value, fieldsOf(value))
+  const detailOf = (value: string) => contactDetail(value, fieldsOf(value))
   const ruleIds = rules.map((r) => r.id).join(',')
   useEffect(() => {
     if (!available.length) return
-    const a = selected || available[0]
-    if (a) void resolveRuleNames(a, rules)
-  }, [ruleIds, accountKey])
+    void resolveRuleNames(rules)
+  }, [ruleIds, accountKey, available.map((a) => a.id).join(',')])
 
   useEffect(() => {
     setVisibleCount(PAGE)
   }, [listQuery, accountKey])
 
-  async function resolveRuleNames(
-    a: Account | undefined,
-    list: Array<{ id: string; platform?: string; botId?: string }>,
-  ) {
-    if (!a) return
-    const ids = [...new Set(list.map((r) => r.id))]
-      .filter((rid) => rid && !(labels[rid]?.name && labels[rid]?.wxid))
-      .slice(0, 20)
-    if (!ids.length) return
-    try {
-      const r = await get(
-        '/permissions/names?platform=' +
-          encodeURIComponent(a.platform) +
-          '&botId=' +
-          encodeURIComponent(a.id) +
-          '&ids=' +
-          encodeURIComponent(ids.join(',')),
-      )
-      if (r?.ok) {
+  async function resolveRuleNames(list: Array<{ id: string; platform?: string; botId?: string }>) {
+    const dirtyName = (name?: string, id?: string) =>
+      !name || name === id || isAutoFilledWechatId(name)
+    // 按规则所属机器人分组点查，避免用错账号的通讯录把名字解析歪
+    const groups = new Map<string, { account: Account; ids: string[] }>()
+    for (const rule of list) {
+      const rid = String(rule.id || '').trim()
+      if (!rid) continue
+      const account =
+        available.find(
+          (a) =>
+            (!rule.platform || rule.platform === '*' || a.platform === rule.platform) &&
+            (!rule.botId || a.id === rule.botId),
+        ) ||
+        selected ||
+        available[0]
+      if (!account) continue
+      const known = labels[rid]
+      if (known?.name && known?.wxid && !dirtyName(known.name, rid)) continue
+      const key = account.platform + '\0' + account.id
+      const bucket = groups.get(key) || { account, ids: [] }
+      if (!bucket.ids.includes(rid)) bucket.ids.push(rid)
+      groups.set(key, bucket)
+    }
+    for (const { account, ids } of groups.values()) {
+      const wanted = ids.slice(0, 20)
+      if (!wanted.length) continue
+      try {
+        const r = await get(
+          '/permissions/names?platform=' +
+            encodeURIComponent(account.platform) +
+            '&botId=' +
+            encodeURIComponent(account.id) +
+            '&ids=' +
+            encodeURIComponent(wanted.join(',')),
+        )
+        if (!r?.ok) continue
         const patch: Labels = {}
-        for (const rid of ids) {
-          const name = r.names?.[rid]
-          const wxid = r.wxids?.[rid]
-          const alias = r.aliases?.[rid]
+        for (const rid of wanted) {
+          const rawName = String(r.names?.[rid] || '').trim()
+          const name = dirtyName(rawName, rid) ? '' : rawName
+          const wxid = String(r.wxids?.[rid] || '').trim()
+          const alias = String(r.aliases?.[rid] || '').trim()
           if (name || wxid || alias)
             patch[rid] = {
               ...(name ? { name } : {}),
               ...(wxid ? { wxid } : {}),
-              ...(alias ? { alias } : {}),
+              ...(alias && !isAutoFilledWechatId(alias) ? { alias } : {}),
             }
         }
         if (Object.keys(patch).length) mergeLabels(patch)
+      } catch {
+        // 解析不到就继续显示 ID
       }
-    } catch {
-      // 解析不到就继续显示 ID
     }
   }
 
@@ -220,11 +247,15 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
         (() => {
           const needle = listQuery.trim().toLowerCase()
           if (!needle) return true
+          const fields = fieldsOf(rule.id)
           return [
             rule.id,
-            nameOf(rule.id),
-            nickOf(rule.id),
-            wxidOf(rule.id),
+            titleOf(rule.id),
+            detailOf(rule.id),
+            fields.remark,
+            fields.nick,
+            fields.alias,
+            fields.wxid,
             rule.platform,
             rule.botId,
           ].some((x) =>
@@ -329,7 +360,7 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
                         .join(' · ') || undefined,
               })),
               ...(id && !candidates.some((c) => c.id === id)
-                ? [{ value: id, label: nameOf(id) || id, desc: '手动填写' }]
+                ? [{ value: id, label: titleOf(id) || id, desc: '手动填写' }]
                 : []),
             ]}
             customOption={(text) => {
@@ -393,15 +424,8 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           <div key={JSON.stringify(rule) + i} className="ab-access-row">
             <div className="ab-access-item" style={{ cursor: 'default' }}>
               <span className="ab-access-item-main">
-                <b>{nameOf(rule.id) || wxidOf(rule.id)}</b>
-                <small>
-                  {[
-                    nickOf(rule.id) && nickOf(rule.id) !== nameOf(rule.id) ? nickOf(rule.id) : '',
-                    wxidOf(rule.id),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
+                <b>{titleOf(rule.id)}</b>
+                <small>{detailOf(rule.id)}</small>
                 <small>
                   {[
                     rule.platform === '*' ? '所有平台' : rule.platform,

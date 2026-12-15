@@ -274,11 +274,25 @@ export function registerPermissionRoutes({
           const isSelf = id === String(bot.selfId || '')
           const user = isSelf ? await bot.getSelf() : await bot.getUser(id)
           const item = normalizeContactUser({ ...user, id })
-          if (item.resolved && item.name && item.name !== id) names[id] = item.name
-          else if (item.nick && item.nick !== id) names[id] = item.nick
+          // 主名只要备注/昵称；别把 wxid_* 写进 names，否则白名单主标题会回退成内部号
+          const primary =
+            (item.remark && item.remark !== id ? item.remark : '') ||
+            (item.nick && item.nick !== id ? item.nick : '') ||
+            (item.resolved &&
+            item.name &&
+            item.name !== id &&
+            !isAutoFilledWechatId(item.name)
+              ? item.name
+              : '')
+          if (primary) names[id] = primary
           if (item.wxid) wxids[id] = item.wxid
-          if (item.alias) aliases[id] = item.alias
-          else if (item.account && item.account !== id) aliases[id] = item.account
+          if (item.alias && !isAutoFilledWechatId(item.alias)) aliases[id] = item.alias
+          else if (
+            item.account &&
+            item.account !== id &&
+            !isAutoFilledWechatId(item.account)
+          )
+            aliases[id] = item.account
         } catch {
           // 单个失败不影响其它
         }
