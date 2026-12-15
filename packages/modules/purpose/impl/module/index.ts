@@ -409,6 +409,24 @@ export function createPurpose({
     }
   }
 
+  /** 日志里写清「约到几点」，别只说「改约下一次」 */
+  function formatNextFire(at: number, now = Date.now()) {
+    const t = Number(at) || 0
+    if (!t) return '未预约下次'
+    const d = new Date(t)
+    const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    const mins = Math.round((t - now) / 60_000)
+    if (mins <= 0) return `下次 ${clock}（已到期）`
+    if (mins < 60) return `下次 ${clock}（约 ${mins} 分钟后）`
+    return `下次 ${clock}（约 ${(mins / 60).toFixed(1)} 小时后）`
+  }
+
+  function purposeWho(cfg, friend = '') {
+    if (friend) return `对象=${friendName(friend)}（${friend}）`
+    const owner = ownerId(cfg)
+    return `对象=主人${cfg.ownerName ? ` ${cfg.ownerName}` : ''}${owner ? `（${owner}）` : ''}`
+  }
+
   function promptFor(cfg, config, selected, ctx, state, now = Date.now(), friend = '') {
     const name = friend ? (channel ? '这位朋友' : friendName(friend)) : cfg.ownerName || '主人'
     const prompt =
@@ -495,20 +513,31 @@ export function createPurpose({
           state.pending.length > 0 ||
           ctx.persona.hasText)
     if (!hasEnough) {
+      const need = friend ? Math.max(1, config.minMaterials) : config.minMaterials
+      const nextFireAt = planNextFire({
+        now,
+        config,
+        lastRunAt: state.lastRunAt,
+        countToday: state.countToday,
+        replyHours: state.replyHours,
+        replyWeekday: state.replyWeekday,
+      })
       markPurposeSkip(state, {
         now,
         reason: 'materials',
-        nextFireAt: planNextFire({
-          now,
-          config,
-          lastRunAt: state.lastRunAt,
-          countToday: state.countToday,
-          replyHours: state.replyHours,
-          replyWeekday: state.replyWeekday,
-        }),
+        nextFireAt,
       })
       saveState(state, friend)
-      log.info?.(`目的（${reason}）：素材太少，改约下一次`)
+      const bits = [
+        `素材 ${ctx.materials.items.length}/${need}`,
+        `待办 ${state.pending.length}`,
+        `人设${ctx.persona?.hasText ? '有' : '无'}正文`,
+        `种子 ${Array.isArray(ctx.seeds) ? ctx.seeds.length : 0}`,
+        `目标 ${Array.isArray(ctx.goals) ? ctx.goals.length : 0}`,
+        purposeWho(cfg, friend),
+        formatNextFire(nextFireAt, now),
+      ]
+      log.info?.(`目的（${reason}）：素材不够（${bits.join('；')}）`)
       return { outcome: 'skipped-materials' }
     }
 
@@ -543,25 +572,46 @@ export function createPurpose({
         candidates: [],
         fromPending: false,
       }
-      log.info?.(`目的（${reason}）：没有现成话题，改用手动词候`)
+      log.info?.(
+        `目的（${reason}）：没有现成话题，改用手动词候（${purposeWho(cfg, friend)}；素材 ${ctx.materials.items.length}）`,
+      )
     }
     state.lastMaterialCount = ctx.materials.items.length
     state.lastCandidateCount = picked.candidates.length
     if (!picked.purpose) {
+      const nextFireAt = planNextFire({
+        now,
+        config,
+        lastRunAt: state.lastRunAt,
+        countToday: state.countToday,
+        replyHours: state.replyHours,
+        replyWeekday: state.replyWeekday,
+      })
       markPurposeSkip(state, {
         now,
         reason: 'no-candidate',
-        nextFireAt: planNextFire({
-          now,
-          config,
-          lastRunAt: state.lastRunAt,
-          countToday: state.countToday,
-          replyHours: state.replyHours,
-          replyWeekday: state.replyWeekday,
-        }),
+        nextFireAt,
       })
       saveState(state, friend)
-      log.info?.(`目的（${reason}）：这轮没选出目的，改约下一次`)
+      const goals = Array.isArray(ctx.goals) ? ctx.goals : []
+      const seeds = Array.isArray(ctx.seeds) ? ctx.seeds : []
+      const activeGoals = goals.filter(
+        (g) => g && !['rejected', 'done', 'expired'].includes(String(g.status || '')),
+      ).length
+      const hint =
+        seeds.length + activeGoals + state.pending.length === 0
+          ? '没有种子/目标/待办可选题'
+          : '候选被近期历史滤光或已用过'
+      const bits = [
+        `种子 ${seeds.length}`,
+        `目标 ${activeGoals}`,
+        `待办 ${state.pending.length}`,
+        `可用候选 ${picked.candidates.length}`,
+        hint,
+        purposeWho(cfg, friend),
+        formatNextFire(nextFireAt, now),
+      ]
+      log.info?.(`目的（${reason}）：没选出话题（${bits.join('；')}）`)
       return { outcome: 'skipped-no-candidate' }
     }
 
@@ -574,19 +624,24 @@ export function createPurpose({
         now,
       )
     ) {
+      const nextFireAt = planNextFire({
+        now,
+        config,
+        lastRunAt: state.lastRunAt,
+        countToday: state.countToday,
+        replyHours: state.replyHours,
+        replyWeekday: state.replyWeekday,
+      })
       markPurposeSkip(state, {
         now,
         reason: 'topic-closed',
-        nextFireAt: planNextFire({
-          now,
-          config,
-          lastRunAt: state.lastRunAt,
-          countToday: state.countToday,
-          replyHours: state.replyHours,
-          replyWeekday: state.replyWeekday,
-        }),
+        nextFireAt,
       })
       saveState(state, friend)
+      const topic = String(picked.purpose.evidence || picked.purpose.text || '').slice(0, 40)
+      log.info?.(
+        `目的（${reason}）：话题已闭环，跳过（选题=${topic || '（空）'}；${purposeWho(cfg, friend)}；${formatNextFire(nextFireAt, now)}）`,
+      )
       return { outcome: 'skipped-topic-closed' }
     }
 
@@ -617,7 +672,9 @@ export function createPurpose({
     // room-timeline channel still gates availability / follow-up, and deliver→logChat keeps it in sync.
     let generatedInChat = false
     try {
-      log.info?.(`目的（${reason}）：${picked.purpose.text}`)
+      log.info?.(
+        `目的（${reason}）：准备开口「${String(picked.purpose.text || '').slice(0, 60)}」（${purposeWho(cfg, friend)}；素材 ${ctx.materials.items.length}；候选 ${picked.candidates.length}）`,
+      )
       const r =
         typeof hub.runTurnInChat === 'function'
           ? await hub.runTurnInChat(chatIdOf(cfg, friend), prompt, {
@@ -721,7 +778,9 @@ export function createPurpose({
     })
     if (!friend) reportMood(picked.purpose, outcome, memo, chatIdOf(cfg, friend))
     saveState(state, friend)
-    log.info?.(`目的：回合结束 ${outcome}（今天第 ${state.countToday} 次）`)
+    log.info?.(
+      `目的：回合结束 ${outcome}（今天第 ${state.countToday} 次；${purposeWho(cfg, friend)}；${formatNextFire(state.nextFireAt, Date.now())}）`,
+    )
     return { outcome, text, memo }
   }
 
