@@ -10,7 +10,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { identityNote, flatHistory as formatHistory } from '../../packages/modules/chat/history.ts'
+import {
+  identityNote,
+  flatHistory as formatHistory,
+  formatSeedHistory,
+} from '../../packages/modules/chat/history.ts'
 import { cleanOutboundText } from '../../src/chat/reply/index.ts'
 import { normalize } from '../../src/core/config/index.ts'
 const dir = mkdtempSync(join(tmpdir(), 'ab-identity-'))
@@ -61,6 +65,34 @@ test('补读同名群友和机器人：账号、@ 对象及自身标识不丢失
     ])[0],
     /role="bot" from="你"/,
     '数字 uin 与 wxid 都要能认出是自己',
+  )
+})
+
+test('补看历史不用可投递 <message>，并单独列出自己发过的话', () => {
+  const seeded = formatSeedHistory(
+    [
+      {
+        userId: '10001',
+        userName: '机器人',
+        content: '我想你',
+        createdAt: Date.UTC(2026, 10, 9, 8, 15),
+      },
+      {
+        userId: '10002',
+        userName: '绵绵',
+        content: '为什么会有ai回复',
+        createdAt: Date.UTC(2026, 10, 9, 8, 44),
+      },
+    ],
+    ['10001', 'wxid_x'],
+    { clockLabel: () => '16:15' },
+  )
+  assert.deepEqual(seeded.lines, ['16:15 [你] 我想你', '16:15 [对方:绵绵] 为什么会有ai回复'])
+  assert.deepEqual(seeded.botTexts, ['我想你'])
+  assert.equal(
+    seeded.lines.some((line) => /<message\b/i.test(line)),
+    false,
+    '补看行里不能出现可投递 message 标签',
   )
 })
 

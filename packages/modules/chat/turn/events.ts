@@ -134,6 +134,7 @@ export function createTurnEvents({
           replyToken: st.turnToken,
           quoteIds: st.quoteIds,
           autoReply: st.autoReply,
+          avoidTexts: st.seededBotTexts,
         }
         const delivery = chainSend(
           chatId,
@@ -191,6 +192,7 @@ export function createTurnEvents({
                 sourceUserId,
                 quoteIds,
                 autoReply,
+                avoidTexts: st.seededBotTexts,
               }),
             '分条发送出错：',
           )
@@ -442,6 +444,7 @@ export function createTurnEvents({
           fromThinking,
           incomingReply: Boolean(turnToken),
           replyToken: turnToken,
+          avoidTexts: st.seededBotTexts,
         })
           .then((result) => {
             const sentReply = String(result?.sentReply || '').trim()

@@ -49,8 +49,14 @@ test('已开始发送的多气泡不被新消息整轮作废', () => {
 test('新会话补看历史要标明「你/对方」，避免把自己的话当成别人的', () => {
   const src = HUB()
   assert.match(src, /identityNote\(/, '私聊补看也要带发言身份说明')
-  assert.match(src, /from="你"\/role="bot"/, '补看说明里写清你自己的话')
+  assert.match(src, /formatSeedHistory/, '补看要用不可投递格式，不能再用出站 <message>')
+  assert.match(src, /avoidTexts:\s*st\.seededBotTexts/, '投递时要丢掉与补看历史重复的气泡')
   assert.match(src, /bot\.user\?\.account/, '补看要同时认 wxid/account')
+  assert.doesNotMatch(
+    src,
+    /flatHistory\(filterHistory\(chat\.chatId, previous\)/,
+    '补看不能再走可投递的 flatHistory <message> 方言',
+  )
 })
 
 test('lastBotToOwner 也只记真发出去的内容', () => {

@@ -62,6 +62,15 @@ export function isProtocolNoise(text: string) {
   return /HandOffMaster|MomentsTimelineStatus|<name>\s*lastMessage\s*<\/name>/i.test(raw)
 }
 
+function historyText(message: Message, mentions: Set<string>) {
+  const content = message.elements?.length
+    ? describe(message.elements, mentions)
+    : message.content || ''
+  const text = content.replace(/\s+/g, ' ').trim().slice(0, 160)
+  if (!text || isProtocolNoise(text) || isProtocolNoise(content)) return ''
+  return text
+}
+
 export function flatHistory(
   messages: Message[],
   selfId: string | string[],
@@ -71,11 +80,8 @@ export function flatHistory(
   return messages.flatMap((message) => {
     if (!message) return []
     const mentions = new Set<string>()
-    const content = message.elements?.length
-      ? describe(message.elements, mentions)
-      : message.content || ''
-    const text = content.replace(/\s+/g, ' ').trim().slice(0, 160)
-    if (!text || isProtocolNoise(text) || isProtocolNoise(content)) return []
+    const text = historyText(message, mentions)
+    if (!text) return []
     const userId = String(message.userId ?? '').trim()
     const userName = String(message.userName ?? '').trim() || userId
     const rawId = String(message.id ?? '').trim()
@@ -94,4 +100,33 @@ export function flatHistory(
     ])
     return [`<message${attrs}>${text}</message>`]
   })
+}
+
+/**
+ * 新会话补看专用：不要用可投递的 <message> 外壳。
+ * 否则模型容易把「你以前发过的话」原样抄进新回复，微信多发一截、DSH 会话又对不上。
+ */
+export function formatSeedHistory(
+  messages: Message[],
+  selfId: string | string[],
+  options: { clockLabel?: (at: number) => string } = {},
+): { lines: string[]; botTexts: string[] } {
+  const selves = selfIdSet(selfId)
+  const lines: string[] = []
+  const botTexts: string[] = []
+  for (const message of messages) {
+    if (!message) continue
+    const mentions = new Set<string>()
+    const text = historyText(message, mentions)
+    if (!text) continue
+    const userId = String(message.userId ?? '').trim()
+    const userName = String(message.userName ?? '').trim() || userId
+    const mine = Boolean(userId && selves.has(userId))
+    const time =
+      message.createdAt && options.clockLabel ? options.clockLabel(message.createdAt) : ''
+    const who = mine ? '你' : userName && userName !== userId ? `对方:${userName}` : '对方'
+    lines.push(`${time ? time + ' ' : ''}[${who}] ${text}`)
+    if (mine) botTexts.push(text)
+  }
+  return { lines, botTexts }
 }
