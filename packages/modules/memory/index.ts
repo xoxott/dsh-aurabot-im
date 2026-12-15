@@ -31,7 +31,7 @@ import { spawn } from 'node:child_process'
 import { join, resolve as resolvePath } from 'node:path'
 import { dataDir, readJson } from '../../../src/core/store/index.ts'
 import { personaDataDir, personaScope, personaNow } from '../../../src/persona/personas.ts'
-import { peerFromSessionTitle } from '../../chat/session/title.ts'
+import { peerFromSessionTitle } from '../chat/session/title.ts'
 import { defineTool, str } from '../../../src/tools/index.ts'
 
 type SetupOptions = Partial<Record<'fetchImpl' | 'registerNativePreview', any>>
@@ -757,7 +757,9 @@ export async function apply(ctx, config) {
       try {
         const cfg = getConfig()
         const file = personaDataDir(cfg, personaNow(cfg), 'sessions.json')
-        const map = readJson(file, () => ({ chats: {} as Record<string, { title?: string }> }))
+        const map = readJson(file, () => ({ chats: {} as Record<string, { title?: string }> })) as {
+          chats?: Record<string, { title?: string }>
+        }
         const out = new Map<string, string>()
         for (const [chatId, rec] of Object.entries(map.chats || {})) {
           const peer = peerFromSessionTitle(String(rec?.title || ''))
