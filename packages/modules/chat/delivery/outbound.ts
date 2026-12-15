@@ -407,7 +407,15 @@ export function createOutbound(deps: OutboundDeps) {
         }
         return true
       }
-      const message = '语音没有发送'
+      // 合成成功但 sendSegments 静默返回空：常见是本轮已被新消息顶掉（superseded），
+      // 或出站策略/扩展拦下；此处不再改发文字，避免旧语音条晚到后叠字。
+      const scope = outputScope.getStore()
+      const why = scope?.replyToken?.superseded
+        ? '本轮回复已被新消息顶掉'
+        : scope?.incomingReply && scope.chatId === chatId
+          ? '当前轮次已不再允许回复'
+          : '出站未接受（策略/扩展/目标失效）'
+      const message = `语音没有发送（${why}）→ ${chatId}`
       log.warn(message)
       failStore.getStore()?.push(message)
       return false
