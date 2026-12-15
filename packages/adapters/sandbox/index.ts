@@ -80,9 +80,8 @@ export function apply(
           [...new Set([name, ...(aliases || [])])].map((name) => ({ name, description })),
         )
     },
-    // 配了固定端口就自己监听（供反向代理用），不再注册成面板内页。
-    // 面板内页依赖 "sandbox.localhost"，只有 DSH 跑在本机时才能解析，
-    // 远程访问必然白屏——这也是这里给出固定端口方案的原因。
+    // 固定端口：沙盒自己监听，供反向代理直连；面板入口仍挂回原位（见 start 里 registerPanel）。
+    // 随机端口：交给框架 createServer，和以前一样嵌在面板里。
     publish: settings.port
       ? undefined
       : (listener) =>
@@ -99,11 +98,24 @@ export function apply(
     warn: (message) => ctx.logger.warn(message),
   })
   let adapter: AdapterHandle | undefined
+  let removePanel: (() => void) | undefined
   let disposed = false
   let error = ''
+  function registerPanel(url: string) {
+    if (removePanel || disposed || !url) return
+    // 固定端口时没有走 createServer，这里补挂原来的「聊天沙盒」导航入口。
+    removePanel = ctx.page({
+      path: '/sandbox',
+      name: '聊天沙盒',
+      icon,
+      order: 40,
+      url,
+    })
+  }
   async function start() {
     await server.start()
     if (disposed) return
+    if (settings.port) registerPanel(server.url)
     if (!settings.autoConnect) return
     adapter = await ctx.adapter(sandboxAdapter(server.prepareMedia, server.readAsset), {
       endpoint: server.url,
@@ -133,6 +145,10 @@ export function apply(
     ready,
     async dispose() {
       disposed = true
+      try {
+        removePanel?.()
+      } catch {}
+      removePanel = undefined
       await Promise.all([server.close(), adapter?.dispose(), ready])
     },
   }

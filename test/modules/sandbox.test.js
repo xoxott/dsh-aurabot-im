@@ -436,3 +436,43 @@ test('沙盒重启后按原会话读取消息、附件和翻页游标', async (t
   await server.start()
   assert.deepEqual(await rpc('message.get', props), {})
 })
+
+test('固定端口时仍把「聊天沙盒」挂回面板原位', async (t) => {
+  const probe = createServer()
+  probe.listen(0, '127.0.0.1')
+  await once(probe, 'listening')
+  const port = probe.address().port
+  await new Promise((resolve, reject) => probe.close((error) => (error ? reject(error) : resolve())))
+
+  let pageSpec = null
+  let removed = false
+  const ctx = {
+    logger: { info() {}, warn() {} },
+    commands: () => [],
+    services: { get: () => undefined },
+    database: await testDatabase(t),
+    page(spec) {
+      pageSpec = spec
+      return () => {
+        removed = true
+      }
+    },
+    server: { get() {} },
+    adapter() {
+      throw new Error('固定端口用例不连适配器')
+    },
+  }
+  const instance = sandboxModule.apply(ctx, {
+    ...schemaDefaults(sandboxModule.Config),
+    port,
+    autoConnect: false,
+  })
+  t.after(() => instance.dispose())
+  await instance.ready
+  assert.equal(pageSpec?.path, '/sandbox')
+  assert.equal(pageSpec?.name, '聊天沙盒')
+  assert.match(String(pageSpec?.url || ''), new RegExp(`:${port}$`))
+  assert.equal(pageSpec?.createServer, undefined, '固定端口走 url 挂载，不走 createServer')
+  await instance.dispose()
+  assert.equal(removed, true)
+})

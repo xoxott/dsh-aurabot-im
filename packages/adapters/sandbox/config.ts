@@ -10,7 +10,7 @@ export const Config = Schema.object({
     .min(0)
     .max(65535)
     .description(
-      '固定监听端口（默认 0=随机）。填了就不再注册成面板内页，' +
-        '改为固定端口供反向代理访问，例如远程部署时由 Caddy 转发 /sandbox。',
+      '固定监听端口（默认 0=随机）。填了仍会在面板挂「聊天沙盒」入口；' +
+        '该端口同时供反向代理直连（例如 Caddy 转发 /sandbox）。',
     ),
 })
