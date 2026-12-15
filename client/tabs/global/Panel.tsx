@@ -136,7 +136,14 @@ function NoticeTargetField({ st, draft, setDraft }) {
     setLoading(true)
     try {
       const r = await getCached(
-        '/permissions/contacts?' + new URLSearchParams({ platform: bot.platform, botId: bot.id }),
+        '/permissions/contacts?' +
+          new URLSearchParams({
+            platform: bot.platform,
+            botId: bot.id,
+            kind: 'friends',
+            offset: '0',
+            limit: '40',
+          }),
       )
       setFriends(r?.ok && Array.isArray(r.friends) ? r.friends : [])
     } catch {

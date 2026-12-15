@@ -10,7 +10,7 @@ import { useEffect, useState } from '../../core/ui/react.ts'
 import { Btn, Card, ContactPicker, Select, Switch } from '../../core/ui/ui.ts'
 import { get } from '../../core/api/api.ts'
 import { contactDetail, contactTitle } from './contact-label.ts'
-import { loadContactsProgressive, peekContacts } from './contacts-cache.ts'
+import { loadContactPage, peekContacts, type ContactKind } from './contacts-cache.ts'
 import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
@@ -187,8 +187,8 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   }
 
   async function loadContacts(a: Account, force = false) {
-    const peek = peekContacts(a.platform, a.id)
-    // 有会话缓存先画出列表，避免卡在「正在读取好友」
+    const kind: ContactKind = wantsFriends ? 'friends' : 'groups'
+    const peek = peekContacts(a.platform, a.id, kind)
     if (peek && (peek.friends.length || peek.groups.length)) {
       setContacts({ friends: peek.friends as Contact[], groups: peek.groups as Contact[] })
       setLoadError('')
@@ -198,16 +198,11 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     if (!peek) setLoading(true)
     setLoadError('')
     try {
-      const r = await loadContactsProgressive(a.platform, a.id, {
-        force,
-        onPage: (next) => {
-          setContacts({ friends: next.friends as Contact[], groups: next.groups as Contact[] })
-          setLoadError('')
-          // 首包（分页缓存）到位即可结束 loading，整表在后台补齐
-          setLoading(false)
-        },
-      })
-      if (!r.ok && !peek) {
+      const r = await loadContactPage(a.platform, a.id, { kind, force, limit: 40, offset: 0 })
+      if (r.ok) {
+        setContacts({ friends: r.friends as Contact[], groups: r.groups as Contact[] })
+        setLoadError('')
+      } else if (!peek) {
         setContacts({ friends: [], groups: [] })
         setLoadError(String(r.message || '读取联系人失败'))
       }

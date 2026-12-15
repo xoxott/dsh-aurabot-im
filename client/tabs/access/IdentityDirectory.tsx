@@ -2,7 +2,7 @@ import React, { useEffect, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { confirmAction } from '../../core/ui/dialog.ts'
 import { Btn, Card, ContactPicker, Modal, Seg, Select } from '../../core/ui/ui.ts'
-import { loadContacts, peekContacts } from './contacts-cache.ts'
+import { loadContactPage, peekContacts } from './contacts-cache.ts'
 import {
   levelBadgeLabel,
   levelSelectOptions,
@@ -115,8 +115,10 @@ function IdentityEditor({
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const wantsFriends = value.kind === 'user' || value.kind === 'private'
+  const contactKind = wantsFriends ? 'friends' : 'groups'
   const cached =
-    value.platform && value.botId ? peekContacts(value.platform, value.botId) : null
+    value.platform && value.botId ? peekContacts(value.platform, value.botId, contactKind) : null
   const [contacts, setContacts] = useState({
     friends: cached?.friends || [],
     groups: cached?.groups || [],
@@ -134,35 +136,41 @@ function IdentityEditor({
     onSave()
   }
   const botKey = value.platform && value.botId ? JSON.stringify([value.platform, value.botId]) : ''
-  const wantsFriends = value.kind === 'user' || value.kind === 'private'
   const candidates = wantsFriends ? contacts.friends || [] : contacts.groups || []
   const subjectLabel = idFieldLabel(value.kind)
 
   const ensureContacts = async () => {
     if (!value.platform || !value.botId || existing) return
-    const peek = peekContacts(value.platform, value.botId)
+    const peek = peekContacts(value.platform, value.botId, contactKind)
     if (peek) {
       setContacts({ friends: peek.friends, groups: peek.groups })
       if (Date.now() - peek.at < 60_000) return
     }
     setLoadingContacts(true)
     try {
-      const r = await loadContacts(value.platform, value.botId)
+      const r = await loadContactPage(value.platform, value.botId, {
+        kind: contactKind,
+        limit: 40,
+        offset: 0,
+      })
       if (r.ok) setContacts({ friends: r.friends, groups: r.groups })
     } finally {
       setLoadingContacts(false)
     }
   }
 
-  // 选中机器人后只预热缓存，不阻塞表单；真正打开选人器时再等结果
   useEffect(() => {
     if (!value.platform || !value.botId || existing) return
-    const peek = peekContacts(value.platform, value.botId)
+    const peek = peekContacts(value.platform, value.botId, contactKind)
     if (peek) setContacts({ friends: peek.friends, groups: peek.groups })
-    void loadContacts(value.platform, value.botId).then((r) => {
+    void loadContactPage(value.platform, value.botId, {
+      kind: contactKind,
+      limit: 40,
+      offset: 0,
+    }).then((r) => {
       if (r.ok) setContacts({ friends: r.friends, groups: r.groups })
     })
-  }, [value.platform, value.botId, existing])
+  }, [value.platform, value.botId, existing, contactKind])
 
   return (
     <Modal
@@ -221,7 +229,7 @@ function IdentityEditor({
                   return
                 }
                 const [platform, botId] = JSON.parse(String(next))
-                const peek = peekContacts(platform, botId)
+                const peek = peekContacts(platform, botId, contactKind)
                 setContacts({ friends: peek?.friends || [], groups: peek?.groups || [] })
                 setValue((current) => ({ ...current, platform, botId }))
               }}

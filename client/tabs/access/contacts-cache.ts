@@ -1,4 +1,4 @@
-import { get, getCached } from '../../core/api/api.ts'
+import { get } from '../../core/api/api.ts'
 
 export type CachedContact = {
   id: string
@@ -8,121 +8,117 @@ export type CachedContact = {
   remark?: string
   nick?: string
   resolved?: boolean
+  account?: string
 }
 
-const TTL_MS = 5 * 60 * 1000
+export type ContactKind = 'friends' | 'groups'
+
 const PAGE = 40
-const memo = new Map<string, { at: number; friends: CachedContact[]; groups: CachedContact[] }>()
+const TTL_MS = 60_000
+const memo = new Map<
+  string,
+  { at: number; kind: ContactKind; rows: CachedContact[]; total: number; more: boolean; q: string }
+>()
 
-function keyOf(platform: string, botId: string) {
-  return platform + '\0' + botId
+function keyOf(platform: string, botId: string, kind: ContactKind, q = '') {
+  return platform + '\0' + botId + '\0' + kind + '\0' + q
 }
 
-/** 读取好友/群通讯录：先用会话缓存，再走 getCached，避免各页重复整表拉取。 */
-export async function loadContacts(
-  platform: string,
-  botId: string,
-  force = false,
-): Promise<{ ok: boolean; friends: CachedContact[]; groups: CachedContact[]; message?: string }> {
-  const key = keyOf(platform, botId)
-  const hit = memo.get(key)
-  const fresh = Boolean(hit && Date.now() - hit.at < TTL_MS)
-  if (hit && fresh && !force) {
-    return { ok: true, friends: hit.friends, groups: hit.groups }
-  }
-  const path =
-    '/permissions/contacts?' + new URLSearchParams({ platform, botId }).toString()
-  try {
-    const r = await getCached(path, force)
-    if (r?.ok) {
-      const next = { friends: r.friends || [], groups: r.groups || [] }
-      memo.set(key, { at: Date.now(), ...next })
-      return { ok: true, ...next }
-    }
-    if (hit) return { ok: true, friends: hit.friends, groups: hit.groups }
-    return { ok: false, friends: [], groups: [], message: String(r?.message || '读取联系人失败') }
-  } catch (e) {
-    if (hit) return { ok: true, friends: hit.friends, groups: hit.groups }
-    return {
-      ok: false,
-      friends: [],
-      groups: [],
-      message: e instanceof Error ? e.message : '读取联系人失败',
-    }
-  }
+export type ContactPage = {
+  ok: boolean
+  friends: CachedContact[]
+  groups: CachedContact[]
+  total: number
+  more: boolean
+  message?: string
 }
 
-/**
- * 先分页读缓存首屏，再后台补齐整表（供选择器本地搜索）。
- * onPage 会在首包与整表两次回调；首包后即可结束 loading。
- */
-export async function loadContactsProgressive(
+/** 分页读通讯录：只拉 kind 对应的一页。 */
+export async function loadContactPage(
   platform: string,
   botId: string,
   opts: {
+    kind: ContactKind
+    q?: string
+    offset?: number
+    limit?: number
     force?: boolean
-    pageSize?: number
-    onPage?: (data: {
-      friends: CachedContact[]
-      groups: CachedContact[]
-      partial?: boolean
-    }) => void
-  } = {},
-): Promise<{ ok: boolean; friends: CachedContact[]; groups: CachedContact[]; message?: string }> {
-  const force = Boolean(opts.force)
-  const pageSize = Math.max(1, opts.pageSize || PAGE)
-  const key = keyOf(platform, botId)
+  },
+): Promise<ContactPage> {
+  const kind = opts.kind
+  const q = String(opts.q || '').trim()
+  const offset = Math.max(0, Math.floor(Number(opts.offset) || 0))
+  const limit = Math.max(1, Math.min(100, Math.floor(Number(opts.limit) || PAGE)))
+  const key = keyOf(platform, botId, kind, q)
   const hit = memo.get(key)
-  const fresh = Boolean(hit && Date.now() - hit.at < TTL_MS)
-  if (hit && fresh && !force) {
-    opts.onPage?.({ friends: hit.friends, groups: hit.groups, partial: false })
-    return { ok: true, friends: hit.friends, groups: hit.groups }
+  if (
+    !opts.force &&
+    hit &&
+    Date.now() - hit.at < TTL_MS &&
+    offset === 0 &&
+    hit.rows.length >= Math.min(limit, hit.total || hit.rows.length)
+  ) {
+    const rows = hit.rows.slice(0, limit)
+    return {
+      ok: true,
+      friends: kind === 'friends' ? rows : [],
+      groups: kind === 'groups' ? rows : [],
+      total: hit.total,
+      more: hit.more || rows.length < hit.total,
+    }
   }
 
+  const params = new URLSearchParams({
+    platform,
+    botId,
+    kind,
+    offset: String(offset),
+    limit: String(limit),
+  })
+  if (q) params.set('q', q)
   try {
-    const pagePath =
-      '/permissions/contacts?' +
-      new URLSearchParams({
-        platform,
-        botId,
-        offset: '0',
-        limit: String(pageSize),
-      }).toString()
-    const page = await get(pagePath)
-    if (page?.ok) {
-      opts.onPage?.({
-        friends: page.friends || [],
-        groups: page.groups || [],
-        partial: Boolean(page.moreFriends || page.moreGroups),
-      })
-    } else if (!hit) {
+    const r = await get('/permissions/contacts?' + params.toString())
+    if (!r?.ok) {
       return {
         ok: false,
         friends: [],
         groups: [],
-        message: String(page?.message || '读取联系人失败'),
+        total: 0,
+        more: false,
+        message: String(r?.message || '读取联系人失败'),
       }
     }
-
-    // 整表再走一次（无 limit）：命中服务端内存缓存，只多一次轻量序列化
-    return loadContacts(platform, botId, force).then((full) => {
-      if (full.ok) opts.onPage?.({ friends: full.friends, groups: full.groups, partial: false })
-      return full
-    })
-  } catch (e) {
-    if (hit) {
-      opts.onPage?.({ friends: hit.friends, groups: hit.groups, partial: false })
-      return { ok: true, friends: hit.friends, groups: hit.groups }
+    const rows = (kind === 'friends' ? r.friends : r.groups) || []
+    const total = Number(kind === 'friends' ? r.friendsTotal : r.groupsTotal) || rows.length
+    const more = Boolean(kind === 'friends' ? r.moreFriends : r.moreGroups)
+    if (offset === 0) memo.set(key, { at: Date.now(), kind, rows, total, more, q })
+    return {
+      ok: true,
+      friends: kind === 'friends' ? rows : [],
+      groups: kind === 'groups' ? rows : [],
+      total,
+      more,
     }
+  } catch (e) {
     return {
       ok: false,
       friends: [],
       groups: [],
+      total: 0,
+      more: false,
       message: e instanceof Error ? e.message : '读取联系人失败',
     }
   }
 }
 
-export function peekContacts(platform: string, botId: string) {
-  return memo.get(keyOf(platform, botId)) || null
+export function peekContacts(platform: string, botId: string, kind: ContactKind = 'friends') {
+  const hit = memo.get(keyOf(platform, botId, kind, ''))
+  if (!hit) return null
+  return {
+    at: hit.at,
+    friends: kind === 'friends' ? hit.rows : [],
+    groups: kind === 'groups' ? hit.rows : [],
+    total: hit.total,
+    more: hit.more,
+  }
 }

@@ -74,14 +74,23 @@ export function registerPermissionRoutes({
     })
     return Array.isArray(cached.friends) ? cached.friends : []
   }
+  const CONTACT_PAGE_DEFAULT = 40
+  const CONTACT_PAGE_MAX = 100
   const parsePageLimit = (raw: unknown) => {
-    if (raw == null || raw === '') return null
     const n = Number(raw)
-    if (!Number.isFinite(n) || n <= 0) return null
-    return Math.min(200, Math.floor(n))
+    if (!Number.isFinite(n) || n <= 0) return CONTACT_PAGE_DEFAULT
+    return Math.min(CONTACT_PAGE_MAX, Math.floor(n))
   }
   const matchContactText = (
-    item: { name?: string; nick?: string; remark?: string; alias?: string; wxid?: string; account?: string; id?: string },
+    item: {
+      name?: string
+      nick?: string
+      remark?: string
+      alias?: string
+      wxid?: string
+      account?: string
+      id?: string
+    },
     needle: string,
   ) =>
     [item.name, item.nick, item.remark, item.alias, item.wxid, item.account, item.id].some((x) =>
@@ -89,7 +98,17 @@ export function registerPermissionRoutes({
         .toLowerCase()
         .includes(needle),
     )
-  const pageRows = <T extends { name?: string; nick?: string; remark?: string; alias?: string; wxid?: string; account?: string; id?: string }>(
+  const pageRows = <
+    T extends {
+      name?: string
+      nick?: string
+      remark?: string
+      alias?: string
+      wxid?: string
+      account?: string
+      id?: string
+    },
+  >(
     items: T[],
     q: unknown,
     offsetRaw: unknown,
@@ -101,10 +120,21 @@ export function registerPermissionRoutes({
     const filtered = needle ? items.filter((item) => matchContactText(item, needle)) : items
     const total = filtered.length
     const limit = parsePageLimit(limitRaw)
-    if (limit == null) return { rows: filtered, total, more: false }
     const offset = Math.max(0, Math.floor(Number(offsetRaw) || 0))
     const rows = filtered.slice(offset, offset + limit)
     return { rows, total, more: offset + rows.length < total }
+  }
+  const loadGroupsCached = async (bot: {
+    platform: string
+    id: string
+    getGuildList: () => Promise<unknown[]>
+  }) => {
+    const guildKey = 'guild-list:' + bot.platform + ':' + bot.id
+    const guildPayload = await cachedContactList(guildKey, async () => {
+      const groups = (await bot.getGuildList().catch(() => [])).map((g) => normalizeGuild(g))
+      return { ok: true, groups, ttl: CONTACT_LIST_TTL_MS }
+    })
+    return Array.isArray(guildPayload.groups) ? guildPayload.groups : []
   }
 
   route('/logs', async (req) => {
@@ -245,34 +275,41 @@ export function registerPermissionRoutes({
     }
   })
 
-  // 白名单从"填 ID"改成"选人/选群"的数据源：服务端缓存整表，按 q/offset/limit 分页返回。
+  // 选人/选群：服务端缓存整表，接口只按 kind + 分页吐一页，禁止整表下发。
   route('/permissions/contacts', async (req) => {
     try {
-      const { platform, botId, q, offset, limit } = query(req)
+      const { platform, botId, q, offset, limit, kind: kindRaw } = query(req)
       if (!platform || !botId) return { ok: false, message: '请选择机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      const guildKey = 'guild-list:' + bot.platform + ':' + bot.id
-      const [friends, guildPayload] = await Promise.all([
-        loadFriendsCached(bot),
-        cachedContactList(guildKey, async () => {
-          const groups = (await bot.getGuildList().catch(() => [])).map((g) => normalizeGuild(g))
-          return { ok: true, groups, ttl: CONTACT_LIST_TTL_MS }
-        }),
-      ])
-      const groups = Array.isArray(guildPayload.groups) ? guildPayload.groups : []
-      const friendPage = pageRows(friends, q, offset, limit)
-      const groupPage = pageRows(groups, q, offset, limit)
+      const kind = String(kindRaw || '') === 'groups' ? 'groups' : 'friends'
+      if (kind === 'groups') {
+        const groupPage = pageRows(await loadGroupsCached(bot), q, offset, limit)
+        return {
+          ok: true,
+          platform: bot.platform,
+          botId: bot.id,
+          kind,
+          friends: [],
+          groups: groupPage.rows,
+          friendsTotal: 0,
+          groupsTotal: groupPage.total,
+          moreFriends: false,
+          moreGroups: groupPage.more,
+        }
+      }
+      const friendPage = pageRows(await loadFriendsCached(bot), q, offset, limit)
       return {
         ok: true,
         platform: bot.platform,
         botId: bot.id,
+        kind,
         friends: friendPage.rows,
-        groups: groupPage.rows,
+        groups: [],
         friendsTotal: friendPage.total,
-        groupsTotal: groupPage.total,
+        groupsTotal: 0,
         moreFriends: friendPage.more,
-        moreGroups: groupPage.more,
+        moreGroups: false,
       }
     } catch (error) {
       return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }
@@ -285,8 +322,7 @@ export function registerPermissionRoutes({
       if (!platform || !botId) return { ok: false, message: '请选择要读取好友的机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
-      const friends = await loadFriendsCached(bot)
-      const friendPage = pageRows(friends, q, offset, limit)
+      const friendPage = pageRows(await loadFriendsCached(bot), q, offset, limit)
       return {
         ok: true,
         platform: bot.platform,

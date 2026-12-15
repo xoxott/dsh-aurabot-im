@@ -43,16 +43,13 @@ test('/permissions/contacts：未解析好友标记 resolved=false，已解析�
     selfId: '999',
     status: 'online',
     getFriendList: async () => [
-      // 适配器回退成数字 ID，raw 里没有 remark/nickname
       { id: '111222', name: '111222', nick: '', raw: { user_id: 111222, wxid: 'wxid_raw' } },
-      // 有备注 + 昵称 + 微信号
       {
         id: '333444',
         name: '老王',
         nick: '王哥',
         raw: { user_id: 333444, remark: '老王', nickname: '王哥', wxid: 'wxid_w', alias: 'wang88' },
       },
-      // 非 OneBot 适配器：raw 为空但 name 是真实姓名
       { id: '555666', name: 'Alice', nick: '', raw: {} },
     ],
     getGuildList: async () => [
@@ -61,13 +58,18 @@ test('/permissions/contacts：未解析好友标记 resolved=false，已解析�
     ],
   })
 
-  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  const res = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'friends',
+  })
   assert.equal(res.ok, true)
+  assert.equal(res.kind, 'friends')
   assert.equal(res.friends.length, 3)
+  assert.equal(res.groups.length, 0, 'kind=friends 不应下发群')
   const byId = Object.fromEntries(res.friends.map((f) => [f.id, f]))
 
   assert.equal(byId['111222'].resolved, false)
-  // 没昵称时用 wxid/微信号当展示名，避免只剩裸数字 ID
   assert.equal(byId['111222'].name, 'wxid_raw')
   assert.equal(byId['111222'].wxid, 'wxid_raw')
 
@@ -81,9 +83,16 @@ test('/permissions/contacts：未解析好友标记 resolved=false，已解析�
   assert.equal(byId['555666'].name, 'Alice')
   assert.equal(res.friends[0].resolved, true, '已解析好友应排在未解析前面')
 
-  assert.equal(res.groups[0].resolved, false)
-  assert.equal(res.groups[1].resolved, true)
-  assert.equal(res.groups[1].name, '研发群')
+  const groups = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'groups',
+  })
+  assert.equal(groups.ok, true)
+  assert.equal(groups.friends.length, 0)
+  assert.equal(groups.groups[0].resolved, false)
+  assert.equal(groups.groups[1].resolved, true)
+  assert.equal(groups.groups[1].name, '研发群')
 })
 
 test('/permissions/friends：与 contacts 共享归一化逻辑，返回 resolved/wxid/alias', async () => {
@@ -133,7 +142,11 @@ test('/permissions/contacts：过滤助手号/公众号/银行客服，不当事
     ],
     getGuildList: async () => [],
   })
-  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  const res = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'friends',
+  })
   assert.equal(res.ok, true)
   assert.deepEqual(
     res.friends.map((f) => f.wxid || f.id),
@@ -158,7 +171,11 @@ test('/permissions/contacts：缺昵称时不点查 getUser，交给适配器通
     },
     getGuildList: async () => [],
   })
-  const res = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  const res = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'friends',
+  })
   assert.equal(res.ok, true)
   assert.equal(res.friends[0].id, '20', '已有昵称的应排在前面')
   assert.equal(res.friends.find((f) => f.id === '10')?.resolved, false)
@@ -166,8 +183,9 @@ test('/permissions/contacts：缺昵称时不点查 getUser，交给适配器通
   assert.equal(looked, 0, '面板不应再 getUser 补名')
 })
 
-test('/permissions/contacts：limit/offset 从缓存分页，不重复 getFriendList', async () => {
+test('/permissions/contacts：默认分页，limit/offset 从缓存切片', async () => {
   let friendCalls = 0
+  let guildCalls = 0
   const call = createHarness({
     id: 'bot1',
     platform: 'onebot',
@@ -182,11 +200,15 @@ test('/permissions/contacts：limit/offset 从缓存分页，不重复 getFriend
         { id: '4', name: '阿四', nick: '阿四', raw: { nickname: '阿四' } },
       ]
     },
-    getGuildList: async () => [],
+    getGuildList: async () => {
+      guildCalls += 1
+      return [{ id: 'g1', name: '群', raw: { group_id: 'g1', group_name: '群' } }]
+    },
   })
   const page1 = await call('/permissions/contacts', {
     platform: 'onebot',
     botId: 'bot1',
+    kind: 'friends',
     offset: 0,
     limit: 2,
   })
@@ -194,18 +216,32 @@ test('/permissions/contacts：limit/offset 从缓存分页，不重复 getFriend
   assert.equal(page1.friends.length, 2)
   assert.equal(page1.friendsTotal, 4)
   assert.equal(page1.moreFriends, true)
+  assert.equal(page1.groups.length, 0)
+  assert.equal(guildCalls, 0, '拉好友时不应打群列表')
+
   const page2 = await call('/permissions/contacts', {
     platform: 'onebot',
     botId: 'bot1',
+    kind: 'friends',
     offset: 2,
     limit: 2,
   })
   assert.equal(page2.friends.length, 2)
   assert.equal(page2.moreFriends, false)
-  assert.equal(friendCalls, 1, '分页应只打一次适配器，后续读服务端缓存')
+  assert.equal(friendCalls, 1, '分页应只打一次适配器')
+
+  const bare = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'friends',
+  })
+  assert.equal(bare.friends.length, 4, '默认 limit=40，少于一页则全返回')
+  assert.ok(bare.friends.length <= 40)
+
   const search = await call('/permissions/contacts', {
     platform: 'onebot',
     botId: 'bot1',
+    kind: 'friends',
     q: '阿三',
     limit: 10,
   })
@@ -214,7 +250,7 @@ test('/permissions/contacts：limit/offset 从缓存分页，不重复 getFriend
   assert.equal(friendCalls, 1)
 })
 
-test('/permissions/contacts：短时间内重复请求应命中服务端缓存，不重复打适配器', async () => {
+test('/permissions/contacts：kind=groups 只拉群，不打好友表', async () => {
   let friendCalls = 0
   let guildCalls = 0
   const call = createHarness({
@@ -224,20 +260,23 @@ test('/permissions/contacts：短时间内重复请求应命中服务端缓存�
     status: 'online',
     getFriendList: async () => {
       friendCalls += 1
-      return [{ id: '1', name: 'A', nick: 'A', raw: { user_id: 1, nickname: 'A' } }]
+      return [{ id: '1', name: 'A', nick: 'A', raw: { nickname: 'A' } }]
     },
     getGuildList: async () => {
       guildCalls += 1
       return [{ id: 'g1', name: '群', raw: { group_id: 'g1', group_name: '群' } }]
     },
   })
-  const first = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
-  const second = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
-  assert.equal(first.ok, true)
-  assert.equal(second.ok, true)
-  assert.equal(friendCalls, 1)
+  const res = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'groups',
+  })
+  assert.equal(res.ok, true)
+  assert.equal(res.groups.length, 1)
+  assert.equal(res.friends.length, 0)
+  assert.equal(friendCalls, 0)
   assert.equal(guildCalls, 1)
-  assert.equal(second.friends[0].name, 'A')
 })
 
 test('/permissions/friends 与 /contacts 共用好友表缓存，不重复 getFriendList', async () => {
@@ -254,7 +293,11 @@ test('/permissions/friends 与 /contacts 共用好友表缓存，不重复 getFr
     getGuildList: async () => [],
   })
   const friends = await call('/permissions/friends', { platform: 'onebot', botId: 'bot1' })
-  const contacts = await call('/permissions/contacts', { platform: 'onebot', botId: 'bot1' })
+  const contacts = await call('/permissions/contacts', {
+    platform: 'onebot',
+    botId: 'bot1',
+    kind: 'friends',
+  })
   assert.equal(friends.ok, true)
   assert.equal(contacts.ok, true)
   assert.equal(friendCalls, 1, '私聊页与通讯录应共享一次好友拉取')

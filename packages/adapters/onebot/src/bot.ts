@@ -259,10 +259,9 @@ export class OneBotBot extends Bot {
   }
 
   async getFriendList(): Promise<User[]> {
-    // wxbot：resolve>0 会当场补缺名（一次 1~2 个），面板打开白名单会被拖成「正在读取好友」。
-    // 通讯录已有缓存时（wxbot「已缓存名字」）直接 resolve:0 吃缓存即可；
-    // 缺名交给 wxbot 后台 filler /「补一批名字」，不要在每次拉表时同步补。
-    const list = await this.callApi('get_friend_list', { resolve: 0 })
+    // 不传 resolve：只读 wxbot 通讯录缓存。传 resolve（含 0）仍可能触发慢路径。
+    // 缺名交给 wxbot 后台 filler /「补一批名字」。
+    const list = await this.callApi('get_friend_list')
     return (Array.isArray(list) ? list : []).map((item) => ({
       id: String(item?.user_id ?? ''),
       name: contactPrimaryName(item, String(item?.user_id ?? '')),

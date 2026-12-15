@@ -22,19 +22,31 @@ function useGroupCatalog(st) {
       const byId = new Map<string, { id: string; name: string; resolved: boolean }>()
       for (const row of online) {
         try {
-          const r = await get(
-            '/permissions/contacts?' +
-              new URLSearchParams({ platform: row.platform, botId: row.id }),
-          )
-          if (!r?.ok) continue
-          for (const g of r.groups || []) {
-            const gid = String(g.id)
-            const resolved = g.resolved !== false && Boolean(g.name) && String(g.name) !== gid
-            if (resolved) next[gid] = String(g.name)
-            const existing = byId.get(gid)
-            if (!existing || (!existing.resolved && resolved)) {
-              byId.set(gid, { id: gid, name: resolved ? String(g.name) : gid, resolved })
+          let offset = 0
+          for (;;) {
+            const r = await get(
+              '/permissions/contacts?' +
+                new URLSearchParams({
+                  platform: row.platform,
+                  botId: row.id,
+                  kind: 'groups',
+                  offset: String(offset),
+                  limit: '100',
+                }),
+            )
+            if (!r?.ok) break
+            const groups = r.groups || []
+            for (const g of groups) {
+              const gid = String(g.id)
+              const resolved = g.resolved !== false && Boolean(g.name) && String(g.name) !== gid
+              if (resolved) next[gid] = String(g.name)
+              const existing = byId.get(gid)
+              if (!existing || (!existing.resolved && resolved)) {
+                byId.set(gid, { id: gid, name: resolved ? String(g.name) : gid, resolved })
+              }
             }
+            if (!r.moreGroups || !groups.length) break
+            offset += groups.length
           }
         } catch {
           // 单个机器人失败不影响其它

@@ -7,17 +7,21 @@ const source = readFileSync(
   new URL('../../client/tabs/access/InboundAccess.tsx', import.meta.url),
   'utf8',
 )
+const cache = readFileSync(
+  new URL('../../client/tabs/access/contacts-cache.ts', import.meta.url),
+  'utf8',
+)
 
-test('白名单 UI：从 /permissions/contacts 读取好友与群', () => {
-  assert.match(source, /\/permissions\/contacts/, '应调用联系人接口')
-  assert.match(source, /loadContacts/, '选择机器人后应主动加载联系人')
-  assert.match(source, /getCached/, '通讯录应走前端短缓存，避免反复整表往返')
-  assert.match(source, /contactsMemo/, '同会话内应复用已拉过的通讯录')
-  assert.match(source, /CONTACTS_TTL_MS/, '通讯录会话缓存要有过期时间')
+test('白名单 UI：分页读 /permissions/contacts，按 kind 只拉好友或群', () => {
+  assert.match(source, /loadContactPage/, '选择机器人后应分页加载联系人')
+  assert.match(source, /kind:\s*wantsFriends \? 'friends' : 'groups'|ContactKind/, '应按名单类型选 kind')
+  assert.match(cache, /kind/, '缓存层必须带 kind')
+  assert.match(cache, /limit/, '必须带 limit')
+  assert.doesNotMatch(cache, /loadContactsProgressive|整表再走/, '不要再后台整表补齐')
+  assert.match(cache, /\/permissions\/contacts\?/, '应调用联系人接口')
 })
 
 test('白名单 UI：目标选择是可搜索下拉（不是原生 datalist）', () => {
-  // datalist 在自定义 UI 里不渲染成下拉，用户只能盲填 ID
   assert.doesNotMatch(source, /<datalist/, '不要用原生 datalist')
   assert.match(source, /customOption/, '下拉要支持直接输入 ID')
   assert.doesNotMatch(source, /已选：/, '选中态由 Select 自身展示，不要再叠一行「已选」')
@@ -57,14 +61,11 @@ test('白名单展示：备注 > 昵称 > 微信号 > wxid，不把 wxid 当主�
 
 test('白名单 UI：机器人下拉改用可搜索的 Select', () => {
   assert.match(source, /<Select/, '应使用统一的下拉组件')
-  // 机器人下拉不再用原生 select（长名字会被截断）；
-  // 配置范围那个短列表保留原生 select 无所谓。
   assert.doesNotMatch(source, /<option value="">所有账号<\/option>/, '机器人下拉不再用原生 option')
   assert.match(source, /所有账号（不限机器人）/, '空选项要说明含义')
 })
 
 test('白名单 UI：自定义 Select 不能包在 label 里', () => {
-  // label 会把选项点击再激活一次触发器，菜单关了又开
   assert.doesNotMatch(
     source,
     /<label>\s*(?:\{[^}]+\}|机器人)/,
