@@ -27,8 +27,10 @@ export function resolveSandboxFrameSrc(
     const onLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(consoleOrigin.hostname)
     if (onLoopback) src.hostname = 'sandbox.localhost'
     else {
+      // 必须显式清掉原 127.0.0.1:固定端口，否则 host 赋值会留下 :8091
       src.protocol = consoleOrigin.protocol
-      src.host = consoleOrigin.host
+      src.hostname = consoleOrigin.hostname
+      src.port = consoleOrigin.port
       src.pathname = '/sandbox'
       src.search = ''
     }
