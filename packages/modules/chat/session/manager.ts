@@ -23,6 +23,10 @@ import { presetFor, levelFor } from '../../../../src/chat/policy/rules/access.ts
 import { SESSION_BACKOFF } from '../../../../src/chat/session-backoff.ts'
 import { createSessionModels } from './models.ts'
 import {
+  botSessionLabel,
+  dirtyOwnerSessionTitle,
+  ownerAccountForTitle,
+  ownerSessionTitle,
   preferSessionPeerLabel,
   privateSessionTitleScore,
   sessionPeerLabel,
@@ -90,7 +94,8 @@ export function createSessionManager({
   }
 
   function titleFor(chat) {
-    const { platform } = accountFor(chat)
+    const account = accountFor(chat)
+    const { platform } = account
     const owner = getConfig().ownerName || '主人'
 
     const who =
@@ -104,9 +109,18 @@ export function createSessionManager({
     }
     if (chat.kind === 'group')
       return `${platform} 群 · ${who}${groupNames.get(chat.groupId) || chat.groupId}`
-    return isOwnerRoom(getConfig(), chat.chatId)
-      ? `${platform} · ${who}${owner}私聊`
-      : `${platform} 私聊 · ${who}${sessionPeerLabel(chat)}`
+    if (isOwnerRoom(getConfig(), chat.chatId)) {
+      const bot = resolveBot(account.botId, account.platform)
+      const uid = String(chat.userId || userOf(chat.chatId) || '')
+      return ownerSessionTitle({
+        platform,
+        ownerName: owner,
+        personaPrefix: who,
+        botLabel: botSessionLabel(bot ? { ...bot, selfId: account.selfId || bot.selfId } : null),
+        ownerAccount: ownerAccountForTitle(chat, uid),
+      })
+    }
+    return `${platform} 私聊 · ${who}${sessionPeerLabel(chat)}`
   }
 
   function presetForChat(chat, level) {
@@ -409,12 +423,17 @@ export function createSessionManager({
       const debugSuffix = cfg.debug ? '（调试）' : ''
       // 名称/可搜微信号后来才补齐，或清掉「名 · wxid_」脏后缀时，刷新侧栏标题
       const uid = String(chat.userId || '')
+      const prevBare = prevTitle.replace(/（调试）$/, '')
+      const ownerRoom = isOwnerRoom(cfg, chat.chatId)
       const shouldRefreshTitle =
         Boolean(nextTitle) &&
         (!prevTitle ||
           (chat.kind === 'private' &&
-            prevTitle.replace(/（调试）$/, '') !== nextTitle &&
-            privateSessionTitleScore(nextTitle, uid) > privateSessionTitleScore(prevTitle, uid)))
+            prevBare !== nextTitle &&
+            (ownerRoom
+              ? dirtyOwnerSessionTitle(prevTitle) ||
+                privateSessionTitleScore(nextTitle, uid) >= privateSessionTitleScore(prevTitle, uid)
+              : privateSessionTitleScore(nextTitle, uid) > privateSessionTitleScore(prevTitle, uid))))
       const title = shouldRefreshTitle
         ? nextTitle + debugSuffix
         : prevTitle || nextTitle + debugSuffix
@@ -478,7 +497,8 @@ export function createSessionManager({
     ['live', 'debug'].some((mode) => sessionCreating.has(pnow() + '|' + chatId + ':' + mode))
 
   /**
-   * 扫 sessions.json 里已落盘的脏私聊标题：剥 wxid_、尽量用通讯录可搜微信号补齐。
+   * 扫 sessions.json 里已落盘的脏私聊标题：剥 wxid_、尽量用通讯录可搜微信号补齐；
+   * 主人私聊补上机器人账号，避免侧栏两段都叫「主人私聊」。
    * live / debug 两条会话分别带或不带「（调试）」，避免侧栏看起来像重复数据。
    */
   async function scrubStoredPrivateTitles() {
@@ -488,10 +508,11 @@ export function createSessionManager({
     const chats = mm.chats || {}
     let updated = 0
     for (const [chatId, rec] of Object.entries(chats) as [string, any][]) {
-      if (!isPrivateRoom(chatId) || isOwnerRoom(cfg, chatId)) continue
+      if (!isPrivateRoom(chatId)) continue
       const uid = userOf(chatId)
       const prevTitle = String(rec?.title || '')
       if (!prevTitle) continue
+      const ownerRoom = isOwnerRoom(cfg, chatId)
       const prevScore = privateSessionTitleScore(prevTitle, uid)
 
       let lookedUp = ''
@@ -503,14 +524,31 @@ export function createSessionManager({
         }
       }
       if (isDisposed?.()) return { updated }
-      const peer =
-        prevScore >= 3
-          ? preferSessionPeerLabel(prevTitle, uid, '')
-          : preferSessionPeerLabel(prevTitle, uid, lookedUp)
-      const platform = scopeOfRoom(chatId)?.platform || String(prevTitle).split(/\s+/)[0] || 'onebot'
+
+      const scope = scopeOfRoom(chatId)
+      const platform = scope?.platform || String(prevTitle).split(/\s+/)[0] || 'onebot'
       const who = personaDataDir(cfg, pnow()) === dataDir() ? '' : `${selfName(cfg)} · `
-      const nextBare = `${platform} 私聊 · ${who}${peer}`
-      if (prevScore < 3 && privateSessionTitleScore(nextBare, uid) < prevScore) continue
+      let nextBare = ''
+      if (ownerRoom) {
+        if (!dirtyOwnerSessionTitle(prevTitle) && !lookedUp) continue
+        const bot = scope ? resolveBot(scope.botId, scope.platform) : null
+        const selfId = String(bot?.selfId || '')
+        nextBare = ownerSessionTitle({
+          platform,
+          ownerName: cfg.ownerName || '主人',
+          personaPrefix: who,
+          botLabel: botSessionLabel(bot ? { ...bot, selfId } : null),
+          ownerAccount: ownerAccountForTitle({ nickname: lookedUp, userId: uid }, uid),
+        })
+        if (nextBare === prevTitle.replace(/（调试）$/, '')) continue
+      } else {
+        const peer =
+          prevScore >= 3
+            ? preferSessionPeerLabel(prevTitle, uid, '')
+            : preferSessionPeerLabel(prevTitle, uid, lookedUp)
+        nextBare = `${platform} 私聊 · ${who}${peer}`
+        if (prevScore < 3 && privateSessionTitleScore(nextBare, uid) < prevScore) continue
+      }
 
       const liveSid = String(rec.sessions?.live || '').trim()
       const debugSid = String(rec.sessions?.debug || '').trim()

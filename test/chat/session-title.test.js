@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  botSessionLabel,
+  dirtyOwnerSessionTitle,
   dirtyPrivateSessionTitle,
+  ownerAccountForTitle,
+  ownerSessionTitle,
   peerFromSessionTitle,
   preferSessionPeerLabel,
   privateSessionTitleScore,
@@ -62,6 +66,42 @@ test('preferSessionPeerLabel：旧脏标题可就地剥 wxid_，通讯录可补�
   assert.equal(
     preferSessionPeerLabel('onebot 私聊 · 温', '1', '温 · wen_real88'),
     '温 · wen_real88',
+  )
+})
+
+test('ownerSessionTitle：带上机器人与主人账号，多机器人可区分', () => {
+  assert.equal(
+    ownerSessionTitle({
+      platform: 'onebot',
+      botLabel: '观山海',
+      ownerAccount: 'wen_real88',
+    }),
+    'onebot · 观山海 · 主人私聊（wen_real88）',
+  )
+  assert.equal(
+    ownerSessionTitle({
+      platform: 'onebot',
+      personaPrefix: '小星 · ',
+      botLabel: 'Joker',
+      ownerAccount: '10000001',
+    }),
+    'onebot · 小星 · Joker · 主人私聊（10000001）',
+  )
+  assert.equal(dirtyOwnerSessionTitle('onebot · 主人私聊'), true)
+  assert.equal(dirtyOwnerSessionTitle('onebot · 观山海 · 主人私聊（wen_real88）'), false)
+  assert.equal(ownerAccountForTitle({ nickname: '温 · wen_real88', userId: '1' }, '1'), 'wen_real88')
+  assert.equal(ownerAccountForTitle({ userId: '787192042' }, '787192042'), '787192042')
+  assert.equal(
+    botSessionLabel({
+      id: 'adapter-onebot',
+      selfId: 'wxid_abc',
+      user: { nick: '观山海', account: 'gsh_bot' },
+    }),
+    '观山海',
+  )
+  assert.equal(
+    botSessionLabel({ id: 'adapter-onebot', selfId: '20000002', user: {} }),
+    '20000002',
   )
 })
 
