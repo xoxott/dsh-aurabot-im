@@ -379,6 +379,7 @@ export function createSessionManager({
       : ''
     let sid = remembered || ''
     let agent = null
+    let created = false
     if (sid) {
       try {
         agent = await resolveAgent(sid)
@@ -412,6 +413,7 @@ export function createSessionManager({
       sid = await createSession(chat, level, turnToken)
       assertActive()
       agent = await resolveAgent(sid)
+      created = true
     }
     assertMemoryCurrent?.()
 
@@ -478,7 +480,8 @@ export function createSessionManager({
     sessionPersona.set(sessionKey(sid), pnow())
     mount(agent, chat, level)
     sessionFailures.delete(chat.chatId)
-    return { agent, sessionId: sid, level }
+    // created=false：沿用 DSH 落盘 transcript，禁止再灌微信历史（否则白烧 token 且和微信对不上账）
+    return { agent, sessionId: sid, level, created }
   }
 
   const { targetModel, resolveTarget, keyOf, applyModel } = createSessionModels({

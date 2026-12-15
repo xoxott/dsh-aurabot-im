@@ -16,7 +16,6 @@ import {
 import { preserveReplyStickers } from '../../../../src/chat/policy/rules/sticker.ts'
 import { guardOutgoing } from '../../../../src/chat/inbound/hooks/guard.ts'
 import { replyMessageFrames } from '../../../../src/chat/reply/format/messages.ts'
-import { similarText } from '../turn/steps.ts'
 import { personaNow } from '../../../../src/persona/personas.ts'
 import { configForBot } from '../../../../src/core/config/bot-overrides.ts'
 import { failStore } from '../context/context.ts'
@@ -233,27 +232,6 @@ export function createDeliver(deps: DeliverDeps) {
     })
     if (r.silent) return silenceTurn(chatId)
     let items = r.items
-
-    const avoid = Array.isArray(opts.avoidTexts)
-      ? opts.avoidTexts.map((t) => String(t || '').trim()).filter(Boolean)
-      : []
-    if (opts.modelReply && avoid.length) {
-      const before = items.length
-      items = items.filter((it) => {
-        if (it.kind !== 'text' && it.kind !== 'voice') return true
-        const value = String(it.value || '')
-        return !avoid.some((prev) => similarText(prev, value) >= 0.92)
-      })
-      if (items.length < before) {
-        log.info(
-          `${chatId}：丢掉 ${before - items.length} 段与补看历史重复的话，避免把已发过的再发到微信`,
-        )
-      }
-      if (!items.length)
-        return opts.interim
-          ? { silent: true }
-          : silenceTurn(chatId, '回复与补看历史重复，没有新话可发')
-    }
 
     const interim = Boolean(opts.interim)
 

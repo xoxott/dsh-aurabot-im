@@ -69,13 +69,7 @@ export function createTurnSubmission({
 
   const historySeeded = new Set()
 
-  async function seedHistoryOnce(
-    sessionId,
-    chat,
-    content,
-    currentIds: Set<string>,
-    st?: { seededBotTexts?: string[] },
-  ) {
+  async function seedHistoryOnce(sessionId, chat, content, currentIds: Set<string>) {
     const key = sessionKey(sessionId)
     if (historySeeded.has(key)) return content
     historySeeded.add(key)
@@ -106,15 +100,7 @@ export function createTurnSubmission({
       })
       const lines = seeded.lines.slice(-count)
       if (!lines.length) return content
-      if (st && seeded.botTexts.length) {
-        st.seededBotTexts = [
-          ...new Set([...(st.seededBotTexts || []), ...seeded.botTexts.map((t) => String(t || ''))]),
-        ]
-          .map((t) => t.trim())
-          .filter(Boolean)
-          .slice(-80)
-      }
-      log.info(`${chat.chatId}：新会话，补看最近 ${lines.length} 条历史`)
+      log.info(`${chat.chatId}：冷启动补看最近 ${lines.length} 条微信历史（仅新建 DSH 会话时）`)
       const kind =
         tgt.kind === 'private' ? '私聊' : tgt.kind === 'channel' ? '频道' : '群'
       const block =
@@ -140,7 +126,7 @@ export function createTurnSubmission({
       if (chat.kind === 'private' && memoryResetAt(chat.userId) !== cutoff)
         throw new Error('私聊记忆已清理，取消旧轮次')
     }
-    const { agent, sessionId } = await agentFor(chat, turnToken, assertMemoryCurrent)
+    const { agent, sessionId, created } = await agentFor(chat, turnToken, assertMemoryCurrent)
     checkTurn(chat.chatId, turnToken)
     assertActive()
     opts.assertAuthorized?.()
@@ -253,7 +239,10 @@ export function createTurnSubmission({
       chat.chatId,
     )
     content = cleanContent(content)
-    content = await seedHistoryOnce(sessionId, chat, content, new Set(opts.quoteIds || []), st)
+    // 根账本是 DSH 落盘会话：恢复旧会话时绝不灌微信历史（白烧 token，还会和微信对不上）。
+    // 只有真正新建的空会话才冷启动补看一次。
+    if (created) content = await seedHistoryOnce(sessionId, chat, content, new Set(opts.quoteIds || []))
+    else historySeeded.add(key)
     const admitted = await admit(content)
     const hasRawGif = admitted.some((c) => c.type === 'image' && c.mediaType === 'image/gif')
     const turnNotes = (opts.turnNotes || []).filter((note) => {

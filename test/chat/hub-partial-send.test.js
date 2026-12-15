@@ -46,12 +46,17 @@ test('已开始发送的多气泡不被新消息整轮作废', () => {
   )
 })
 
-test('新会话补看历史要标明「你/对方」，避免把自己的话当成别人的', () => {
+test('恢复已落盘会话不再灌微信历史；只有新建空会话才冷启动补看', () => {
   const src = HUB()
-  assert.match(src, /identityNote\(/, '私聊补看也要带发言身份说明')
-  assert.match(src, /formatSeedHistory/, '补看要用不可投递格式，不能再用出站 <message>')
-  assert.match(src, /avoidTexts:\s*st\.seededBotTexts/, '投递时要丢掉与补看历史重复的气泡')
-  assert.match(src, /bot\.user\?\.account/, '补看要同时认 wxid/account')
+  assert.match(
+    src,
+    /return \{ agent, sessionId: sid, level, created \}/,
+    'agentFor 要返回 created，区分新建与恢复',
+  )
+  assert.match(src, /if \(created\) content = await seedHistoryOnce/, '只有新建会话才 seed')
+  assert.match(src, /else historySeeded\.add\(key\)/, '恢复会话只记账不灌历史')
+  assert.match(src, /formatSeedHistory/, '冷启动补看仍用不可投递格式')
+  assert.doesNotMatch(src, /avoidTexts/, '不再用投递期拦截当账本')
   assert.doesNotMatch(
     src,
     /flatHistory\(filterHistory\(chat\.chatId, previous\)/,
