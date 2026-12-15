@@ -3,21 +3,12 @@ import { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { get, post } from '../../core/api/api.ts'
 import { copy } from '../../core/ui/format.ts'
 import { Btn } from '../../core/ui/ui.ts'
+import {
+  formatOwnerDisplay,
+  ownerNameFromNote,
+} from '../../../src/core/config/owner-display.ts'
 
-/** 拥有者展示名：优先「昵称（微信号）」，有可读名时不再挂数字 ID。 */
-export function formatOwnerWho(
-  userId: string,
-  info?: { name?: string; account?: string } | string,
-) {
-  if (!info) return userId
-  if (typeof info === 'string') return info === userId ? userId : info
-  const name = String(info.name || '').trim()
-  const account = String(info.account || '').trim()
-  if (name && account && name !== account) return `${name}（${account}）`
-  if (name) return name
-  if (account) return account
-  return userId
-}
+export { formatOwnerDisplay as formatOwnerWho }
 
 function ownerRows(owners, row) {
   return (owners || []).filter(
@@ -25,6 +16,21 @@ function ownerRows(owners, row) {
       o.platform === row.platform &&
       (o.botId === row.id || (row.instance && o.botId === row.instance)),
   )
+}
+
+function hintFromOwner(o: {
+  userId: string
+  name?: string
+  account?: string
+  note?: string
+}) {
+  const name = String(o.name || '').trim() || ownerNameFromNote(o.note, o.userId)
+  const account = String(o.account || '').trim()
+  if (!name && !account) return undefined
+  return {
+    ...(name ? { name } : {}),
+    ...(account && account !== o.userId ? { account } : {}),
+  }
 }
 
 export function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = undefined }) {
@@ -39,12 +45,28 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
   const stale = (owners || []).filter((o) => o.platform === row.platform && !o.botId)
   const hasOwner = current.some((o) => (o.role ?? 5) === 5)
   const ownerKey = current
-    .map((o) => o.userId)
-    .filter(Boolean)
+    .map((o) => [o.userId, o.name, o.account, o.note].join(':'))
     .join(',')
   useEffect(() => {
     onBoundChange?.(hasOwner)
   }, [hasOwner])
+  // 接口已带 name/note 时立刻写入，避免先闪数字 ID
+  useEffect(() => {
+    const seeded: Record<string, { name?: string; account?: string }> = {}
+    for (const o of current) {
+      const hint = hintFromOwner(o)
+      if (hint) seeded[o.userId] = hint
+    }
+    if (!Object.keys(seeded).length) return
+    setLabels((prev) => {
+      const next = { ...prev }
+      for (const [id, hint] of Object.entries(seeded)) {
+        // 已有通讯录解析结果优先；缺口用 note/接口字段补上，避免先闪数字 ID
+        next[id] = { ...hint, ...next[id] }
+      }
+      return next
+    })
+  }, [ownerKey])
   useEffect(() => {
     const ids = current.map((o) => o.userId).filter(Boolean)
     const scopeBotId = row?.instance || row?.id
@@ -154,7 +176,7 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
             <small key={o.userId}>
               {(o.role === 4 ? '管理员' : '拥有者') +
                 ' · ' +
-                formatOwnerWho(o.userId, labels[o.userId])}
+                formatOwnerDisplay(o.userId, labels[o.userId] || hintFromOwner(o))}
             </small>
           ))}
         </span>

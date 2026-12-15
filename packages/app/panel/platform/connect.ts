@@ -19,6 +19,12 @@ import {
   publicPluginSettings,
 } from '../../../../src/core/config/plugin-settings.ts'
 import { INSTANCE_RE, instanceKey } from '../../../../src/core/module/loader.ts'
+import {
+  enrichOwnersLive,
+  enrichOwnersSync,
+} from '../../../../src/core/config/owner-display.ts'
+import { normalizeContactUser } from '../system/contact-fields.ts'
+import type { createIdentityDirectory } from '../../../../src/core/store/identity.ts'
 type Data = Record<string, unknown>
 interface Options {
   biliScans?: ScanSessions
@@ -29,6 +35,7 @@ interface Options {
   mods: ReturnType<typeof createModules>
   adapterRegistry: AdapterRegistry
   botProfiles?: BotProfiles
+  directory?: ReturnType<typeof createIdentityDirectory>
   getConfig: () => AurabotConfig
   setConfig: (next: AurabotConfig) => unknown
   onReloadError: (error: Error) => void
@@ -43,6 +50,7 @@ export function registerConnectionRoutes({
   mods,
   adapterRegistry,
   botProfiles,
+  directory,
   getConfig,
   setConfig,
   onReloadError,
@@ -191,13 +199,19 @@ export function registerConnectionRoutes({
       }
       return fail('无效的扫码操作')
     })
-  http.route('/panel/adapters', () => {
+  http.route('/panel/adapters', async () => {
     const cfg = getConfig()
     const installed = mods.adapterCatalog.list()
     const forms = publicPluginSettings(cfg.ext, new Map(installed.map((d) => [d.id, d.fields])))
+    const seeded = enrichOwnersSync(cfg.owners || [], directory)
+    const owners = await enrichOwnersLive(
+      seeded,
+      { get: (id, platform) => adapterRegistry.get(id, platform) as any },
+      (user) => normalizeContactUser(user as never),
+    )
     return {
       ok: true,
-      owners: cfg.owners,
+      owners,
       adapters: installed.map(({ validate, normalize, ...d }) => ({
         ...d,
         enabled: cfg.modules[d.id]?.enabled === true,

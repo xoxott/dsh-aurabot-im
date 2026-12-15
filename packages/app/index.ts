@@ -641,6 +641,7 @@ export function apply(ctx) {
     mods,
     adapterRegistry,
     botProfiles,
+    directory,
     getConfig,
     setConfig,
     qqScans,

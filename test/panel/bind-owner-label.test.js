@@ -3,18 +3,39 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import {
+  enrichOwnersSync,
+  formatOwnerDisplay,
+  ownerNameFromNote,
+} from '../../src/core/config/owner-display.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const source = readFileSync(join(root, 'client/tabs/bots/BindOwner.tsx'), 'utf8')
 
-test('主人标签：有昵称/微信号时不再挂数字 ID，未上线会重试解析', () => {
-  assert.match(source, /formatOwnerWho/, '拥有者展示应走统一格式化')
-  assert.match(source, /\$\{name\}（\$\{account\}）/, '昵称+微信号用括号，不叠三层')
-  assert.match(source, /tries >= 15/, '名字未解析时应自动重试，不必切页')
-  assert.match(source, /row\.instance && o\.botId === row\.instance/, '应按实例匹配主人')
-  assert.doesNotMatch(
-    source,
-    /labels\[o\.userId\].*\$\{o\.userId\}/,
-    '有可读名时不要再拼数字 ID',
+test('主人标签：note/目录首屏可读，不再先闪数字 ID', () => {
+  assert.equal(ownerNameFromNote('南城（主人）', '260881537'), '南城')
+  assert.equal(formatOwnerDisplay('260881537', { name: '南城', account: 'toolate_blank' }), '南城（toolate_blank）')
+  assert.deepEqual(
+    enrichOwnersSync([
+      {
+        platform: 'onebot',
+        botId: 'adapter-onebot',
+        userId: '260881537',
+        role: 5,
+        note: '南城（主人）',
+      },
+    ]),
+    [
+      {
+        platform: 'onebot',
+        botId: 'adapter-onebot',
+        userId: '260881537',
+        role: 5,
+        note: '南城（主人）',
+        name: '南城',
+      },
+    ],
   )
+  assert.match(source, /hintFromOwner/, '面板应立刻用 note/name，不必切页等 names')
+  assert.match(source, /owner-display/, '应复用统一展示逻辑')
 })
