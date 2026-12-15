@@ -63,6 +63,25 @@ test('朋友私聊：没有档案时至少写成「私聊 id」', () => {
   assert.equal(label, '私聊 3336893712')
 })
 
+test('朋友私聊：档案名是「昵称 · 微信号」时拆开，不当整段当名字', () => {
+  const label = chatLabelForLog('private:3045570684#onebot/adapter-onebot', {
+    getConfig: ownerCfg,
+    load: () => ({
+      profiles: { '3045570684': { name: '绵绵. · Azure_g1413' } },
+    }),
+  })
+  assert.equal(label, '绵绵.（Azure_g1413）私聊')
+})
+
+test('朋友私聊：侧栏标题昵称串也能补上名字', () => {
+  const label = chatLabelForLog('private:54252195#onebot/adapter-onebot', {
+    getConfig: ownerCfg,
+    nickname: '财神爷的小宝贝 · SXX868898',
+    load: () => ({}),
+  })
+  assert.equal(label, '财神爷的小宝贝（SXX868898）私聊')
+})
+
 test('朋友私聊：没有名字时微信号优先于微信 id，再才是数字 id', () => {
   assert.equal(
     coreLabel('private:3336893712#onebot/adapter-onebot', { alias: 'SXX868898' }),

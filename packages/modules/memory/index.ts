@@ -29,8 +29,9 @@ import { openBotMemories } from './engine/store/store.ts'
 import { mkdirSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join, resolve as resolvePath } from 'node:path'
-import { dataDir } from '../../../src/core/store/index.ts'
-import { personaScope, personaNow } from '../../../src/persona/personas.ts'
+import { dataDir, readJson } from '../../../src/core/store/index.ts'
+import { personaDataDir, personaScope, personaNow } from '../../../src/persona/personas.ts'
+import { peerFromSessionTitle } from '../../chat/session/title.ts'
 import { defineTool, str } from '../../../src/tools/index.ts'
 
 type SetupOptions = Partial<Record<'fetchImpl' | 'registerNativePreview', any>>
@@ -745,12 +746,37 @@ export async function apply(ctx, config) {
     const profiles = new Map(
       (targetMemory.profiles?.() || []).map((p: { qq?: string }) => [String(p.qq || ''), p]),
     )
+    const insightNames = Object.fromEntries(
+      (targetMemory.insights?.() || []).map((x: { key?: string; name?: string }) => [
+        String(x.key || ''),
+        String(x.name || ''),
+      ]),
+    )
+    // 与 hub.labelChat 同源：侧栏标题里已有「备注/昵称 · 微信号」，getUser 常失败时靠它
+    const sessionPeers = (() => {
+      try {
+        const cfg = getConfig()
+        const file = personaDataDir(cfg, personaNow(cfg), 'sessions.json')
+        const map = readJson(file, () => ({ chats: {} as Record<string, { title?: string }> }))
+        const out = new Map<string, string>()
+        for (const [chatId, rec] of Object.entries(map.chats || {})) {
+          const peer = peerFromSessionTitle(String(rec?.title || ''))
+          if (peer) out.set(chatId, peer)
+        }
+        return out
+      } catch {
+        return new Map<string, string>()
+      }
+    })()
     const resolved = resolveBotRef(ref)
     const bot =
       resolved?.platform && resolved?.botId
         ? ctx.bots?.get?.(resolved.botId, resolved.platform)
         : undefined
-    const contactCache = new Map<string, { name: string; alias: string; wxid: string; nickname: string }>()
+    const contactCache = new Map<
+      string,
+      { name: string; alias: string; wxid: string; nickname: string }
+    >()
     const lookupContact = async (userId: string) => {
       const id = String(userId || '').trim()
       if (!id) return null
@@ -784,33 +810,42 @@ export async function apply(ctx, config) {
         return null
       }
     }
+    const stillBare = (label: string, userId: string) => {
+      const text = String(label || '').trim()
+      const id = String(userId || '').trim()
+      if (!text || !id) return true
+      if (text === `私聊 ${id}` || text === `${id}私聊`) return true
+      // 「3336893712私聊」这类把数字当名字的也算裸
+      if (text === `${id}私聊` || text.startsWith(`${id}（`)) return true
+      return false
+    }
     const list = []
     for (const row of slice) {
       const where = String(row?.where || '')
       const room = roomOf(where)
+      const sessionNick = sessionPeers.get(where) || ''
       let whereLabel = chatLabelForLog(where, {
         getConfig,
+        nickname: sessionNick,
         load: () => ({
           profiles: Object.fromEntries(profiles),
-          insightNames: Object.fromEntries(
-            (targetMemory.insights?.() || []).map((x: { key?: string; name?: string }) => [
-              String(x.key || ''),
-              String(x.name || ''),
-            ]),
-          ),
+          insightNames,
         }),
       })
-      // 只有整段还是裸数字时才点查；已有「名字（id）」的不要再打 getUser
-      const barePrivate = room?.kind === 'private' && whereLabel === `私聊 ${room.id}`
-      if (barePrivate && room?.id) {
+      if (room?.kind === 'private' && room.id && stillBare(whereLabel, room.id)) {
         const contact = await lookupContact(room.id)
-        if (contact) {
+        if (contact && (contact.name || contact.alias || contact.wxid)) {
           whereLabel = formatChatLabel(where, {
             getConfig,
             name: contact.name,
             alias: contact.alias,
             wxid: contact.wxid,
-            nickname: contact.nickname,
+            nickname: contact.nickname || sessionNick,
+          })
+        } else if (sessionNick) {
+          whereLabel = formatChatLabel(where, {
+            getConfig,
+            nickname: sessionNick,
           })
         }
       }

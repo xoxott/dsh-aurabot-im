@@ -1,4 +1,8 @@
-import { chatLabelForLog as formatChatLabel } from '../../../../src/core/bot/chat-label.ts'
+import {
+  chatLabelForLog as formatChatLabel,
+  peerFromNickname,
+  searchableWechatId,
+} from '../../../../src/core/bot/chat-label.ts'
 import { roomOf } from '../../../../src/core/bot/room.ts'
 
 type LabelOptions = {
@@ -18,15 +22,23 @@ export function chatLabelForLog(chatId: unknown, opts: LabelOptions = {}): strin
   const state = typeof opts.load === 'function' ? opts.load() || {} : {}
   const nick = String(opts.nickname || state.insightNames?.[raw] || '').trim()
   const room = roomOf(raw)
-  const profile = room ? (state.profiles || {})[room.id] || {} : {}
-  const groupName = room ? String(opts.hub?.groupNames?.get?.(room.id) || '').trim() : ''
+  const id = room?.id || ''
+  const profile = room ? (state.profiles || {})[id] || {} : {}
+  const groupName = room ? String(opts.hub?.groupNames?.get?.(id) || '').trim() : ''
+  const rawName = String(profile.name || '').trim()
+  const rawAlias = String(profile.alias || '').trim()
+  // 仅当档案名已是「昵称 · 微信号」时拆开；纯英文昵称不能被当成微信号
+  const split = rawName.includes(' · ') ? peerFromNickname(rawName, id) : null
+  const name =
+    (split?.name || '') ||
+    (rawName && rawName !== id && !/^\d+$/.test(rawName) ? rawName : '')
+  const alias = searchableWechatId(rawAlias) || split?.account || rawAlias
 
   return formatChatLabel(raw, {
     getConfig: opts.getConfig,
     nickname: nick,
-    name: String(profile.name || '').trim(),
-    // 档案 alias = 适配器写入的可搜微信号；wxid_* 在 format 里单独回落
-    alias: String(profile.alias || '').trim(),
+    name,
+    alias,
     wxid: String(profile.wxid || '').trim(),
     groupName,
   })
