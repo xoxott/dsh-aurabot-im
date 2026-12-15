@@ -745,9 +745,10 @@ export async function apply(ctx, config) {
     const profiles = new Map(
       (targetMemory.profiles?.() || []).map((p: { qq?: string }) => [String(p.qq || ''), p]),
     )
+    const resolved = resolveBotRef(ref)
     const bot =
-      ref?.platform && ref?.botId
-        ? ctx.bots?.get?.(ref.botId, ref.platform)
+      resolved?.platform && resolved?.botId
+        ? ctx.bots?.get?.(resolved.botId, resolved.platform)
         : undefined
     const contactCache = new Map<string, { name: string; alias: string; wxid: string; nickname: string }>()
     const lookupContact = async (userId: string) => {
