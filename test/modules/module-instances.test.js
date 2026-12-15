@@ -235,6 +235,8 @@ test('内置适配器与独立包共用异步启动、实例配置及卸载', as
   assert.deepEqual(cfg.ext.transport.instances, [])
   assert.deepEqual(cfg.owners, [])
   assert.deepEqual(stopped.sort(), ['transport', 'transport@other'])
+  // 配置已空但仍有残留连接时，删除应幂等成功，而不是卡在「实例已移除」
+  assert.equal((await remove('transport@other')).ok, true)
 })
 
 test('添加机器人保存账号与人格，私聊验证后再绑定主人，相同请求与删除均按实例隔离', async (t) => {

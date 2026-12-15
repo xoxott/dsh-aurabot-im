@@ -232,8 +232,13 @@ export function registerConnectionRoutes({
     const cfg = getConfig()
     const old = record(cfg.ext[id])
     const rows = Array.isArray(old.instances) ? old.instances.map(record) : []
-    if (suffix && !rows.some((row) => row.id === suffix)) return fail('实例已移除')
-    if (!suffix && cfg.modules[id]?.baseDisabled) return fail('实例已移除')
+    const listed = suffix
+      ? rows.some((row) => row.id === suffix)
+      : !cfg.modules[id]?.baseDisabled
+    const tracked = cfg.modules[id]?.instanceBotIds?.includes(instance) === true
+    const live = connections().some((row) => row.instance === instance)
+    // 已彻底清掉时直接成功；配置已清但仍有连接/名单残留时继续走清理，避免删不掉
+    if (!listed && !tracked && !live) return { ok: true }
     const remaining = suffix
       ? rows.filter((row) => row.id !== suffix)
       : rows.map((row) => ({
