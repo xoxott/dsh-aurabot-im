@@ -1,5 +1,5 @@
 import React from '../../core/ui/react.ts'
-import { isLocalSandboxPage, pluginPageUrl } from '../../core/ui/page-url.ts'
+import { isLocalSandboxPage, pluginPageUrl, resolveSandboxFrameSrc } from '../../core/ui/page-url.ts'
 import { useEffect, useRef, useMemo } from '../../core/ui/react.ts'
 import { resolvedKey, type Appearance } from './theme-state.ts'
 import { themes, tokens } from '../../../src/core/config/themes.ts'
@@ -21,13 +21,9 @@ export function PluginPageFrame({
   const params = { scheme: appearance.scheme, mode, accent: appearance.accent }
   const sandboxPage = isLocalSandboxPage(page)
   const url = useMemo(() => {
-    const value = pluginPageUrl(page.url)
-    const src = new URL(value)
-    if (sandboxPage) {
-      if (src.hostname === '127.0.0.1' || src.hostname === 'localhost')
-        src.hostname = 'sandbox.localhost'
-      src.hash = new URLSearchParams(params).toString()
-    } else for (const [k, v] of Object.entries(params)) src.searchParams.set(k, v)
+    if (sandboxPage) return resolveSandboxFrameSrc(page.url, location.href, params)
+    const src = new URL(pluginPageUrl(page.url))
+    for (const [k, v] of Object.entries(params)) src.searchParams.set(k, v)
     return src
   }, [page.url, sandboxPage])
   const send = () => {
