@@ -27,21 +27,30 @@ export function registerPermissionRoutes({
     string,
     { at: number; ttl: number; payload: Record<string, unknown> }
   >()
+  const contactListInflight = new Map<string, Promise<Record<string, unknown>>>()
   const cachedContactList = async (
     key: string,
     build: () => Promise<Record<string, unknown> & { ttl?: number }>,
   ) => {
     const hit = contactListCache.get(key)
     if (hit && Date.now() - hit.at < hit.ttl) return hit.payload
-    const payload = await build()
-    if (payload?.ok) {
-      contactListCache.set(key, {
-        at: Date.now(),
-        ttl: Number(payload.ttl) > 0 ? Number(payload.ttl) : CONTACT_LIST_TTL_MS,
-        payload,
-      })
-    }
-    return payload
+    const pending = contactListInflight.get(key)
+    if (pending) return pending
+    const work = (async () => {
+      const payload = await build()
+      if (payload?.ok) {
+        contactListCache.set(key, {
+          at: Date.now(),
+          ttl: Number(payload.ttl) > 0 ? Number(payload.ttl) : CONTACT_LIST_TTL_MS,
+          payload,
+        })
+      }
+      return payload
+    })().finally(() => {
+      contactListInflight.delete(key)
+    })
+    contactListInflight.set(key, work)
+    return work
   }
   const friendListKey = (bot: { platform: string; id: string }) =>
     'friend-list:' + bot.platform + ':' + bot.id

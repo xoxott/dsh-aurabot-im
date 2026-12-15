@@ -33,6 +33,10 @@ export function ContactPicker<T>({
   disabled = false,
   emptyLabel,
   clearable = false,
+  remoteFilter = false,
+  hasMoreRemote = false,
+  onLoadMore,
+  onQueryChange,
 }: {
   value: T
   options: Choice<T>[]
@@ -46,6 +50,10 @@ export function ContactPicker<T>({
   emptyLabel?: string
   /** 已选时可一键清空（触发器 ×，抽屉顶部也有清空项） */
   clearable?: boolean
+  remoteFilter?: boolean
+  hasMoreRemote?: boolean
+  onLoadMore?: () => void
+  onQueryChange?: (query: string) => void
 }) {
   const [mobile, setMobile] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width:640px)').matches,
@@ -84,10 +92,14 @@ export function ContactPicker<T>({
   }, [query, open])
 
   useEffect(() => {
+    onQueryChange?.(query)
+  }, [query])
+
+  useEffect(() => {
     const node = sheet.current as HTMLDialogElement | null
     if (!open || !mobile || !node) return
     if (!node.open) node.showModal()
-    queueMicrotask(() => search.current?.focus({ preventScroll: true }))
+    voidMicrotask(() => search.current?.focus({ preventScroll: true }))
     onOpen?.()
     return () => {
       if (node.open) node.close()
@@ -113,6 +125,10 @@ export function ContactPicker<T>({
           customOption={customOption}
           disabled={disabled}
           emptyLabel={emptyLabel}
+          remoteFilter={remoteFilter}
+          hasMoreRemote={hasMoreRemote}
+          onLoadMore={onLoadMore}
+          onQueryChange={onQueryChange}
         />
         {clearable && picked ? (
           <button
@@ -134,14 +150,16 @@ export function ContactPicker<T>({
     [option.label, option.optionLabel, option.value, option.desc, option.group].some(
       (text) => text != null && String(text).toLocaleLowerCase().includes(term),
     )
-  const choices = needle ? listOptions.filter((o) => matches(o, needle)) : listOptions
+  const choices =
+    remoteFilter || !needle ? listOptions : listOptions.filter((o) => matches(o, needle))
   const extra =
     customOption && needle && !listOptions.some((o) => String(o.value) === query.trim())
       ? customOption(query.trim())
       : null
   const filtered = extra && String(extra.value) !== '' ? [...choices, extra] : choices
   const visible = filtered.slice(0, visibleCount)
-  const hasMore = filtered.length > visible.length
+  const localMore = filtered.length > visible.length
+  const hasMore = localMore || Boolean(hasMoreRemote)
   const cur = options.find((o) => o.value === value)
 
   const pick = (option: Choice<T>) => {
@@ -242,7 +260,8 @@ export function ContactPicker<T>({
                 if (!hasMore) return
                 const el = e.currentTarget
                 if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
-                  setVisibleCount((count) => count + PAGE)
+                  if (localMore) setVisibleCount((count) => count + PAGE)
+                  else onLoadMore?.()
                 }
               }}
             >
@@ -276,9 +295,14 @@ export function ContactPicker<T>({
                 <button
                   type="button"
                   className="ab-btn ab-contact-sheet-more"
-                  onClick={() => setVisibleCount((count) => count + PAGE)}
+                  onClick={() => {
+                    if (localMore) setVisibleCount((count) => count + PAGE)
+                    else onLoadMore?.()
+                  }}
                 >
-                  加载更多（还剩 {filtered.length - visible.length}）
+                  {localMore
+                    ? `加载更多（还剩 ${filtered.length - visible.length}）`
+                    : '加载更多'}
                 </button>
               ) : null}
             </div>

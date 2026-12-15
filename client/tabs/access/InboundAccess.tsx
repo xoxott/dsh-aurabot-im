@@ -6,11 +6,16 @@ import {
   defaultInboundAccess,
 } from '../../../src/chat/inbound/filter/global-access.ts'
 import { isAccountEnabled } from '../../core/ui/bot-account.ts'
-import { useEffect, useState } from '../../core/ui/react.ts'
+import { useEffect, useRef, useState } from '../../core/ui/react.ts'
 import { Btn, Card, ContactPicker, Select, Switch } from '../../core/ui/ui.ts'
 import { get } from '../../core/api/api.ts'
 import { contactDetail, contactTitle } from './contact-label.ts'
-import { loadContactPage, peekContacts, type ContactKind } from './contacts-cache.ts'
+import {
+  loadContactPage,
+  peekContacts,
+  rememberContactPage,
+  type ContactKind,
+} from './contacts-cache.ts'
 import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
@@ -86,8 +91,12 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     friends: Contact[]
     groups: Contact[]
   })
+  const [contactsMore, setContactsMore] = useState(false)
+  const [contactQ, setContactQ] = useState('')
   const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [labels, setLabels] = useState(readLabels() as Labels)
   const mergeLabels = (patch: Labels) =>
     setLabels((prev: Labels) => {
@@ -186,34 +195,74 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
     }
   }
 
-  async function loadContacts(a: Account, force = false) {
+  async function loadContacts(
+    a: Account,
+    opts: { q?: string; append?: boolean; quiet?: boolean } = {},
+  ) {
     const kind: ContactKind = wantsFriends ? 'friends' : 'groups'
-    const peek = peekContacts(a.platform, a.id, kind)
-    if (peek && (peek.friends.length || peek.groups.length)) {
-      setContacts({ friends: peek.friends as Contact[], groups: peek.groups as Contact[] })
-      setLoadError('')
+    const q = String(opts.q ?? contactQ).trim()
+    const append = Boolean(opts.append)
+    const current = wantsFriends ? contacts.friends : contacts.groups
+    const offset = append ? current.length : 0
+    if (append) {
+      if (loadingMore || !contactsMore) return
+      setLoadingMore(true)
+    } else if (!opts.quiet) {
+      if (!q) {
+        const peek = peekContacts(a.platform, a.id, kind)
+        if (peek && (peek.friends.length || peek.groups.length)) {
+          setContacts({ friends: peek.friends as Contact[], groups: peek.groups as Contact[] })
+          setContactsMore(Boolean(peek.more))
+          setLoadError('')
+          if (Date.now() - peek.at < 60_000) return
+        }
+      }
+      if (!current.length) setLoading(true)
     }
-    const fresh = Boolean(peek && Date.now() - peek.at < 60_000)
-    if (fresh && !force) return
-    if (!peek) setLoading(true)
     setLoadError('')
     try {
-      const r = await loadContactPage(a.platform, a.id, { kind, force, limit: 40, offset: 0 })
-      if (r.ok) {
-        setContacts({ friends: r.friends as Contact[], groups: r.groups as Contact[] })
-        setLoadError('')
-      } else if (!peek) {
-        setContacts({ friends: [], groups: [] })
-        setLoadError(String(r.message || '读取联系人失败'))
+      const r = await loadContactPage(a.platform, a.id, { kind, q, limit: 40, offset })
+      if (!r.ok) {
+        if (!append && !current.length) {
+          setContacts({ friends: [], groups: [] })
+          setContactsMore(false)
+          setLoadError(String(r.message || '读取联系人失败'))
+        }
+        return
       }
+      if (append) {
+        setContacts((prev) => {
+          const key = wantsFriends ? 'friends' : 'groups'
+          const seen = new Set(prev[key].map((row) => row.id))
+          const extra = (r[key] as Contact[]).filter((row) => !seen.has(row.id))
+          return { ...prev, [key]: [...prev[key], ...extra] }
+        })
+        if (!q) rememberContactPage(a.platform, a.id, kind, r, true)
+      } else {
+        setContacts({ friends: r.friends as Contact[], groups: r.groups as Contact[] })
+        if (!q) rememberContactPage(a.platform, a.id, kind, r, false)
+      }
+      setContactsMore(r.more)
+      setLoadError('')
     } catch {
-      if (!peek) {
+      if (!append && !current.length) {
         setContacts({ friends: [], groups: [] })
+        setContactsMore(false)
         setLoadError('读取联系人失败')
       }
     } finally {
       setLoading(false)
+      setLoadingMore(false)
     }
+  }
+
+  function onContactQuery(next: string) {
+    setContactQ(next)
+    if (!selected) return
+    if (searchTimer.current) clearTimeout(searchTimer.current)
+    searchTimer.current = setTimeout(() => {
+      void loadContacts(selected, { q: next, quiet: true })
+    }, 200)
   }
 
   const value = id.trim()
@@ -274,10 +323,12 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
           onChange={(next) => {
             setAccountKey(next)
             setId('')
+            setContactQ('')
+            setContactsMore(false)
             const account = available.find((a) => keyFor(a) === next)
             if (account) {
               void loadContacts(account)
-              void resolveRuleNames(account, rules)
+              void resolveRuleNames(rules)
             } else {
               setContacts({ friends: [], groups: [] })
               setLoadError('')
@@ -305,6 +356,12 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
             ariaLabel={target}
             value={id}
             showIdentity
+            remoteFilter
+            hasMoreRemote={contactsMore && !loadingMore}
+            onLoadMore={() => {
+              if (selected) void loadContacts(selected, { append: true })
+            }}
+            onQueryChange={onContactQuery}
             emptyLabel={
               !selected
                 ? '先选择机器人，或粘贴 ID'

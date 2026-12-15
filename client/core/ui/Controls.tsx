@@ -213,6 +213,10 @@ function Select<T>({
   customOption,
   disabled = false,
   emptyLabel,
+  remoteFilter = false,
+  hasMoreRemote = false,
+  onLoadMore,
+  onQueryChange,
 }: {
   value: T
   options: Choice<T>[]
@@ -228,6 +232,11 @@ function Select<T>({
   customOption?: (text: string) => Choice<T> | null
   /** 无选项 / 无筛选结果时的提示；默认「没有匹配的选项」 */
   emptyLabel?: string
+  /** 远程分页/搜索：不在本地再筛一遍，由父级按 q/offset 拉选项 */
+  remoteFilter?: boolean
+  hasMoreRemote?: boolean
+  onLoadMore?: () => void
+  onQueryChange?: (query: string) => void
 }) {
   const [open, setOpen] = useState(false)
   const [act, setAct] = useState(-1)
@@ -244,8 +253,9 @@ function Select<T>({
       (text) => text != null && String(text).toLocaleLowerCase().includes(term),
     )
   // 选项少时不出搜索框：手机上一聚焦输入框就弹软键盘，把只有几项的列表挡住
-  const searchable = options.length > 8 || Boolean(customOption)
-  const choices = needle ? options.filter((o) => matches(o, needle)) : options
+  const searchable = options.length > 8 || Boolean(customOption) || Boolean(onQueryChange)
+  const choices =
+    remoteFilter || !needle ? options : options.filter((o) => matches(o, needle))
   const extra =
     customOption && needle && !options.some((o) => String(o.value) === query.trim())
       ? customOption(query.trim())
@@ -253,13 +263,17 @@ function Select<T>({
   const filtered = extra && String(extra.value) !== '' ? [...choices, extra] : choices
   const PAGE = 40
   const visible = filtered.slice(0, Math.max(PAGE, visibleCount))
-  const hasMore = filtered.length > visible.length
+  const localMore = filtered.length > visible.length
+  const hasMore = localMore || Boolean(hasMoreRemote)
   const trigger = useRef(null)
   const search = useRef(null)
   const cur = options.find((o) => o.value === value)
   useEffect(() => {
     setVisibleCount(PAGE)
   }, [needle])
+  useEffect(() => {
+    onQueryChange?.(query)
+  }, [query])
   useEffect(() => {
     if (!open) return
     const close = (e) => {
@@ -424,10 +438,13 @@ function Select<T>({
         onMouseDown={(e) => {
           e?.preventDefault?.()
           e?.stopPropagation?.()
-          setVisibleCount((count) => count + PAGE)
+          if (localMore) setVisibleCount((count) => count + PAGE)
+          else onLoadMore?.()
         }}
       >
-        加载更多（还剩 {filtered.length - visible.length}）
+        {localMore
+          ? `加载更多（还剩 ${filtered.length - visible.length}）`
+          : '加载更多'}
       </button>,
     )
   return (

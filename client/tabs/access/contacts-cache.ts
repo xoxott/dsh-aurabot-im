@@ -14,15 +14,6 @@ export type CachedContact = {
 export type ContactKind = 'friends' | 'groups'
 
 const PAGE = 40
-const TTL_MS = 60_000
-const memo = new Map<
-  string,
-  { at: number; kind: ContactKind; rows: CachedContact[]; total: number; more: boolean; q: string }
->()
-
-function keyOf(platform: string, botId: string, kind: ContactKind, q = '') {
-  return platform + '\0' + botId + '\0' + kind + '\0' + q
-}
 
 export type ContactPage = {
   ok: boolean
@@ -42,32 +33,12 @@ export async function loadContactPage(
     q?: string
     offset?: number
     limit?: number
-    force?: boolean
   },
 ): Promise<ContactPage> {
   const kind = opts.kind
   const q = String(opts.q || '').trim()
   const offset = Math.max(0, Math.floor(Number(opts.offset) || 0))
   const limit = Math.max(1, Math.min(100, Math.floor(Number(opts.limit) || PAGE)))
-  const key = keyOf(platform, botId, kind, q)
-  const hit = memo.get(key)
-  if (
-    !opts.force &&
-    hit &&
-    Date.now() - hit.at < TTL_MS &&
-    offset === 0 &&
-    hit.rows.length >= Math.min(limit, hit.total || hit.rows.length)
-  ) {
-    const rows = hit.rows.slice(0, limit)
-    return {
-      ok: true,
-      friends: kind === 'friends' ? rows : [],
-      groups: kind === 'groups' ? rows : [],
-      total: hit.total,
-      more: hit.more || rows.length < hit.total,
-    }
-  }
-
   const params = new URLSearchParams({
     platform,
     botId,
@@ -91,7 +62,6 @@ export async function loadContactPage(
     const rows = (kind === 'friends' ? r.friends : r.groups) || []
     const total = Number(kind === 'friends' ? r.friendsTotal : r.groupsTotal) || rows.length
     const more = Boolean(kind === 'friends' ? r.moreFriends : r.moreGroups)
-    if (offset === 0) memo.set(key, { at: Date.now(), kind, rows, total, more, q })
     return {
       ok: true,
       friends: kind === 'friends' ? rows : [],
@@ -111,14 +81,44 @@ export async function loadContactPage(
   }
 }
 
+const peekMemo = new Map<
+  string,
+  { at: number; friends: CachedContact[]; groups: CachedContact[]; more: boolean }
+>()
+
+export function rememberContactPage(
+  platform: string,
+  botId: string,
+  kind: ContactKind,
+  page: ContactPage,
+  append = false,
+) {
+  const key = platform + '\0' + botId + '\0' + kind
+  const prev = peekMemo.get(key)
+  const incoming = kind === 'friends' ? page.friends : page.groups
+  const merged = append && prev
+    ? (() => {
+        const seen = new Set(
+          (kind === 'friends' ? prev.friends : prev.groups).map((row) => row.id),
+        )
+        const extra = incoming.filter((row) => !seen.has(row.id))
+        return kind === 'friends'
+          ? { friends: [...prev.friends, ...extra], groups: [] as CachedContact[] }
+          : { friends: [] as CachedContact[], groups: [...prev.groups, ...extra] }
+      })()
+    : {
+        friends: kind === 'friends' ? incoming : [],
+        groups: kind === 'groups' ? incoming : [],
+      }
+  peekMemo.set(key, {
+    at: Date.now(),
+    friends: merged.friends,
+    groups: merged.groups,
+    more: page.more,
+  })
+  return peekMemo.get(key)!
+}
+
 export function peekContacts(platform: string, botId: string, kind: ContactKind = 'friends') {
-  const hit = memo.get(keyOf(platform, botId, kind, ''))
-  if (!hit) return null
-  return {
-    at: hit.at,
-    friends: kind === 'friends' ? hit.rows : [],
-    groups: kind === 'groups' ? hit.rows : [],
-    total: hit.total,
-    more: hit.more,
-  }
+  return peekMemo.get(platform + '\0' + botId + '\0' + kind) || null
 }

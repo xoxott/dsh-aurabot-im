@@ -6,7 +6,7 @@ import { confirmAction } from '../../core/ui/dialog.ts'
 import { isAccountEnabled } from '../../core/ui/BotAccount.tsx'
 import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
-import { loadContactPage, peekContacts } from './contacts-cache.ts'
+import { loadContactPage, peekContacts, rememberContactPage } from './contacts-cache.ts'
 import { contactDetail, contactTitle } from './contact-label.ts'
 import { usePermissionSave } from './permission-save.ts'
 import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
@@ -127,14 +127,23 @@ export function PrivatePermissions({ st, toast, reload }) {
     }
   }, [catalogVersion])
 
-  const loadFriends = async (force = false) => {
+  const [friendsMore, setFriendsMore] = useState(false)
+  const [pickerQ, setPickerQ] = useState('')
+  const pickerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const loadFriends = async (
+    force = false,
+    opts: { append?: boolean; q?: string } = {},
+  ) => {
     if (!selectedAccount) return
     const [platform, botId] = JSON.parse(selectedAccount)
-    const peek = peekContacts(platform, botId, 'friends')
+    const append = Boolean(opts.append)
+    const q = String(opts.q ?? '').trim()
+    const peek = !q && !append ? peekContacts(platform, botId, 'friends') : null
     if (peek?.friends?.length && friendResult.account !== selectedAccount) {
       setFriendResult({ account: selectedAccount, rows: peek.friends as FriendRow[] })
+      setFriendsMore(Boolean(peek.more))
     }
-    if (!force && friendResult.account === selectedAccount && friends.length) {
+    if (!force && !append && !q && friendResult.account === selectedAccount && friends.length) {
       const fresh = peek && Date.now() - peek.at < 60_000
       if (fresh) return
     }
@@ -142,19 +151,35 @@ export function PrivatePermissions({ st, toast, reload }) {
     const hasCached =
       Boolean(peek?.friends?.length) ||
       (friendResult.account === selectedAccount && friends.length > 0)
-    if (!hasCached) setLoadingFriends(true)
+    if (!hasCached && !append) setLoadingFriends(true)
     try {
       const r = await loadContactPage(platform, botId, {
         kind: 'friends',
-        force,
         limit: 40,
-        offset: 0,
+        offset: append ? friends.length : 0,
+        q,
       })
       if (request !== friendRequest.current) return
-      if (r.ok) setFriendResult({ account: selectedAccount, rows: r.friends as FriendRow[] })
-      else if (!hasCached) toast(r.message || '读取好友失败', 'err')
+      if (r.ok) {
+        if (append) {
+          const remembered = rememberContactPage(platform, botId, 'friends', r, !q)
+          setFriendResult({
+            account: selectedAccount,
+            rows: (q
+              ? [
+                  ...friends,
+                  ...r.friends.filter((row) => !friends.some((f) => f.id === row.id)),
+                ]
+              : remembered.friends) as FriendRow[],
+          })
+        } else {
+          setFriendResult({ account: selectedAccount, rows: r.friends as FriendRow[] })
+          if (!q) rememberContactPage(platform, botId, 'friends', r, false)
+        }
+        setFriendsMore(r.more)
+      } else if (!hasCached && !append) toast(r.message || '读取好友失败', 'err')
     } catch (error) {
-      if (request === friendRequest.current && !hasCached)
+      if (request === friendRequest.current && !hasCached && !append)
         toast(error.message || '读取好友失败', 'err')
     } finally {
       if (request === friendRequest.current) setLoadingFriends(false)
@@ -167,6 +192,7 @@ export function PrivatePermissions({ st, toast, reload }) {
     const peek = peekContacts(platform, botId, 'friends')
     if (peek?.friends?.length) {
       setFriendResult({ account: selectedAccount, rows: peek.friends as FriendRow[] })
+      setFriendsMore(Boolean(peek.more))
     }
     void loadFriends()
   }, [selectedAccount])
@@ -532,10 +558,19 @@ export function PrivatePermissions({ st, toast, reload }) {
                   : '读取好友后可按昵称授权；也可直接添加用户 ID。'}
           </p>
         ) : null}
-        {hasMore ? (
+        {hasMore || friendsMore ? (
           <div className="ab-access-more">
-            <Btn small kind="ghost" onClick={() => setVisibleCount((n) => n + PAGE)}>
-              加载更多（还剩 {matching.length - entries.length}）
+            <Btn
+              small
+              kind="ghost"
+              onClick={() => {
+                if (matching.length > entries.length) setVisibleCount((n) => n + PAGE)
+                else if (friendsMore) void loadFriends(false, { append: true, q: query })
+              }}
+            >
+              {matching.length > entries.length
+                ? `加载更多（还剩 ${matching.length - entries.length}）`
+                : '加载更多'}
             </Btn>
           </div>
         ) : null}
@@ -557,6 +592,16 @@ export function PrivatePermissions({ st, toast, reload }) {
             ariaLabel="选择好友添加"
             value={quickId0}
             showIdentity
+            remoteFilter
+            hasMoreRemote={friendsMore}
+            onLoadMore={() => void loadFriends(false, { append: true, q: pickerQ })}
+            onQueryChange={(next) => {
+              setPickerQ(next)
+              if (pickerTimer.current) clearTimeout(pickerTimer.current)
+              pickerTimer.current = setTimeout(() => {
+                void loadFriends(true, { q: next })
+              }, 200)
+            }}
             placeholder={
               !selectedAccount
                 ? '先选择机器人'

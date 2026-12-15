@@ -14,7 +14,9 @@ const cache = readFileSync(
 
 test('白名单 UI：分页读 /permissions/contacts，按 kind 只拉好友或群', () => {
   assert.match(source, /loadContactPage/, '选择机器人后应分页加载联系人')
-  assert.match(source, /kind:\s*wantsFriends \? 'friends' : 'groups'|ContactKind/, '应按名单类型选 kind')
+  assert.match(source, /ContactKind|kind: wantsFriends/, '应按名单类型选 kind')
+  assert.match(source, /hasMoreRemote|onLoadMore/, '下拉加载更多应继续请求下一页')
+  assert.match(source, /onQueryChange|onContactQuery/, '搜索应走服务端 q')
   assert.match(cache, /kind/, '缓存层必须带 kind')
   assert.match(cache, /limit/, '必须带 limit')
   assert.doesNotMatch(cache, /loadContactsProgressive|整表再走/, '不要再后台整表补齐')
