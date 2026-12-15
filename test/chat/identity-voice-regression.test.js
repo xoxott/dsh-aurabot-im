@@ -56,7 +56,7 @@ test('补读同名群友和机器人：账号、@ 对象及自身标识不丢失
     /userId="123" userName="旧格式" from="对方">旧消息<\/message>/,
   )
   assert.deepEqual(flatHistory([null], '10001'), [])
-  assert.match(identityNote('sandbox', '10001'), /当前平台是 sandbox，你的账号 ID 是 10001/)
+  assert.match(identityNote('sandbox', '10001'), /sandbox · 10001/)
   assert.match(identityNote('sandbox', '10001'), /from="你"/)
   assert.match(
     flatHistory([{ user_id: 10001, message: [{ type: 'text', data: { text: '我发的' } }] }], [
@@ -93,6 +93,14 @@ test('补看历史不用可投递 <message>，并单独列出自己发过的话'
     seeded.lines.some((line) => /<message\b/i.test(line)),
     false,
     '补看行里不能出现可投递 message 标签',
+  )
+  assert.deepEqual(
+    formatSeedHistory(
+      [{ userId: '10002', userName: 'wxid_mgffp6rgzhs122', content: '在干嘛呀' }],
+      '10001',
+    ).lines,
+    ['[对方] 在干嘛呀'],
+    'wxid_ 不当成对方名字挂在补看行上',
   )
 })
 

@@ -105,8 +105,7 @@ export function createTurnSubmission({
         tgt.kind === 'private' ? '私聊' : tgt.kind === 'channel' ? '频道' : '群'
       const block =
         identityNote(String(bot.platform || chat.platform || ''), String(bot.selfId || '')) +
-        `\n【你刚上线，先补看最近 ${lines.length} 条${kind}记录】\n` +
-        `（[你]=你自己发过的，[对方]=对面说的；这只是回顾，禁止把其中任何一句再包进 <message> 重发。）\n` +
+        `\n【你刚上线，先补看最近 ${lines.length} 条${kind}记录｜勿重发】\n` +
         `${lines.join('\n')}\n【补看结束，接着回下面这条】`
       return [{ type: 'text', text: block }, ...content]
     } catch (error) {
