@@ -942,10 +942,8 @@ export function normalize(raw: RawConfig | null | undefined): AurabotConfig {
   br.autoCreate = bool(br.autoCreate, true)
   br.forceOverwrite = bool(br.forceOverwrite, false)
   if (!isObj(c.modules)) c.modules = {}
-  c.modules[sandboxAdapterId] = {
-    ...(isObj(c.modules[sandboxAdapterId]) ? c.modules[sandboxAdapterId] : {}),
-    enabled: true,
-  }
+  // 沙盒默认开启，但允许显式关闭（勿再强制 enabled: true，否则闲置自驱复盘会一直烧 token）
+  if (!isObj(c.modules[sandboxAdapterId])) c.modules[sandboxAdapterId] = {}
   for (const [id, m] of Object.entries(c.modules)) {
     if (!isObj(m)) {
       delete c.modules[id]
