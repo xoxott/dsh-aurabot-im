@@ -6,7 +6,7 @@ import { confirmAction } from '../../core/ui/dialog.ts'
 import { isAccountEnabled } from '../../core/ui/BotAccount.tsx'
 import { Btn, Card, ContactPicker, Empty, Row, Seg, Select, Switch, cx } from '../../core/ui/ui.ts'
 import { PersonMemoryReset } from '../../../packages/modules/memory/web/People.tsx'
-import { loadContacts, peekContacts } from './contacts-cache.ts'
+import { loadContactsProgressive, peekContacts } from './contacts-cache.ts'
 import { contactDetail, contactTitle } from './contact-label.ts'
 import { usePermissionSave } from './permission-save.ts'
 import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
@@ -145,10 +145,16 @@ export function PrivatePermissions({ st, toast, reload }) {
       (friendResult.account === selectedAccount && friends.length > 0)
     if (!hasCached) setLoadingFriends(true)
     try {
-      const r = await loadContacts(platform, botId, force)
+      const r = await loadContactsProgressive(platform, botId, {
+        force,
+        onPage: (next) => {
+          if (request !== friendRequest.current) return
+          setFriendResult({ account: selectedAccount, rows: next.friends as FriendRow[] })
+          setLoadingFriends(false)
+        },
+      })
       if (request !== friendRequest.current) return
-      if (r.ok) setFriendResult({ account: selectedAccount, rows: r.friends || [] })
-      else if (!hasCached) toast(r.message || '读取好友失败', 'err')
+      if (!r.ok && !hasCached) toast(r.message || '读取好友失败', 'err')
     } catch (error) {
       if (request === friendRequest.current && !hasCached)
         toast(error.message || '读取好友失败', 'err')

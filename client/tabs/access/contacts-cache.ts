@@ -1,4 +1,4 @@
-import { getCached } from '../../core/api/api.ts'
+import { get, getCached } from '../../core/api/api.ts'
 
 export type CachedContact = {
   id: string
@@ -11,6 +11,7 @@ export type CachedContact = {
 }
 
 const TTL_MS = 5 * 60 * 1000
+const PAGE = 40
 const memo = new Map<string, { at: number; friends: CachedContact[]; groups: CachedContact[] }>()
 
 function keyOf(platform: string, botId: string) {
@@ -42,6 +43,77 @@ export async function loadContacts(
     return { ok: false, friends: [], groups: [], message: String(r?.message || '读取联系人失败') }
   } catch (e) {
     if (hit) return { ok: true, friends: hit.friends, groups: hit.groups }
+    return {
+      ok: false,
+      friends: [],
+      groups: [],
+      message: e instanceof Error ? e.message : '读取联系人失败',
+    }
+  }
+}
+
+/**
+ * 先分页读缓存首屏，再后台补齐整表（供选择器本地搜索）。
+ * onPage 会在首包与整表两次回调；首包后即可结束 loading。
+ */
+export async function loadContactsProgressive(
+  platform: string,
+  botId: string,
+  opts: {
+    force?: boolean
+    pageSize?: number
+    onPage?: (data: {
+      friends: CachedContact[]
+      groups: CachedContact[]
+      partial?: boolean
+    }) => void
+  } = {},
+): Promise<{ ok: boolean; friends: CachedContact[]; groups: CachedContact[]; message?: string }> {
+  const force = Boolean(opts.force)
+  const pageSize = Math.max(1, opts.pageSize || PAGE)
+  const key = keyOf(platform, botId)
+  const hit = memo.get(key)
+  const fresh = Boolean(hit && Date.now() - hit.at < TTL_MS)
+  if (hit && fresh && !force) {
+    opts.onPage?.({ friends: hit.friends, groups: hit.groups, partial: false })
+    return { ok: true, friends: hit.friends, groups: hit.groups }
+  }
+
+  try {
+    const pagePath =
+      '/permissions/contacts?' +
+      new URLSearchParams({
+        platform,
+        botId,
+        offset: '0',
+        limit: String(pageSize),
+      }).toString()
+    const page = await get(pagePath)
+    if (page?.ok) {
+      opts.onPage?.({
+        friends: page.friends || [],
+        groups: page.groups || [],
+        partial: Boolean(page.moreFriends || page.moreGroups),
+      })
+    } else if (!hit) {
+      return {
+        ok: false,
+        friends: [],
+        groups: [],
+        message: String(page?.message || '读取联系人失败'),
+      }
+    }
+
+    // 整表再走一次（无 limit）：命中服务端内存缓存，只多一次轻量序列化
+    return loadContacts(platform, botId, force).then((full) => {
+      if (full.ok) opts.onPage?.({ friends: full.friends, groups: full.groups, partial: false })
+      return full
+    })
+  } catch (e) {
+    if (hit) {
+      opts.onPage?.({ friends: hit.friends, groups: hit.groups, partial: false })
+      return { ok: true, friends: hit.friends, groups: hit.groups }
+    }
     return {
       ok: false,
       friends: [],

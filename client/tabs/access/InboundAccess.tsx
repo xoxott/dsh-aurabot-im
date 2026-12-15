@@ -8,8 +8,9 @@ import {
 import { isAccountEnabled } from '../../core/ui/bot-account.ts'
 import { useEffect, useState } from '../../core/ui/react.ts'
 import { Btn, Card, ContactPicker, Select, Switch } from '../../core/ui/ui.ts'
-import { get, getCached } from '../../core/api/api.ts'
+import { get } from '../../core/api/api.ts'
 import { contactDetail, contactTitle } from './contact-label.ts'
+import { loadContactsProgressive, peekContacts } from './contacts-cache.ts'
 import { isAutoFilledWechatId } from '../../../src/core/config/wechat-service-account.ts'
 
 type ListKey = 'groups' | 'privateUsers' | 'blockedUsers' | 'blockedGroups'
@@ -68,12 +69,6 @@ interface Contact {
   remark?: string
   nick?: string
   resolved?: boolean
-}
-
-const CONTACTS_TTL_MS = 5 * 60 * 1000
-const contactsMemo = new Map<string, { at: number; friends: Contact[]; groups: Contact[] }>()
-function contactsKey(a: Account) {
-  return a.platform + '\0' + a.id
 }
 
 function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
@@ -192,34 +187,32 @@ function RuleList({ rules, setRules, accounts, platform, target, listKey }) {
   }
 
   async function loadContacts(a: Account, force = false) {
-    const key = contactsKey(a)
-    const hit = contactsMemo.get(key)
-    const fresh = Boolean(hit && Date.now() - hit.at < CONTACTS_TTL_MS)
-    if (hit) {
-      setContacts({ friends: hit.friends, groups: hit.groups })
+    const peek = peekContacts(a.platform, a.id)
+    // 有会话缓存先画出列表，避免卡在「正在读取好友」
+    if (peek && (peek.friends.length || peek.groups.length)) {
+      setContacts({ friends: peek.friends as Contact[], groups: peek.groups as Contact[] })
       setLoadError('')
     }
+    const fresh = Boolean(peek && Date.now() - peek.at < 60_000)
     if (fresh && !force) return
-    if (!hit) setLoading(true)
+    if (!peek) setLoading(true)
     setLoadError('')
     try {
-      const path =
-        '/permissions/contacts?platform=' +
-        encodeURIComponent(a.platform) +
-        '&botId=' +
-        encodeURIComponent(a.id)
-      const r = await getCached(path, force)
-      if (r?.ok) {
-        const next = { friends: r.friends ?? [], groups: r.groups ?? [] }
-        contactsMemo.set(key, { at: Date.now(), ...next })
-        setContacts(next)
-        setLoadError('')
-      } else if (!hit) {
+      const r = await loadContactsProgressive(a.platform, a.id, {
+        force,
+        onPage: (next) => {
+          setContacts({ friends: next.friends as Contact[], groups: next.groups as Contact[] })
+          setLoadError('')
+          // 首包（分页缓存）到位即可结束 loading，整表在后台补齐
+          setLoading(false)
+        },
+      })
+      if (!r.ok && !peek) {
         setContacts({ friends: [], groups: [] })
-        setLoadError(String(r?.message || '读取联系人失败'))
+        setLoadError(String(r.message || '读取联系人失败'))
       }
     } catch {
-      if (!hit) {
+      if (!peek) {
         setContacts({ friends: [], groups: [] })
         setLoadError('读取联系人失败')
       }

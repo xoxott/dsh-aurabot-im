@@ -21,19 +21,12 @@ export function registerPermissionRoutes({
 }) {
   registerIdentityRoutes(http, directory, bots)
   const { route, query, readBody } = http
-  // 通讯录短缓存：好友表 /friends 与 /contacts 共用。
-  // 还有未解析昵称时用更短 TTL，方便下次打开继续补名。
+  // 通讯录短缓存：好友表 /friends 与 /contacts 共用；接口只读缓存再分页，不在面板侧点查补名。
   const CONTACT_LIST_TTL_MS = 120_000
-  const CONTACT_LIST_TTL_PENDING_MS = 45_000
-  // 自定义微信号不进 wxbot filler，面板侧多查一批；优先占满名额。
-  const FRIEND_LOOKUP_BATCH = 24
-  const FRIEND_LOOKUP_CONCURRENCY = 4
   const contactListCache = new Map<
     string,
     { at: number; ttl: number; payload: Record<string, unknown> }
   >()
-  /** 已点查仍无昵称：降低优先级，把名额让给还没试过的自定义微信号 */
-  const friendLookupTried = new Map<string, number>()
   const cachedContactList = async (
     key: string,
     build: () => Promise<Record<string, unknown> & { ttl?: number }>,
@@ -60,82 +53,6 @@ export function registerPermissionRoutes({
     name?: string
     nick?: string
   }) => isWechatServiceAccount(f.id, f.account, f.wxid, f.alias, f.name, f.nick)
-  const contactAccountOf = (f: { wxid?: string; alias?: string; account?: string; id: string }) =>
-    String(f.wxid || f.alias || f.account || '').trim()
-  const isCustomWechatFriend = (f: {
-    wxid?: string
-    alias?: string
-    account?: string
-    id: string
-  }) => {
-    const account = contactAccountOf(f)
-    return Boolean(account) && !isAutoFilledWechatId(account)
-  }
-  const mapPool = async <T>(items: T[], limit: number, worker: (item: T) => Promise<void>) => {
-    let index = 0
-    const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (index < items.length) {
-        const current = items[index++]
-        await worker(current)
-      }
-    })
-    await Promise.all(runners)
-  }
-  const lookupKeysFor = (f: {
-    id: string
-    wxid?: string
-    alias?: string
-    account?: string
-  }) => {
-    const keys = [String(f.id)]
-    for (const extra of [f.account, f.wxid, f.alias]) {
-      const value = String(extra || '').trim()
-      if (value && !keys.includes(value)) keys.push(value)
-    }
-    return keys
-  }
-  const enrichUnresolvedFriends = async (
-    bot: { platform: string; id: string; getUser?: (id: string) => Promise<unknown> },
-    friends: ReturnType<typeof normalizeContactUser>[],
-  ) => {
-    if (typeof bot.getUser !== 'function') return friends
-    const triedKey = (id: string) => bot.platform + ':' + bot.id + ':' + id
-    const missing = friends
-      .filter((f) => !f.resolved)
-      .sort((a, b) => {
-        // 1) 自定义微信号优先（filler 永远不会补它们）
-        const ac = isCustomWechatFriend(a) ? 0 : 1
-        const bc = isCustomWechatFriend(b) ? 0 : 1
-        if (ac !== bc) return ac - bc
-        // 2) 还没点查过的优先，避免每次都卡在同一批空昵称上
-        const at = friendLookupTried.get(triedKey(a.id)) || 0
-        const bt = friendLookupTried.get(triedKey(b.id)) || 0
-        return at - bt
-      })
-      .slice(0, FRIEND_LOOKUP_BATCH)
-    if (!missing.length) return friends
-    const byId = new Map(friends.map((f) => [f.id, f]))
-    await mapPool(missing, FRIEND_LOOKUP_CONCURRENCY, async (f) => {
-      friendLookupTried.set(triedKey(f.id), Date.now())
-      let best = f
-      for (const key of lookupKeysFor(f)) {
-        try {
-          const user = await bot.getUser!(key)
-          const next = normalizeContactUser({ ...(user as object), id: f.id } as never)
-          if (isServiceFriend(next)) {
-            byId.delete(f.id)
-            return
-          }
-          best = next
-          if (next.resolved) break
-        } catch {
-          // 换下一个 key 再试
-        }
-      }
-      if (best.resolved || (best.account && best.account !== best.id)) byId.set(f.id, best)
-    })
-    return [...byId.values()]
-  }
   const sortFriends = (friends: ReturnType<typeof normalizeContactUser>[]) =>
     friends.slice().sort((a, b) => {
       if (a.resolved !== b.resolved) return a.resolved ? -1 : 1
@@ -145,24 +62,49 @@ export function registerPermissionRoutes({
     platform: string
     id: string
     getFriendList: () => Promise<unknown[]>
-    getUser?: (id: string) => Promise<unknown>
   }) => {
     const cached = await cachedContactList(friendListKey(bot), async () => {
-      // wxbot 的 get_friend_list 本质是「通讯录」：已滤 gh_/部分系统号，
-      // 但仍会漏进助手号/银行客服；面板选人时再滤一层。
-      // 对仍缺昵称的（含自定义微信号）再 getUser 点查一批，绕过 filler 只认 wxid_* 的限制。
-      let friends = (await bot.getFriendList().catch(() => []))
-        .map((user) => normalizeContactUser(user as never))
-        .filter((f) => !isServiceFriend(f))
-      friends = sortFriends(await enrichUnresolvedFriends(bot, friends))
-      const pending = friends.some((f) => !f.resolved)
-      return {
-        ok: true,
-        friends,
-        ttl: pending ? CONTACT_LIST_TTL_PENDING_MS : CONTACT_LIST_TTL_MS,
-      }
+      // wxbot get_friend_list(resolve:0) 只吃通讯录缓存；缺名交给 wxbot filler，面板不再 getUser。
+      const friends = sortFriends(
+        (await bot.getFriendList().catch(() => []))
+          .map((user) => normalizeContactUser(user as never))
+          .filter((f) => !isServiceFriend(f)),
+      )
+      return { ok: true, friends, ttl: CONTACT_LIST_TTL_MS }
     })
     return Array.isArray(cached.friends) ? cached.friends : []
+  }
+  const parsePageLimit = (raw: unknown) => {
+    if (raw == null || raw === '') return null
+    const n = Number(raw)
+    if (!Number.isFinite(n) || n <= 0) return null
+    return Math.min(200, Math.floor(n))
+  }
+  const matchContactText = (
+    item: { name?: string; nick?: string; remark?: string; alias?: string; wxid?: string; account?: string; id?: string },
+    needle: string,
+  ) =>
+    [item.name, item.nick, item.remark, item.alias, item.wxid, item.account, item.id].some((x) =>
+      String(x || '')
+        .toLowerCase()
+        .includes(needle),
+    )
+  const pageRows = <T extends { name?: string; nick?: string; remark?: string; alias?: string; wxid?: string; account?: string; id?: string }>(
+    items: T[],
+    q: unknown,
+    offsetRaw: unknown,
+    limitRaw: unknown,
+  ) => {
+    const needle = String(q || '')
+      .trim()
+      .toLowerCase()
+    const filtered = needle ? items.filter((item) => matchContactText(item, needle)) : items
+    const total = filtered.length
+    const limit = parsePageLimit(limitRaw)
+    if (limit == null) return { rows: filtered, total, more: false }
+    const offset = Math.max(0, Math.floor(Number(offsetRaw) || 0))
+    const rows = filtered.slice(offset, offset + limit)
+    return { rows, total, more: offset + rows.length < total }
   }
 
   route('/logs', async (req) => {
@@ -303,10 +245,10 @@ export function registerPermissionRoutes({
     }
   })
 
-  // 白名单从"填 ID"改成"选人/选群"的数据源：直接用机器人在线的联系人列表。
+  // 白名单从"填 ID"改成"选人/选群"的数据源：服务端缓存整表，按 q/offset/limit 分页返回。
   route('/permissions/contacts', async (req) => {
     try {
-      const { platform, botId } = query(req)
+      const { platform, botId, q, offset, limit } = query(req)
       if (!platform || !botId) return { ok: false, message: '请选择机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
@@ -315,15 +257,22 @@ export function registerPermissionRoutes({
         loadFriendsCached(bot),
         cachedContactList(guildKey, async () => {
           const groups = (await bot.getGuildList().catch(() => [])).map((g) => normalizeGuild(g))
-          return { ok: true, groups }
+          return { ok: true, groups, ttl: CONTACT_LIST_TTL_MS }
         }),
       ])
+      const groups = Array.isArray(guildPayload.groups) ? guildPayload.groups : []
+      const friendPage = pageRows(friends, q, offset, limit)
+      const groupPage = pageRows(groups, q, offset, limit)
       return {
         ok: true,
         platform: bot.platform,
         botId: bot.id,
-        friends,
-        groups: Array.isArray(guildPayload.groups) ? guildPayload.groups : [],
+        friends: friendPage.rows,
+        groups: groupPage.rows,
+        friendsTotal: friendPage.total,
+        groupsTotal: groupPage.total,
+        moreFriends: friendPage.more,
+        moreGroups: groupPage.more,
       }
     } catch (error) {
       return { ok: false, message: '读取联系人失败：' + (error.message || String(error)) }
@@ -332,12 +281,20 @@ export function registerPermissionRoutes({
 
   route('/permissions/friends', async (req) => {
     try {
-      const { platform, botId } = query(req)
+      const { platform, botId, q, offset, limit } = query(req)
       if (!platform || !botId) return { ok: false, message: '请选择要读取好友的机器人账号' }
       const bot = bots.get(String(botId), String(platform))
       if (!bot || bot.status !== 'online') return { ok: false, message: '所选机器人当前未上线' }
       const friends = await loadFriendsCached(bot)
-      return { ok: true, platform: bot.platform, botId: bot.id, friends }
+      const friendPage = pageRows(friends, q, offset, limit)
+      return {
+        ok: true,
+        platform: bot.platform,
+        botId: bot.id,
+        friends: friendPage.rows,
+        friendsTotal: friendPage.total,
+        moreFriends: friendPage.more,
+      }
     } catch (error) {
       return { ok: false, message: '读取好友失败：' + (error.message || String(error)) }
     }
