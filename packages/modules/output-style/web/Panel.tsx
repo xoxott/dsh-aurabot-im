@@ -1,5 +1,5 @@
-import React, { useState } from '../../../../client/core/ui/react.ts'
-import { post } from '../../../../client/core/api/api.ts'
+import React, { useEffect, useState } from '../../../../client/core/ui/react.ts'
+import { get, post } from '../../../../client/core/api/api.ts'
 import { BoundField, Btn, Card, Row, Select, Switch } from '../../../../client/core/ui/ui.ts'
 import { toneSettings, type ToneSettings } from '../settings.ts'
 import { OutboundPolicy } from './OutboundPolicy.tsx'
@@ -18,26 +18,104 @@ interface DemoSample {
   rewritten: string
 }
 
-export function OutputStyle({ draft, setDraft, toast }) {
+interface StatItem {
+  label: string
+  value: number
+  hint?: string
+}
+
+type PanelDraft = {
+  ext?: Record<string, any>
+  [key: string]: unknown
+}
+
+type PanelToast = ((message: string, kind?: string) => void) | undefined
+
+function asStatItems(value: unknown): StatItem[] {
+  if (!Array.isArray(value)) return []
+  const out: StatItem[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    if (typeof row.label !== 'string') continue
+    const next: StatItem = { label: row.label, value: Number(row.value) || 0 }
+    if (typeof row.hint === 'string') next.hint = row.hint
+    out.push(next)
+  }
+  return out
+}
+
+export function OutputStyle({
+  draft,
+  setDraft,
+  toast,
+}: {
+  draft: PanelDraft
+  setDraft: (edit: (current: PanelDraft) => PanelDraft) => void
+  toast?: PanelToast
+}) {
   const [demo, setDemo] = useState(null as DemoSample | null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const saved = draft.ext?.['output-style'] || {}
+  const [stats, setStats] = useState([] as StatItem[])
+  const [statsSince, setStatsSince] = useState('自本次启动以来')
+  const [statsBusy, setStatsBusy] = useState(false)
+  const saved = (draft.ext?.['output-style'] || {}) as Record<string, unknown>
   const tone = toneSettings(saved)
   const change = (patch: Partial<ToneSettings>) =>
-    setDraft((current) => ({
+    setDraft((current: PanelDraft) => ({
       ...current,
-      ext: { ...current.ext, 'output-style': { ...current.ext?.['output-style'], ...patch } },
+      ext: {
+        ...current.ext,
+        'output-style': { ...(current.ext?.['output-style'] || {}), ...patch },
+      },
     }))
+  const loadStats = () =>
+    get('/output-style/stats').then((r: { ok?: boolean; stats?: unknown; since?: unknown }) => {
+      if (!r?.ok) return
+      setStats(asStatItems(r.stats))
+      if (typeof r.since === 'string' && r.since) setStatsSince(r.since)
+    })
+  useEffect(() => {
+    void loadStats()
+    const timer = setInterval(() => void loadStats(), 10000)
+    return () => clearInterval(timer)
+  }, [])
+  async function resetStats() {
+    if (statsBusy) return
+    setStatsBusy(true)
+    try {
+      const r = (await post('/output-style/stats/reset', {})) as {
+        ok?: boolean
+        message?: string
+        stats?: unknown
+      }
+      if (!r?.ok) throw new Error(r?.message || '清零失败')
+      setStats(asStatItems(r.stats))
+      toast?.('已清零风格审核统计', 'ok')
+    } catch (err) {
+      toast?.(err instanceof Error ? err.message : '清零失败', 'err')
+    } finally {
+      setStatsBusy(false)
+    }
+  }
   async function generateDemo() {
     if (busy) return
     setBusy(true)
     setError('')
     try {
-      const res = await post('/output-style/live-demo', {
+      const res = (await post('/output-style/live-demo', {
         ...tone,
         previous: demo?.topic || '',
-      })
+      })) as {
+        ok?: boolean
+        message?: string
+        topic?: string
+        personaName?: string
+        personaSummary?: string
+        original?: string
+        rewritten?: string
+      }
       if (!res?.ok) throw new Error(res?.message || '生成对比失败')
       setDemo({
         topic: res.topic || '',
@@ -70,6 +148,43 @@ export function OutputStyle({ draft, setDraft, toast }) {
           </BoundField>
         }
       >
+        {stats.length ? (
+          <>
+            <div className="ab-flex" style={{ gap: 8, flexWrap: 'wrap', margin: '0 0 8px' }}>
+              {(stats as StatItem[]).map((s: StatItem) => (
+                <div
+                  key={s.label}
+                  className="ab-card"
+                  style={{ flex: '1 1 88px', padding: '8px 10px' }}
+                  title={s.hint}
+                >
+                  <div className="ab-muted ab-small">{s.label}</div>
+                  <b>{s.value}</b>
+                </div>
+              ))}
+            </div>
+            <div
+              className="ab-muted ab-small"
+              style={{
+                margin: '-2px 0 10px',
+                display: 'flex',
+                gap: 8,
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>{statsSince} · 与上方「主动推送」统计分开</span>
+              <button
+                type="button"
+                className="ab-btn sm"
+                disabled={statsBusy}
+                onClick={() => void resetStats()}
+              >
+                清零
+              </button>
+            </div>
+          </>
+        ) : null}
         {tone.toneEnabled && (
           <>
             <Row label="口语强度">

@@ -258,6 +258,14 @@ export function formatFollowupTurn(text: string, kind: ReviewTargetKind = 'text'
   return `${label}\n${text}`
 }
 
+export interface StyleReviewStats {
+  reviewed: number
+  passed: number
+  rewritten: number
+  skipped: number
+  sessions: number
+}
+
 export function createStyleReviewer(options: {
   ask: ReviewerAsk
   logger?: { warn?: (...args: unknown[]) => void }
@@ -267,6 +275,15 @@ export function createStyleReviewer(options: {
   const { ask, logger, now = () => Date.now(), timeoutMs = DEFAULT_TIMEOUT_MS } = options
   const sessions = new Map<string, ReviewSession>()
   const queues = new Map<string, Promise<unknown>>()
+  const counters = { reviewed: 0, passed: 0, rewritten: 0, skipped: 0 }
+
+  function noteStats(result: ReviewResult, ephemeral?: boolean) {
+    if (ephemeral) return
+    counters.reviewed += 1
+    if (result.skipped) counters.skipped += 1
+    else if (result.changed) counters.rewritten += 1
+    else counters.passed += 1
+  }
 
   function pruneSessions(currentTime: number) {
     if (sessions.size <= MAX_SESSIONS) return
@@ -419,7 +436,10 @@ export function createStyleReviewer(options: {
 
     if (ephemeral) return execute()
     const previous = queues.get(key) ?? Promise.resolve()
-    const next = previous.then(execute, execute)
+    const next = previous.then(execute, execute).then((result) => {
+      noteStats(result, false)
+      return result
+    })
     const settled = next.then(
       () => {},
       () => {},
@@ -438,7 +458,32 @@ export function createStyleReviewer(options: {
       queues.clear()
     },
     size: () => sessions.size,
+    stats: (): StyleReviewStats => ({ ...counters, sessions: sessions.size }),
+    resetStats: () => {
+      counters.reviewed = 0
+      counters.passed = 0
+      counters.rewritten = 0
+      counters.skipped = 0
+    },
   }
+}
+
+export function styleReviewStatsView(stats: StyleReviewStats) {
+  return [
+    { label: '审核', value: stats.reviewed, hint: '发送前风格审核次数（演示对比不计）' },
+    { label: '放行', value: stats.passed, hint: '符合人格、原文直接发出的次数' },
+    { label: '已改写', value: stats.rewritten, hint: '人机味过重、润色后再发出的次数' },
+    { label: '失败放行', value: stats.skipped, hint: '超时/出错时按原文放行的次数' },
+    { label: '活跃会话', value: stats.sessions, hint: '当前仍在复用的持续审核会话数' },
+  ]
+}
+
+function previewText(text: string, max = 48) {
+  const value = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (value.length <= max) return value
+  return `${value.slice(0, max)}…`
 }
 
 export async function reviewBeforeSend(
@@ -447,6 +492,7 @@ export async function reviewBeforeSend(
     settings: ToneSettings
     cfg?: Record<string, any>
     reviewer: ReturnType<typeof createStyleReviewer>
+    logger?: { info?(...args: unknown[]): void; warn?(...args: unknown[]): void }
     resolvePersona?: (
       cfg: Record<string, any> | undefined,
       target?: SendEvent['target'],
@@ -468,6 +514,7 @@ export async function reviewBeforeSend(
   let anyChanged = false
   let allApproved = true
   let allSkipped = true
+  const where = `${event.platform || '?'}/${event.botId || '?'}:${event.type}:${event.userId || event.channelId || event.target?.id || ''}`
   for (const target of targets) {
     const result = await deps.reviewer.review({
       key,
@@ -480,6 +527,9 @@ export async function reviewBeforeSend(
     if (!result.approved) allApproved = false
     if (!result.skipped) allSkipped = false
     if (result.changed && result.text.trim()) {
+      deps.logger?.info?.(
+        `输出风格已改写出站正文（${where}·${target.kind}）：${previewText(target.text)} → ${previewText(result.text)}`,
+      )
       target.apply(result.text)
       anyChanged = true
     }

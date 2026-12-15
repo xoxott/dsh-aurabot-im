@@ -71,6 +71,26 @@ export function createOutbound(deps: OutboundDeps) {
   const text = (content) => ({ type: 'text', attrs: { content: String(content ?? '') } })
   const partText = (part) => String(part?.attrs?.content ?? '')
 
+  function spokenFromElements(elements) {
+    return (Array.isArray(elements) ? elements : [])
+      .filter((part) => part?.type === 'text')
+      .map((part) => partText(part))
+      .join('')
+  }
+
+  function withWireText(receipt, fallback = '') {
+    if (!receipt || typeof receipt !== 'object') return receipt
+    if (typeof receipt.wireText === 'string') return receipt
+    const fromElements = spokenFromElements(receipt.sentElements)
+    const wire =
+      receipt.rewritten && fromElements.trim()
+        ? fromElements
+        : String(fallback || fromElements || '')
+    if (!wire) return receipt
+    if (Array.isArray(receipt)) return Object.assign(receipt, { wireText: wire })
+    return { ...receipt, wireText: wire }
+  }
+
   function transmit(tgt, message, timeoutMs, sourceUserId?: string, replyTo?: string) {
     const bot = botOf()
     if (!bot)
@@ -237,7 +257,7 @@ export function createOutbound(deps: OutboundDeps) {
       settleOutbound(verdict, 'sent')
       if (opts.proactive) await noteProactive(chatId, message, opts)
       reportDelivery(chatId, r, deliveryScope, isCurrent)
-      return r
+      return withWireText(r, spokenFromElements(r?.sentElements || message))
     } catch (error) {
       if (!replyCurrent()) return settleOutboundFailed(verdict)
       if (
@@ -342,26 +362,35 @@ export function createOutbound(deps: OutboundDeps) {
       (parts.length === 1 && parts[0].type === 'text' && !partText(parts[0]).trim())
     )
       return settleOutboundFailed(verdict)
-    return sendSegments(
+    const receipt = await sendSegments(
       chatId,
       [...quote(chatId, replyId), ...mention(userId, parts), ...parts],
       (replyId ? '[引用] ' : '') + body.slice(0, 60),
       verdict ? { ...opts, outboundVerdict: verdict } : opts,
     )
+    if (!receipt) return null
+    // before-send 改写后，回执 wireText 才是微信实发；无改写时退回本次 body
+    if (receipt.rewritten) {
+      const wire = spokenFromElements(receipt.sentElements)
+      return withWireText(receipt, wire.trim() ? wire : body)
+    }
+    return withWireText(receipt, body)
   }
 
   async function sendVoice(chatId, body, replyId, userId, opts: SendVoiceOptions = {}) {
     body = cleanOutboundText(body, cleaningFor(chatId))
-    if (!body.trim()) return false
-    if (botOf()?.supports('voice', roomOf(chatId)?.kind) === false)
-      return Boolean(await sendText(chatId, body, replyId, undefined, userId))
+    if (!body.trim()) return null
+    if (botOf()?.supports('voice', roomOf(chatId)?.kind) === false) {
+      const sent = await sendText(chatId, body, replyId, undefined, userId)
+      return sent ? { ok: true, wireText: String(sent.wireText ?? body) } : null
+    }
     if (!activeCapture() && typeof hooks?.beforeVoice === 'function') {
       try {
         const reviewed = await hooks.beforeVoice(chatId, body)
-        if (reviewed?.cancelled) return false
+        if (reviewed?.cancelled) return null
         if (typeof reviewed?.text === 'string') {
           body = cleanOutboundText(reviewed.text, cleaningFor(chatId))
-          if (!body.trim()) return false
+          if (!body.trim()) return null
         }
       } catch (error) {
         log.warn(
@@ -382,8 +411,8 @@ export function createOutbound(deps: OutboundDeps) {
       b64 = readFileSync(voice.file).toString('base64')
     } catch (error) {
       log.warn('语音没合成出来，改发文字：', error.message)
-      await sendText(chatId, body, replyId, undefined, userId)
-      return false
+      const sent = await sendText(chatId, body, replyId, undefined, userId)
+      return sent ? { ok: true, wireText: String(sent.wireText ?? body) } : null
     }
     if (replyId || userId) log.debug(`语音条单独发，不带引用和 @：${chatId}`)
     try {
@@ -405,7 +434,8 @@ export function createOutbound(deps: OutboundDeps) {
             log.debug('表情没补发出去：', error.message)
           }
         }
-        return true
+        // 语音流水记 TTS 前（含 beforeVoice 改写后）的口播正文
+        return { ok: true, wireText: body }
       }
       // 合成成功但 sendSegments 静默返回空：常见是本轮已被新消息顶掉（superseded），
       // 或出站策略/扩展拦下；此处不再改发文字，避免旧语音条晚到后叠字。
@@ -418,18 +448,18 @@ export function createOutbound(deps: OutboundDeps) {
       const message = `语音没有发送（${why}）→ ${chatId}`
       log.warn(message)
       failStore.getStore()?.push(message)
-      return false
+      return null
     } catch (error) {
       if (isDefiniteFailure(error)) {
         log.warn('语音没发出去，改发文字：', error.message)
-        await sendText(chatId, body, replyId, undefined, userId)
-      } else {
-        log.warn('语音发送结果不确定，不再改发文字：', error.message)
-        failStore.getStore()?.push(
-          `语音发送结果不确定（可能已发出也可能没有），未改发文字以免重复：${error.message}`,
-        )
+        const sent = await sendText(chatId, body, replyId, undefined, userId)
+        return sent ? { ok: true, wireText: String(sent.wireText ?? body) } : null
       }
-      return false
+      log.warn('语音发送结果不确定，不再改发文字：', error.message)
+      failStore.getStore()?.push(
+        `语音发送结果不确定（可能已发出也可能没有），未改发文字以免重复：${error.message}`,
+      )
+      return null
     }
   }
 

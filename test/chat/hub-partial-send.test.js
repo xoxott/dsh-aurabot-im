@@ -72,3 +72,10 @@ test('lastBotToOwner 也只记真发出去的内容', () => {
     'lastBotToOwner 要用 sentItems',
   )
 })
+
+test('before-send 改写后要把 wireText 回写到实发条目', () => {
+  const src = HUB()
+  assert.match(src, /sent\?\.wireText/, '文本气泡要吃 sendText 回执里的 wireText')
+  assert.match(src, /withWireText/, '出站要把 before-send 后的实发正文打进回执')
+  assert.match(src, /receipt\.rewritten/, '有改写时 sendText 优先用实发 wireText')
+})

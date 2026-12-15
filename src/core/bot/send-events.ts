@@ -152,6 +152,21 @@ export function createSendEvents(
         emit('send', { ...data, channelId, messageId: receipt.id })
       }
     }
+    // 仅在 before-send 改写过时打标，避免无改写时破坏原本的 string id 回执形态
+    return changed ? stampSentReceipt(result, data.elements, true) : result
+  }
+}
+
+function stampSentReceipt(result: unknown, elements: Element[], rewritten: boolean): unknown {
+  const meta = { sentElements: elements, rewritten: Boolean(rewritten) }
+  if (Array.isArray(result)) {
+    Object.assign(result, meta)
     return result
   }
+  if (result && typeof result === 'object') return { ...(result as object), ...meta }
+  if (typeof result === 'string' || typeof result === 'number') {
+    const id = String(result)
+    return { id, message_id: id, ...meta }
+  }
+  return { ok: true, result, ...meta }
 }

@@ -13,6 +13,7 @@ import {
   createStyleReviewer,
   isApprovalReply,
   reviewBeforeSend,
+  styleReviewStatsView,
 } from '../../packages/modules/output-style/reviewer.ts'
 import { registerOutboundPolicyRoutes } from '../../packages/modules/output-style/outbound-policy.ts'
 import { createOutbound } from '../../packages/modules/chat/delivery/outbound.ts'
@@ -515,12 +516,151 @@ test('聊天出站 sendVoice 在 TTS 合成前触发 before-send 风格改写，
   })
 
   const ok = await outbound.sendVoice('private:u1#onebot/qq-1', '非常理解您的诉求，我将立即处理。')
-  assert.equal(ok, true)
+  assert.deepEqual(ok, { ok: true, wireText: '好呀我马上就去办' })
   assert.equal(reviewCalls.length, 1, '合成前审核一次，合成后的 base64 音频不再二次审核')
   assert.deepEqual(spoken, ['好呀我马上就去办'])
   assert.equal(delivered.length, 1)
   assert.equal(delivered[0][0].type, 'voice')
   assert.match(delivered[0][0].attrs.url, /^base64:\/\//)
+})
+
+test('before-send 改写后回执带上实发正文，sendText.wireText 与微信一致便于流水对齐', async () => {
+  const logs = []
+  const reviewer = createStyleReviewer({
+    ask: async () => '学成了先给你看，砸了你别笑',
+  })
+  const persona = { id: 'dafeiyu', name: '大肥鱼', summary: '短句聊天' }
+  const settings = toneSettings({ toneEnabled: true })
+  const events = createModuleEvents((_owner, _event, error) => {
+    throw error
+  })
+  events.subscribe(
+    'output-style',
+    'before-send',
+    async (event) => {
+      await reviewBeforeSend(event, {
+        settings,
+        reviewer,
+        resolvePersona: () => persona,
+        logger: { info: (...args) => logs.push(args.join(' ')) },
+      })
+    },
+    { prepend: true },
+  )
+
+  const sendEvents = createSendEvents(events.claim, () => {})
+  const bot = wrapAdapterBot(
+    {
+      id: 'qq-1',
+      selfId: '10001',
+      platform: 'onebot',
+      status: 'online',
+      supports: () => true,
+      sendMessage: async () => ({ id: 'm1' }),
+      sendPrivateMessage: async (_target, content) => {
+        const text =
+          typeof content === 'string'
+            ? content
+            : (Array.isArray(content) ? content : [])
+                .filter((part) => part?.type === 'text')
+                .map((part) => String(part.attrs?.content ?? ''))
+                .join('')
+        assert.equal(text, '学成了先给你看，砸了你别笑')
+        return { id: 'm2' }
+      },
+    },
+    {
+      allowed: () => true,
+      log() {},
+      events: sendEvents,
+    },
+  )
+
+  const outbound = createOutbound({
+    getConfig: () => ({
+      enabled: true,
+      debug: false,
+      voice: { enabled: false },
+      chat: {},
+      files: {},
+      security: {},
+    }),
+    log: { info() {}, warn() {}, debug() {} },
+    bot: () => bot,
+    outbox: { enqueue() {} },
+    stickers: {},
+    tts: { speak: async () => ({ engine: 'mock', file: '/tmp/x' }) },
+    hooks: {},
+    isDisposed: () => false,
+    bump() {},
+    pnow: () => 'dafeiyu',
+    sentIds: new Set(),
+    outputScope: { getStore: () => null },
+    outputSources: new Map(),
+    currentPromptSources: () => null,
+    groupEngaged: new Map(),
+    groupEngagedRun: new Map(),
+    groupInterjects: new Map(),
+    groupChatAllowed: () => true,
+    cleaningFor: () => ({}),
+    membersOf: async () => [],
+    wantsOutbound: () => false,
+    passOutbound: () => ({ action: 'allow' }),
+    settleOutbound() {},
+    noteProactive: async () => {},
+    pause: async () => {},
+  })
+
+  const draft = '学成了先给你看，做砸了别笑就行'
+  const receipt = await outbound.sendText('private:u1#onebot/qq-1', draft)
+  assert.equal(receipt.rewritten, true)
+  assert.equal(receipt.wireText, '学成了先给你看，砸了你别笑')
+  assert.notEqual(receipt.wireText, draft)
+  assert.ok(logs.some((line) => line.includes('输出风格已改写出站正文')))
+})
+
+test('风格审核统计：放行/改写/失败放行分开记账，演示对比不计', async () => {
+  const replies = ['true', '改写成口语', null]
+  const reviewer = createStyleReviewer({
+    timeoutMs: 20,
+    ask: async () => {
+      const next = replies.shift()
+      if (next === null) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        return '迟到的回复'
+      }
+      return next
+    },
+  })
+  const persona = { id: 'dafeiyu', name: '大肥鱼', summary: '短句' }
+  const settings = toneSettings({ toneEnabled: true })
+
+  await reviewer.review({ key: 'a', persona, text: '晚上好', settings })
+  await reviewer.review({ key: 'a', persona, text: '非常理解您的诉求', settings })
+  await reviewer.review({ key: 'a', persona, text: '超时这条', settings })
+  await reviewer.review({
+    key: 'demo',
+    persona,
+    text: '演示不计',
+    settings,
+    ephemeral: true,
+  })
+
+  assert.deepEqual(reviewer.stats(), {
+    reviewed: 3,
+    passed: 1,
+    rewritten: 1,
+    skipped: 1,
+    sessions: 1,
+  })
+  const view = styleReviewStatsView(reviewer.stats())
+  assert.deepEqual(
+    view.map((item) => item.label),
+    ['审核', '放行', '已改写', '失败放行', '活跃会话'],
+  )
+  reviewer.resetStats()
+  assert.equal(reviewer.stats().reviewed, 0)
+  assert.equal(reviewer.stats().sessions, 1, '清零计数不拆掉活跃会话')
 })
 
 test('before-send 审核模型报错或超时时自动放行原文，不阻断消息发送', async () => {

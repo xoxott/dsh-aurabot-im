@@ -431,12 +431,23 @@ export function createDeliver(deps: DeliverDeps) {
             .map((el) => el.attrs.content)
             .join('')
           if (words) sentTexts.push(words)
-        } else if (it.kind === 'text')
-          await sendText(chatId, it.value, replyId, missedAt, userId, { literal: opts.modelReply })
-        else if (it.kind === 'voice') {
+        } else if (it.kind === 'text') {
+          const sent = await sendText(chatId, it.value, replyId, missedAt, userId, {
+            literal: opts.modelReply,
+          })
+          // before-send（如输出风格）可能改写正文：流水 / sentReply 必须记微信实发
+          if (sent?.wireText != null && String(sent.wireText).trim()) it.value = String(sent.wireText)
+        } else if (it.kind === 'voice') {
           const asVoice = voiceCfg.enabled
-          if (asVoice) await sendVoice(chatId, it.value, replyId, userId, opts)
-          else await sendText(chatId, it.value, replyId, missedAt, userId)
+          if (asVoice) {
+            const sent = await sendVoice(chatId, it.value, replyId, userId, opts)
+            if (sent?.wireText != null && String(sent.wireText).trim())
+              it.value = String(sent.wireText)
+          } else {
+            const sent = await sendText(chatId, it.value, replyId, missedAt, userId)
+            if (sent?.wireText != null && String(sent.wireText).trim())
+              it.value = String(sent.wireText)
+          }
 
           const next = items[i + 1]
           if (

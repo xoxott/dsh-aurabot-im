@@ -2,12 +2,36 @@ import React, { useState, useEffect } from '../../../../client/core/ui/react.ts'
 import { get, post } from '../../../../client/core/api/api.ts'
 import { Card, Row, Select } from '../../../../client/core/ui/ui.ts'
 
-export function OutboundPolicy({ toast }) {
-  const [d, setD] = useState(null)
+type PanelToast = ((message: string, kind?: string) => void) | undefined
+
+type PolicyOption = { value: string; label: string }
+type PolicySource = { name: string; title: string; stateLabel: string; reason?: string }
+type PolicyStat = { label: string; value: number; hint?: string }
+type PolicyLedger = { label: string; count: number }
+
+type OutboundPolicyView = {
+  tone?: string
+  headline?: string
+  summary?: string
+  tierHint?: string
+  tier?: string
+  tierLabel?: string
+  tiers?: PolicyOption[]
+  needsBroker?: boolean
+  uncertainCount?: number
+  activeMode?: string
+  activeOptions?: PolicyOption[]
+  sources?: PolicySource[]
+  stats?: PolicyStat[]
+  ledger?: PolicyLedger[]
+}
+
+export function OutboundPolicy({ toast }: { toast?: PanelToast }) {
+  const [d, setD] = useState(null as OutboundPolicyView | null)
   const [busy, setBusy] = useState('')
   const load = () =>
-    get('/panel/outbound-policy').then((r) => {
-      if (r.ok) setD(r.view)
+    get('/panel/outbound-policy').then((r: { ok?: boolean; view?: OutboundPolicyView }) => {
+      if (r.ok) setD(r.view || null)
     })
   useEffect(() => {
     load()
@@ -17,17 +41,21 @@ export function OutboundPolicy({ toast }) {
     }
   }, [])
   if (!d) return null
-  const save = (patch, key) => async () => {
+  const save = (patch: Record<string, string>, key: string) => async () => {
     setBusy(key)
     try {
-      const r = await post('/panel/outbound-policy', patch)
-      if (!r.ok) toast(r.message || '没保存上', 'err')
+      const r = (await post('/panel/outbound-policy', patch)) as {
+        ok?: boolean
+        message?: string
+        view?: OutboundPolicyView
+      }
+      if (!r.ok) toast?.(r.message || '没保存上', 'err')
       else {
-        setD(r.view)
-        toast('保存好了', 'ok')
+        setD(r.view || null)
+        toast?.('保存好了', 'ok')
       }
     } catch (e) {
-      toast(e.message)
+      toast?.(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy('')
     }
@@ -52,8 +80,8 @@ export function OutboundPolicy({ toast }) {
       <Row label="纳管档位" hint={d.tierHint}>
         <Select
           value={d.tier}
-          options={(d.tiers || []).map((t) => ({ value: t.value, label: t.label }))}
-          onChange={(v) => save({ tier: v }, 'tier')()}
+          options={(d.tiers || []).map((t: PolicyOption) => ({ value: t.value, label: t.label }))}
+          onChange={(v: string) => save({ tier: v }, 'tier')()}
         />
       </Row>
       <div className="ab-muted ab-small" style={{ margin: '-4px 0 8px 2px' }}>
@@ -73,7 +101,7 @@ export function OutboundPolicy({ toast }) {
           </button>
         </div>
       ) : null}
-      {d.uncertainCount > 0 ? (
+      {d.uncertainCount && d.uncertainCount > 0 ? (
         <div className="ab-note warn" style={{ marginBottom: 10 }}>
           账本里有 {d.uncertainCount} 条「结果未明」：网关没确认成败，系统不会重发以免重复。请对照聊天记录确认对方是否收到。
         </div>
@@ -81,13 +109,16 @@ export function OutboundPolicy({ toast }) {
       <Row label="谁来判该不该说" hint="自动 = 用当前就绪的那个引擎">
         <Select
           value={d.activeMode}
-          options={(d.activeOptions || []).map((o) => ({ value: o.value, label: o.label }))}
-          onChange={(v) => save({ activePolicy: v }, 'active')()}
+          options={(d.activeOptions || []).map((o: PolicyOption) => ({
+            value: o.value,
+            label: o.label,
+          }))}
+          onChange={(v: string) => save({ activePolicy: v }, 'active')()}
         />
       </Row>
       {d.sources && d.sources.length ? (
         <div className="ab-list" style={{ margin: '6px 0' }}>
-          {d.sources.map((s) => (
+          {d.sources.map((s: PolicySource) => (
             <div key={s.name} className="ab-li">
               <div className="meta">
                 {s.title + ' · ' + s.stateLabel + (s.reason ? ' · ' + s.reason : '')}
@@ -102,7 +133,7 @@ export function OutboundPolicy({ toast }) {
       )}
       {d.stats && d.stats.length ? (
         <div className="ab-flex" style={{ gap: 8, flexWrap: 'wrap', margin: '8px 0' }}>
-          {d.stats.map((s) => (
+          {d.stats.map((s: PolicyStat) => (
             <div
               key={s.label}
               className="ab-card"
@@ -118,7 +149,7 @@ export function OutboundPolicy({ toast }) {
       {d.ledger && d.ledger.length ? (
         <Row label="投递账本" hint="由宿主代发的条目当前分布">
           <span className="ab-muted ab-small">
-            {d.ledger.map((x) => x.label + ' ' + x.count).join(' · ')}
+            {d.ledger.map((x: PolicyLedger) => x.label + ' ' + x.count).join(' · ')}
           </span>
         </Row>
       ) : null}

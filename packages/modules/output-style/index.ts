@@ -3,7 +3,12 @@ import { Schema } from '../../sdk/index.ts'
 import { askModel } from '../../../src/core/llm/index.ts'
 import { defaultTone, toneLevels, toneSettings } from './settings.ts'
 import { tonePrompt } from './tone/draft.ts'
-import { createStyleReviewer, resolvePersonaBrief, reviewBeforeSend } from './reviewer.ts'
+import {
+  createStyleReviewer,
+  resolvePersonaBrief,
+  reviewBeforeSend,
+  styleReviewStatsView,
+} from './reviewer.ts'
 
 export const name = '输出风格控制'
 export const tab = 'output-style'
@@ -86,9 +91,26 @@ export function apply(ctx: PluginContext) {
         settings: botSettings,
         cfg: ctx.root?.config as Record<string, any> | undefined,
         reviewer,
+        logger: ctx.logger,
       })
     },
     { prepend: true },
+  )
+
+  const statsPayload = () => {
+    const raw = reviewer.stats()
+    return { ok: true, raw, stats: styleReviewStatsView(raw), since: '自本次启动以来' }
+  }
+
+  ctx.server.get('/output-style/stats', () => statsPayload(), { access: 'panel' })
+  ctx.server.post(
+    '/output-style/stats/reset',
+    () => {
+      reviewer.resetStats()
+      ctx.logger?.info?.('面板已清零输出风格审核统计')
+      return statsPayload()
+    },
+    { access: 'panel' },
   )
 
   ctx.server.post(

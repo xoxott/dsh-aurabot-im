@@ -24,6 +24,10 @@ test('输出风格控制页面可从内置插件打开；人机味开关独立�
   setReply({ ok: true, view: { headline: '策略已就绪', tier: 'broker', activeMode: 'auto' } })
   const initial = view()
   assert.ok(calls.some((call) => call.url.endsWith('/panel/outbound-policy')))
+  assert.ok(
+    calls.some((call) => call.url.endsWith('/output-style/stats')),
+    '人机味卡片应拉取风格审核统计',
+  )
   const initialText = text(initial)
   assert.doesNotMatch(initialText, /添加梗知识库/, '梗知识库已拆分为独立内置插件')
   assert.match(initialText, /现在就修改一版/, '应提供实时生成对比按钮')
