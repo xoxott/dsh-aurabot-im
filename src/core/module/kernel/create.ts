@@ -160,6 +160,7 @@ export function createModules({
     log.warn(String(error)),
   )
 
+  // 聊天沙盒不进核心集：可按需关闭，避免闲置时仍挂机器人、自驱复盘烧 token。
   const coreModules = new Set([
     'chat-tools',
     'image-recovery',
@@ -173,7 +174,6 @@ export function createModules({
     'purpose',
     'output-style',
     'autotelic',
-    sandboxAdapterId,
   ])
   const externalAdapter = (def?: { id?: string; kind?: string }) =>
     def?.kind === 'adapter' && def.id !== sandboxAdapterId

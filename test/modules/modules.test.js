@@ -285,9 +285,14 @@ test('面板里关掉可选内置模块可启停，内置核心模块锁定不�
   assert.equal((await mod('stickers')).locked, true)
   assert.equal((await mod('persona')).running, 'builtin')
   assert.equal((await mod('persona')).locked, true)
-  assert.equal((await mod('adapter-sandbox')).locked, true)
-  await fake.call('/save', { modules: { song: { enabled: true } } })
+  assert.equal((await mod('adapter-sandbox')).locked, false, '沙盒可关闭，不算核心锁定模块')
+  await fake.call('/save', { modules: { 'adapter-sandbox': { enabled: false } } })
+  assert.equal((await mod('adapter-sandbox')).running, null, '关闭后沙盒不再运行')
+  await fake.call('/save', {
+    modules: { song: { enabled: true }, 'adapter-sandbox': { enabled: true } },
+  })
   assert.equal((await mod('song')).running, 'builtin')
+  assert.equal((await mod('adapter-sandbox')).running, 'builtin')
 })
 
 test('改了模块文件：几秒内自动重新加载', async () => {
