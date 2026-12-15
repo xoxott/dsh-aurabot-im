@@ -4,42 +4,92 @@ import { get, post } from '../../core/api/api.ts'
 import { copy } from '../../core/ui/format.ts'
 import { Btn } from '../../core/ui/ui.ts'
 
+/** 拥有者展示名：优先「昵称（微信号）」，有可读名时不再挂数字 ID。 */
+export function formatOwnerWho(
+  userId: string,
+  info?: { name?: string; account?: string } | string,
+) {
+  if (!info) return userId
+  if (typeof info === 'string') return info === userId ? userId : info
+  const name = String(info.name || '').trim()
+  const account = String(info.account || '').trim()
+  if (name && account && name !== account) return `${name}（${account}）`
+  if (name) return name
+  if (account) return account
+  return userId
+}
+
+function ownerRows(owners, row) {
+  return (owners || []).filter(
+    (o) =>
+      o.platform === row.platform &&
+      (o.botId === row.id || (row.instance && o.botId === row.instance)),
+  )
+}
+
 export function BindOwner({ row, owners, toast, reload, auto = false, onBoundChange = undefined }) {
   const [ticket, setTicket] = useState(null)
   const [busy, setBusy] = useState(false)
   const [copyWindow, setCopyWindow] = useState(false)
-  const [labels, setLabels] = useState({} as Record<string, string>)
+  const [labels, setLabels] = useState(
+    {} as Record<string, { name?: string; account?: string }>,
+  )
   const copyTimer = useRef(null as ReturnType<typeof setTimeout> | null)
-  const current = owners.filter((o) => o.platform === row.platform && o.botId === row.id)
-  const stale = owners.filter((o) => o.platform === row.platform && !o.botId)
+  const current = ownerRows(owners, row)
+  const stale = (owners || []).filter((o) => o.platform === row.platform && !o.botId)
   const hasOwner = current.some((o) => (o.role ?? 5) === 5)
+  const ownerKey = current
+    .map((o) => o.userId)
+    .filter(Boolean)
+    .join(',')
   useEffect(() => {
     onBoundChange?.(hasOwner)
   }, [hasOwner])
   useEffect(() => {
     const ids = current.map((o) => o.userId).filter(Boolean)
-    if (!ids.length || !row?.platform || !row?.id) return
+    const scopeBotId = row?.instance || row?.id
+    if (!ids.length || !row?.platform || !scopeBotId) return
     let alive = true
-    void get(
-      `/permissions/names?platform=${encodeURIComponent(row.platform)}&botId=${encodeURIComponent(row.id)}&ids=${encodeURIComponent(ids.join(','))}`,
-    )
-      .then((r) => {
-        if (!alive || !r?.ok) return
-        const next: Record<string, string> = {}
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let tries = 0
+    const pull = async () => {
+      tries += 1
+      try {
+        const r = await get(
+          `/permissions/names?platform=${encodeURIComponent(row.platform)}&botId=${encodeURIComponent(scopeBotId)}&ids=${encodeURIComponent(ids.join(','))}`,
+        )
+        if (!alive || !r?.ok) return false
+        const next: Record<string, { name?: string; account?: string }> = {}
+        let resolved = 0
         for (const id of ids) {
           const name = r.names?.[id]
           const account = r.aliases?.[id] || r.wxids?.[id]
-          if (name && account && name !== account) next[id] = `${name} · ${account}`
-          else if (name) next[id] = name
-          else if (account) next[id] = account
+          if (!name && !account) continue
+          next[id] = {
+            ...(name ? { name } : {}),
+            ...(account ? { account } : {}),
+          }
+          resolved += 1
         }
-        if (Object.keys(next).length) setLabels((prev) => ({ ...prev, ...next }))
-      })
-      .catch(() => {})
+        if (resolved) setLabels((prev) => ({ ...prev, ...next }))
+        return resolved >= ids.length
+      } catch {
+        return false
+      }
+    }
+    const loop = async () => {
+      const done = await pull()
+      if (!alive || done || tries >= 15) return
+      timer = setTimeout(() => {
+        void loop()
+      }, 2500)
+    }
+    void loop()
     return () => {
       alive = false
+      if (timer) clearTimeout(timer)
     }
-  }, [row?.platform, row?.id, current.map((o) => o.userId).join(',')])
+  }, [row?.platform, row?.instance, row?.id, ownerKey])
   useEffect(
     () => () => {
       if (copyTimer.current) clearTimeout(copyTimer.current)
@@ -104,8 +154,7 @@ export function BindOwner({ row, owners, toast, reload, auto = false, onBoundCha
             <small key={o.userId}>
               {(o.role === 4 ? '管理员' : '拥有者') +
                 ' · ' +
-                (labels[o.userId] || o.userId) +
-                (labels[o.userId] && labels[o.userId] !== o.userId ? `（${o.userId}）` : '')}
+                formatOwnerWho(o.userId, labels[o.userId])}
             </small>
           ))}
         </span>
