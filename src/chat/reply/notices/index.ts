@@ -24,14 +24,23 @@ export function noticeText(
   switch (ev.action) {
     case 'poke':
       return ev.userId && ev.targetId ? say(who(ev.userId) + '戳了戳' + who(ev.targetId)) : null
-    case 'recall':
-      if (ev.type === 'private') return say('对方撤回了一条消息')
-      if (String(op) === self) return null
+    case 'recall': {
+      // 自己撤回：群聊本来就不告诉她；私聊 OneBot 的 user_id 常是会话对端，
+      // 不能当成撤回者，要靠 operatorId / 是否撤回自己发过的消息区分。
+      if (String(op || '') === self) return null
+      if (ev.messageId && ownMessage(ev.messageId)) return null
+      if (String(ev.userId || '') === self) return null
+      if (ev.type === 'private') {
+        const label = who(ev.userId)
+        // 有对端名就写名字，避免裸「对方」读成聊天里的第三者/他
+        return say(label === '你' ? '对方撤回了一条消息' : `${label}撤回了一条消息`)
+      }
       return say(
         !op || String(op) === String(ev.userId)
           ? `${who(ev.userId)}撤回了一条消息`
           : `${who(op)}撤回了${who(ev.userId)}的一条消息`,
       )
+    }
     case 'unmute':
       return say(`${who(op)}解除了${who(ev.userId)}的禁言`)
     case 'mute':

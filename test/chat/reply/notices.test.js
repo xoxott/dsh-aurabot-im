@@ -59,10 +59,64 @@ test('私聊事件落到对方的聊天', () => {
     user_id: 2,
     message_id: 5,
   })
+  assert.equal(ev?.type, 'private')
+  assert.equal(ev?.channelId, '2')
+  assert.equal(ev?.messageId, '5')
   assert.deepEqual(noticeText(ev, opts), {
     chatId: 'private:2#onebot/adapter-onebot',
-    text: '对方撤回了一条消息',
+    text: 'U2撤回了一条消息',
   })
+  assert.equal(
+    chatNotice({
+      post_type: 'notice',
+      notice_type: 'friend_recall',
+      user_id: 2,
+      operator_id: 2,
+      message_id: 5,
+    })?.operatorId,
+    '2',
+  )
+})
+
+test('私聊自己撤回不写成对方撤', () => {
+  assert.equal(
+    noticeText(
+      chatNotice({
+        post_type: 'notice',
+        notice_type: 'friend_recall',
+        user_id: 2,
+        message_id: 7,
+      }),
+      opts,
+    ),
+    null,
+  )
+  assert.equal(
+    noticeText(
+      chatNotice({
+        post_type: 'notice',
+        notice_type: 'friend_recall',
+        user_id: 2,
+        operator_id: 1,
+        message_id: 5,
+      }),
+      opts,
+    ),
+    null,
+  )
+  assert.equal(
+    noticeText(
+      {
+        type: 'private',
+        channelId: '2',
+        userId: '1',
+        action: 'recall',
+        messageId: '5',
+      },
+      opts,
+    ),
+    null,
+  )
 })
 
 test('不用告诉她的不翻', () => {

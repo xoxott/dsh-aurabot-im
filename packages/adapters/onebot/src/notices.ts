@@ -31,7 +31,7 @@ export function chatNotice(payload: unknown): ChatNotice | undefined {
     case 'group_recall':
       return { ...base, action: 'recall', operatorId, messageId: str(ev.message_id) }
     case 'friend_recall':
-      return { ...base, action: 'recall', messageId: str(ev.message_id) }
+      return { ...base, action: 'recall', operatorId, messageId: str(ev.message_id) }
     case 'group_ban':
       return {
         ...base,
