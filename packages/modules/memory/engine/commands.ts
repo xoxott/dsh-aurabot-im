@@ -13,6 +13,7 @@ import {
   relationText,
   relationHas,
 } from './query/query.ts'
+import { chatLabelForLog } from './chat-label.ts'
 
 export function createCommands(deps: Record<string, any>) {
   const {
@@ -170,7 +171,14 @@ export function createCommands(deps: Record<string, any>) {
       ),
       chat.nickname || chat.groupId || '',
     )
-    log.info(`更新了和 ${key} 相处的经验（${arr.length} 条）`)
+    log.info(
+      `更新了和 ${chatLabelForLog(key, {
+        getConfig,
+        load,
+        hub,
+        nickname: chat.nickname || chat.groupId || '',
+      })} 相处的经验（${arr.length} 条）`,
+    )
     return arr.length
   }
   return { handleCommand, reflect }

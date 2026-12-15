@@ -18,6 +18,7 @@ export interface ConsolidationState {
 
 import { createExtraction } from './extract.ts'
 import { createCompression } from './compress.ts'
+import { chatLabelForLog } from './chat-label.ts'
 export function createConsolidation(deps: Record<string, any>, shared: ConsolidationState) {
   const {
     isSelf,
@@ -727,7 +728,9 @@ export function createConsolidation(deps: Record<string, any>, shared: Consolida
             )
             if (!r.ok) {
               const fails = recordBatchFailure(key, r)
-              log.warn(`${q.chatId} 的空闲批次连续 ${fails} 次提炼不出来，跳过（流水还在）`)
+              log.warn(
+                `${chatLabelForLog(q.chatId, { getConfig, load, hub })} 的空闲批次连续 ${fails} 次提炼不出来，跳过（流水还在）`,
+              )
               checkpoint()
             }
             batches++

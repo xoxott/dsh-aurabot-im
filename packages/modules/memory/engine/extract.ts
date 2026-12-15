@@ -35,6 +35,7 @@ import {
   normalizeRelation,
   ExtractionFormatError,
 } from './query/query.ts'
+import { chatLabelForLog } from './chat-label.ts'
 
 export function createExtraction(deps: Record<string, any>) {
   const {
@@ -202,7 +203,9 @@ export function createExtraction(deps: Record<string, any>) {
         ownerNames,
         human,
       )
-      log.info(`从 ${chatId} 里提炼了 ${n} 条新记忆`)
+      log.info(
+        `从 ${chatLabelForLog(chatId, { getConfig, load, hub })} 里提炼了 ${n} 条新记忆`,
+      )
       if (!human.length || version !== shared.forgetVersion())
         return { ok: true, added: n, insights: 0 }
       const state = load()
@@ -480,7 +483,9 @@ export function createExtraction(deps: Record<string, any>) {
             !ppl.has(about) ||
             (isPrivateRoom(chatId) && about !== roomId(chatId)))
         ) {
-          log.warn(`整理结果丢弃：${chatId} 试图写关于 ${about} 的记忆`)
+          log.warn(
+            `整理结果丢弃：${chatLabelForLog(chatId, { getConfig, load, hub })} 试图写关于 ${about} 的记忆`,
+          )
           continue
         }
 
@@ -490,7 +495,9 @@ export function createExtraction(deps: Record<string, any>) {
             (target.scope === 'group') !== (scope === 'group') ||
             (target.scope !== 'group' && about && String(target.about || '') !== about))
         ) {
-          log.warn(`整理结果丢弃：${chatId} 试图改不属于本轮候选的记忆 ${x && x.id}`)
+          log.warn(
+            `整理结果丢弃：${chatLabelForLog(chatId, { getConfig, load, hub })} 试图改不属于本轮候选的记忆 ${x && x.id}`,
+          )
           continue
         }
         if (op === 'update') {

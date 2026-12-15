@@ -17,6 +17,7 @@ import {
   parseAbstract,
   checkAbstractText,
 } from './query/query.ts'
+import { chatLabelForLog } from './chat-label.ts'
 
 export function createCompression(deps: Record<string, any>) {
   const {
@@ -103,7 +104,10 @@ export function createCompression(deps: Record<string, any>) {
       try {
         text = await askGist(chatId, input, 1, ownerNames)
       } catch (error) {
-        log.warn(`压缩 ${day} ${chatId} 失败：`, error.message)
+        log.warn(
+          `压缩 ${day} ${chatLabelForLog(chatId, { getConfig, load })} 失败：`,
+          error.message,
+        )
         return null
       }
       if (!currentChat(day, chatId, signature, version)) return null
