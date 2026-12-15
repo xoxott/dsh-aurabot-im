@@ -143,6 +143,17 @@ export function createContributions(
     )
   }
 
+  /** 可复用适配器的多实例（adapter-onebot / adapter-onebot@bot-xxx）可共用工具名；
+   *  实际暴露由 builder 按 target.botId 过滤，不能因为同名就把第二个实例关掉。 */
+  function sameToolFamily(left: ModuleRecord, right: ModuleRecord) {
+    return Boolean(
+      left.moduleId &&
+        left.moduleId === right.moduleId &&
+        left.def?.reusable &&
+        right.def?.reusable,
+    )
+  }
+
   function claim(rec: ModuleRecord, builder: unknown, name: string) {
     let entries = claims.get(rec)
     if (!entries) claims.set(rec, (entries = new Map()))
@@ -151,7 +162,8 @@ export function createContributions(
         if (
           (other === rec && factory === builder) ||
           !other.tools.includes(factory) ||
-          !names.has(name)
+          !names.has(name) ||
+          sameToolFamily(other, rec)
         )
           continue
         throw new RegistrationConflict('AI 工具', name, other.key, rec.key)
@@ -234,8 +246,14 @@ export function createContributions(
           const name = withAuraToolPrefix(t.name)
           try {
             const existing = owners.get(name)
-            if (existing && live.has(existing.key))
+            if (existing && live.has(existing.key)) {
+              // 同可复用插件的另一实例已在本轮挂过同名工具：记 claim，不要重复塞进列表
+              if (sameToolFamily(existing, rec)) {
+                claim(rec, b, name)
+                continue
+              }
               throw new RegistrationConflict('AI 工具', name, existing.key, rec.key)
+            }
             claim(rec, b, name)
           } catch (error) {
             if (!(error instanceof RegistrationConflict)) throw error
