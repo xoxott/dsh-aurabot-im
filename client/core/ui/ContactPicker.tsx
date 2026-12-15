@@ -99,7 +99,7 @@ export function ContactPicker<T>({
     const node = sheet.current as HTMLDialogElement | null
     if (!open || !mobile || !node) return
     if (!node.open) node.showModal()
-    voidMicrotask(() => search.current?.focus({ preventScroll: true }))
+    queueMicrotask(() => search.current?.focus({ preventScroll: true }))
     onOpen?.()
     return () => {
       if (node.open) node.close()
