@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 
 const asset = (name: string) => readFileSync(new URL('./login/' + name, import.meta.url), 'utf8')
+// HTML 里用注释占位，避免 {{…}} 被当成 TSX/Vue 插值报「应为 {」
 const formTemplate = asset('index.html')
-  .replace('{{style}}', () => asset('login.css'))
-  .replace('{{script}}', () => asset('login.mjs'))
+  .replace('/* __AURABOT_LOGIN_CSS__ */', () => asset('login.css'))
+  .replace('/* __AURABOT_LOGIN_JS__ */', () => asset('login.mjs'))
 
 function loginForm(nonce: string) {
-  return formTemplate.replaceAll('{{nonce}}', nonce)
+  return formTemplate.replaceAll('__AURABOT_NONCE__', nonce)
 }
 
 export function registerBrowserLogin(ctx, instanceId: string) {
